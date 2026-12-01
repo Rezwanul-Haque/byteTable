@@ -47,6 +47,7 @@ import { AiAskTool } from "../../../assistant/components/AiAskTool";
 import { AiStatusChip } from "../../../assistant/components/AiStatusChip";
 import { AiWorkspaceHost } from "../../../assistant/components/AiWorkspaceHost";
 import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
 import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
 import "./RedisTabContent.css";
 
@@ -107,6 +108,8 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
   const openKeyTab = useRedisBrowseStore((state) => state.openKeyTab);
   const openDashboardTab = useRedisBrowseStore((state) => state.openDashboardTab);
   const openProcessesTab = useRedisBrowseStore((state) => state.openProcessesTab);
+  const openBoardTab = useRedisBrowseStore((state) => state.openBoardTab);
+  const setBoardName = useRedisBrowseStore((state) => state.setBoardName);
   const setActiveTab = useRedisBrowseStore((state) => state.setActiveTab);
   const closeTab = useRedisBrowseStore((state) => state.closeTab);
   // M14: the docked console panel REPLACES the M13 cli tab. ⌘T / the tab-bar +
@@ -330,6 +333,7 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
         onOpenKey={(db, key, keyType) => openKeyTab(wsId, initialDb, db, key, keyType)}
         onOpenCli={() => openPanel(wsId, termLabel)}
         onOpenDashboard={() => openDashboardTab(wsId, initialDb)}
+        onOpenBoard={() => openBoardTab(wsId, initialDb)}
         onCloseWorkspace={() => closeWorkspace(wsId)}
       />
       <SidebarResizer />
@@ -351,7 +355,17 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
           {/* redis-cli is the only query surface here: every entry loads back
               onto its prompt. */}
           <NoSqlHistoryDrawer workspace={workspace} />
-          {activeTab ? (
+          {activeTab?.kind === "board" ? (
+            // One board per connection (Redis has no schema-like level to
+            // scope it by — the logical dbs share one keyspace design).
+            <SketchBoardTab
+              workspace={workspace}
+              tabId={activeTab.id}
+              scope=""
+              isActive
+              onNameChange={(name) => setBoardName(wsId, initialDb, activeTab.id, name)}
+            />
+          ) : activeTab ? (
             <RedisTabContent
               tab={activeTab}
               handleId={workspace.handleId}

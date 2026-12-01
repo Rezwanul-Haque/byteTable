@@ -109,5 +109,8 @@ export function RedisTabContent({
       // flattened Redis's fields into a SQL-shaped session row and offered no
       // kill route beyond one id at a time.
       return <RedisClientsTab handleId={handleId} env={env} />;
+    case "board":
+      // Rendered by RedisWorkspace, which holds the workspace the board needs.
+      return null;
   }
 }

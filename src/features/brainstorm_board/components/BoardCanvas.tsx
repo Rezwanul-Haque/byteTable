@@ -123,6 +123,9 @@ export interface BoardCanvasProps {
   inkColor: string;
   /** While exporting: render ONLY these objects, at full strength. */
   exportIds: Set<string> | null;
+  /** No live comparison (NoSQL): table cards drop their live/draft badge,
+   *  which only means something against a real schema. */
+  sketchOnly?: boolean;
 }
 
 export function BoardCanvas(props: BoardCanvasProps) {
@@ -150,6 +153,7 @@ export function BoardCanvas(props: BoardCanvasProps) {
     diffInfo,
     inkColor,
     exportIds,
+    sketchOnly = false,
   } = props;
 
   const t = useT();
@@ -689,7 +693,7 @@ export function BoardCanvas(props: BoardCanvasProps) {
         <div className="bb-table-h">
           <Icon name={o.origin === "live" ? "table_rows" : "edit_square"} size={14} />
           <span className="bb-table-n">{o.name}</span>
-          <em>{tableStateLabel(o, status)}</em>
+          {sketchOnly ? null : <em>{tableStateLabel(o, status)}</em>}
         </div>
         <ul>
           {o.columns.map((column, i) => (

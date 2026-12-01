@@ -45,7 +45,10 @@ export type RedisTab =
   | { id: string; kind: "key"; db: number; key: string; keyType: KeyType }
   // The connected-clients list with kill actions (M26). Singleton, titled
   // "Clients".
-  | { id: string; kind: "processes" };
+  | { id: string; kind: "processes" }
+  // The sketch-only brainstorm board, one per connection. Singleton; `name` is
+  // the board's own, reported once it has loaded.
+  | { id: string; kind: "board"; name?: string };
 
 /** Per-workspace Redis UI state, preserved across workspace switches. */
 export interface RedisWorkspaceState {
@@ -94,6 +97,10 @@ interface RedisBrowseState {
   openDashboardTab: (workspaceId: string, initialDb: number) => void;
   /** Open (or focus) the singleton Clients (processes) tab (M26). */
   openProcessesTab: (workspaceId: string, initialDb: number) => void;
+  /** Open (or focus) the singleton brainstorm-board tab. */
+  openBoardTab: (workspaceId: string, initialDb: number) => void;
+  /** Record the board tab's name for its title (no-op when unchanged). */
+  setBoardName: (workspaceId: string, initialDb: number, tabId: string, name: string) => void;
   /**
    * Close every key tab and bump the version (M36 — a cluster node switch).
    *
@@ -182,6 +189,28 @@ export const useRedisBrowseStore = create<RedisBrowseState>((set, get) => {
       }
       const tab: RedisTab = { id: newTabId("processes"), kind: "processes" };
       put(workspaceId, { ...ws, tabs: [...ws.tabs, tab], activeTabId: tab.id });
+    },
+
+    openBoardTab: (workspaceId, initialDb) => {
+      const ws = current(workspaceId, initialDb);
+      const existing = ws.tabs.find((t) => t.kind === "board");
+      if (existing) {
+        put(workspaceId, { ...ws, activeTabId: existing.id });
+        return;
+      }
+      const tab: RedisTab = { id: newTabId("board"), kind: "board" };
+      put(workspaceId, { ...ws, tabs: [...ws.tabs, tab], activeTabId: tab.id });
+    },
+
+    setBoardName: (workspaceId, initialDb, tabId, name) => {
+      const ws = current(workspaceId, initialDb);
+      const tab = ws.tabs.find((t) => t.id === tabId);
+      // Same state when unchanged: the board reports its name from an effect.
+      if (!tab || tab.kind !== "board" || tab.name === name) return;
+      put(workspaceId, {
+        ...ws,
+        tabs: ws.tabs.map((t) => (t.id === tabId ? { ...t, name } : t)),
+      });
     },
 
     dropKeyTabs: (workspaceId, initialDb) => {

@@ -20,6 +20,8 @@
 
 import type { BoardDoc, BoardEdge, BoardGroup, BoardObject, LiveSchema } from "./model";
 import { cloneColumns } from "./model";
+import type { BoardDialect } from "./dialect";
+import { noSqlSchema, SCHEMA_X } from "./seedModels";
 
 /** The attached connection's live schema in the sample: `food_platform · public`.
  *  `satisfies` rather than an annotation, so the seed below can reference
@@ -72,17 +74,19 @@ export function emptyBoard(schema: string): BoardDoc {
   };
 }
 
-/** Left edge of the Schema layer's first column of table cards. */
-const SCHEMA_X = 900;
-
 /** The menu-service example board. Ids are stable literals (not `uid()`) so the
  *  groups and the sketch→table link can reference them, and so loading it twice
- *  is byte-identical. */
-export function seedBoard(): BoardDoc {
+ *  is byte-identical.
+ *
+ *  `model` picks the Schema group: the relational one (the default, and what
+ *  every SQL engine gets), or a NoSQL engine's own (see seedModels.ts). The
+ *  Discovery notes and the ingest Flow are the same story on every engine. */
+export function seedBoard(model: BoardDialect = "sql"): BoardDoc {
   const objects: Record<string, BoardObject> = {};
   const add = (object: BoardObject) => {
     objects[object.id] = object;
   };
+  const nosql = model === "sql" ? null : noSqlSchema(model, "sk1");
 
   // --- Domain: what we don't know yet ---------------------------------
   add({ id: "h1", type: "text", layer: "domain", x: 40, y: 24, text: "Menu service", size: "h1" });
@@ -160,7 +164,7 @@ export function seedBoard(): BoardDoc {
       "is it available now?",
       "photo",
     ],
-    promotedTo: "tb_items",
+    promotedTo: nosql ? nosql.itemCardId : "tb_items",
   });
   add({
     id: "sn1",
@@ -189,6 +193,60 @@ export function seedBoard(): BoardDoc {
   });
 
   // --- Schema: one live table with a proposed column, four drafts -----
+  // (SQL; a NoSQL engine gets its own cards instead — see seedModels.ts.)
+  if (nosql) nosql.cards.forEach(add);
+  else addSqlSchema(add);
+
+  addFlow(add, nosql ? nosql.storeDetail : "Postgres · menu_items");
+
+  const edges: BoardEdge[] = [
+    { id: "e1", from: "f_pos", to: "f_norm", label: "40 /min" },
+    { id: "e2", from: "f_portal", to: "f_norm", label: "2 /min" },
+    { id: "e3", from: "f_norm", to: "f_db", label: "600 rows/s" },
+    { id: "e4", from: "f_db", to: "f_search", label: "async" },
+    { id: "e5", from: "f_db", to: "f_cache", label: "write-through" },
+    { id: "e6", from: "f_cache", to: "f_app", label: "3000 rps" },
+    { id: "e7", from: "sn1", to: "sk1", label: "maps to" },
+  ];
+
+  const groups: BoardGroup[] = [
+    {
+      id: "g_disc",
+      name: "Discovery",
+      color: "#f2d675",
+      ids: ["h1", "h2", "fr1", "st1", "st2", "st3", "st4", "sk1", "sn1", "ink1"],
+    },
+    {
+      id: "g_schema",
+      name: nosql ? nosql.groupName : "Menu schema",
+      color: "#2dd4a7",
+      ids: nosql
+        ? nosql.cards.map((c) => c.id)
+        : ["tb_rest", "tb_menus", "tb_sections", "tb_items", "tb_prices"],
+    },
+    {
+      id: "g_ingest",
+      name: "Menu ingest flow",
+      color: "#c792ea",
+      ids: ["f_pos", "f_portal", "f_norm", "f_db", "f_cache", "f_search", "f_app"],
+    },
+  ];
+
+  return {
+    name: "Menu service",
+    scope: "attached",
+    // The sample schema is relational; a NoSQL example has nothing to diff.
+    liveSource: nosql ? "none" : "sample",
+    objects,
+    order: Object.keys(objects),
+    edges,
+    groups,
+  };
+}
+
+/** The relational Schema group: one live table with a proposed column, and
+ *  four drafts — what the diff turns into one ALTER and four CREATEs. */
+function addSqlSchema(add: (object: BoardObject) => void): void {
   // The two columns start at SCHEMA_X, far enough right that the Schema group's
   // outline clears the Domain group's. The binding constraint is the snippet,
   // which is content-sized up to `.bb-snip`'s 360px max-width (+20 padding) from
@@ -267,7 +325,10 @@ export function seedBoard(): BoardDoc {
       { name: "price", type: "numeric(10,2)" },
     ]),
   });
+}
 
+/** The ingest Flow; `storeDetail` names the primary store on this engine. */
+function addFlow(add: (object: BoardObject) => void, storeDetail: string): void {
   // --- Flow: how a menu actually gets in ------------------------------
   add({
     id: "f_pos",
@@ -307,7 +368,7 @@ export function seedBoard(): BoardDoc {
     x: 600,
     y: 620,
     name: "menu_db",
-    detail: "Postgres · menu_items",
+    detail: storeDetail,
   });
   add({
     id: "f_cache",
@@ -339,45 +400,4 @@ export function seedBoard(): BoardDoc {
     name: "Customer app",
     detail: "GET /menu/:rid",
   });
-
-  const edges: BoardEdge[] = [
-    { id: "e1", from: "f_pos", to: "f_norm", label: "40 /min" },
-    { id: "e2", from: "f_portal", to: "f_norm", label: "2 /min" },
-    { id: "e3", from: "f_norm", to: "f_db", label: "600 rows/s" },
-    { id: "e4", from: "f_db", to: "f_search", label: "async" },
-    { id: "e5", from: "f_db", to: "f_cache", label: "write-through" },
-    { id: "e6", from: "f_cache", to: "f_app", label: "3000 rps" },
-    { id: "e7", from: "sn1", to: "sk1", label: "maps to" },
-  ];
-
-  const groups: BoardGroup[] = [
-    {
-      id: "g_disc",
-      name: "Discovery",
-      color: "#f2d675",
-      ids: ["h1", "h2", "fr1", "st1", "st2", "st3", "st4", "sk1", "sn1", "ink1"],
-    },
-    {
-      id: "g_schema",
-      name: "Menu schema",
-      color: "#2dd4a7",
-      ids: ["tb_rest", "tb_menus", "tb_sections", "tb_items", "tb_prices"],
-    },
-    {
-      id: "g_ingest",
-      name: "Menu ingest flow",
-      color: "#c792ea",
-      ids: ["f_pos", "f_portal", "f_norm", "f_db", "f_cache", "f_search", "f_app"],
-    },
-  ];
-
-  return {
-    name: "Menu service",
-    scope: "attached",
-    liveSource: "sample",
-    objects,
-    order: Object.keys(objects),
-    edges,
-    groups,
-  };
 }

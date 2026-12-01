@@ -60,6 +60,8 @@ import { TOOL_GROUPS, TOOL_KEYS, TOOL_LAYER, type ToolId, type ToolSpec } from "
 import { defaultBoardViewState, readBoardViewState, writeBoardViewState } from "../viewState";
 import { useBoardDoc } from "../hooks/useBoardDoc";
 import { useBoardLive } from "../hooks/useBoardLive";
+import { effectiveLiveSource } from "../live";
+import { TYPE_VOCAB, type BoardDialect } from "../dialect";
 import { BoardCanvas, type EraseTarget } from "./BoardCanvas";
 import { BoardDdlSheet } from "./BoardDdlSheet";
 import {
@@ -96,8 +98,22 @@ export interface BrainstormBoardProps {
   isActive: boolean;
   /** Report the board's name so the tab strip can show it. */
   onNameChange?: (name: string) => void;
-  /** Hand generated DDL to a new SQL tab. */
-  onOpenInSql: (sql: string) => void;
+  /** Hand generated DDL to a new SQL tab. Unused when `sketchOnly`. */
+  onOpenInSql?: (sql: string) => void;
+  /**
+   * Sketching only — the NoSQL workspaces. The board never compares against a
+   * live schema (it is never introspected), so the Compare and Live tables
+   * sections, the diff bar and the DDL script are all gone. The canvas, its
+   * three layers, groups and export are unchanged.
+   */
+  sketchOnly?: boolean;
+  /** Name for a new (or cleared) board; default the schema. For a host whose
+   *  scope is empty (a whole NoSQL connection) the schema names nothing. */
+  boardName?: string;
+  /** Whose types the Schema layer speaks (default SQL): the worked example
+   *  "Load example" fills the board with, the columns a promoted sketch gets,
+   *  and the column type picker. See dialect.ts. */
+  dialect?: BoardDialect;
 }
 
 export function BrainstormBoard(props: BrainstormBoardProps) {
@@ -110,6 +126,9 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
     isActive,
     onNameChange,
     onOpenInSql,
+    sketchOnly = false,
+    boardName = schemaName,
+    dialect = "sql",
   } = props;
   const toast = useToast();
   const t = useT();
@@ -156,11 +175,14 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
   // Read once, so the comparison source can be seeded from the stored board in
   // the same render the document is — adopting it in an effect afterwards would
   // diff against the wrong schema for a frame.
-  const [storedDoc] = useState(() => loadBoard(connectionId, schemaName));
+  const [storedDoc] = useState(() => loadBoard(connectionId, schemaName, boardName));
   // `liveSource` is the one piece of board state that is NOT in the document's
   // history — flipping the comparison is a view choice, not an edit. It is still
   // persisted with the document (see useBoardDoc).
-  const [liveSource, setLiveSource] = useState<LiveSourceId>(storedDoc.liveSource ?? "workspace");
+  const [chosenSource, setLiveSource] = useState<LiveSourceId>(storedDoc.liveSource ?? "workspace");
+  // Everything below keys off `liveSource`, so for a sketch-only board this one
+  // line turns off the introspection, the diff and the DDL together.
+  const liveSource = effectiveLiveSource(chosenSource, sketchOnly);
   const { doc, docRef, apply, snapshot, undo, redo, canUndo, canRedo, replace } = useBoardDoc(
     storedDoc,
     connectionId,
@@ -361,7 +383,11 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
       const sketch = current.objects[sketchId];
       if (!sketch || sketch.type !== "sketch") return;
       const boardNames = boardTables(current).map((t) => t.name);
-      const preview = promoteSketch(sketch, [...boardNames, ...Object.keys(live)]);
+      const preview = promoteSketch(
+        sketch,
+        [...boardNames, ...Object.keys(live)],
+        TYPE_VOCAB[dialect],
+      );
       const name = freeTableName(preview.name, boardNames, live);
       const width = sizes[sketchId]?.w ?? sketch.w;
       const id = uid("tb");
@@ -398,7 +424,7 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
         "ok",
       );
     },
-    [activeLayer, apply, docRef, live, sizes, toast, t],
+    [activeLayer, apply, dialect, docRef, live, sizes, toast, t],
   );
 
   /**
@@ -902,11 +928,11 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
   /** Fill the board with the worked example — explicit, never automatic. Goes
    *  through `replace`, so one ⌘Z puts the board back the way it was. */
   const onLoadSample = () => {
-    replace(seedBoard());
+    replace(seedBoard(dialect));
     setSelection({ ids: [], edge: null });
     // The example is written against the sample schema — diffing its menu tables
     // against the user's real one would report five inventions they never made.
-    setLiveSource("sample");
+    setLiveSource(dialect === "sql" ? "sample" : "none");
     // Re-measure and re-fit: the example arrives off-screen otherwise.
     fitted.current = false;
     writeBoardViewState(tabId, { fitted: false });
@@ -916,7 +942,7 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
 
   /** Back to a blank canvas. Also undoable. */
   const onClear = () => {
-    replace(emptyBoard(schemaName));
+    replace(emptyBoard(boardName));
     setSelection({ ids: [], edge: null });
     setLiveSource("workspace");
     toast(t("board.toast.cleared"), "ok");
@@ -957,6 +983,8 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
       liveLabel={liveLabel}
       liveSource={liveSource}
       setLiveSource={setLiveSource}
+      sketchOnly={sketchOnly}
+      dialect={dialect}
       liveLoading={liveLoading}
       onAddLive={onAddLive}
       onPromote={onPromote}
@@ -1078,6 +1106,7 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
 
       <div className="bb-stage" ref={stageRef}>
         <BoardCanvas
+          sketchOnly={sketchOnly}
           doc={doc}
           view={view}
           setView={setView}
@@ -1321,6 +1350,7 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
               setInspectorPinned(true);
             }}
             comparing={liveSource !== "none"}
+            sketchOnly={sketchOnly}
             liveCount={liveLoading ? null : Object.keys(live).length}
             groupCount={doc.groups.length}
             diffCount={diff.count}
@@ -1342,7 +1372,7 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
         </>
       )}
 
-      {ddlOpen ? (
+      {ddlOpen && onOpenInSql ? (
         <BoardDdlSheet
           sql={sql}
           diff={diff}

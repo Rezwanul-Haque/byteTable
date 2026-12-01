@@ -25,6 +25,7 @@ import { useWorkspacesStore } from "../../../workspaces/state";
 import { useScopeWorkspaces } from "../../../workspaces/scopes";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
 import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
 import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
 import { pipelinePayloadOf } from "../history";
 import { mongoListCollections, mongoListDatabases, type CollectionDescriptor } from "../api";
@@ -83,6 +84,7 @@ const TAB_ICON: Record<string, string> = {
   pipeline: "account_tree",
   map: "schema",
   processes: "monitor_heart",
+  board: "draw",
 };
 
 // Unique per tab, not per module load — see the note in DynamoWorkspace: a
@@ -245,7 +247,7 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
     setTabs((ts) => [...ts, tab]);
     setActiveId(tab.id);
   };
-  const openSingleton = (kind: "dashboard" | "map" | "processes", title: string) => {
+  const openSingleton = (kind: "dashboard" | "map" | "processes" | "board", title: string) => {
     const ex = tabs.find((t) => t.kind === kind);
     if (ex) {
       setActiveId(ex.id);
@@ -404,6 +406,7 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
         onOpenColl={openColl}
         onOpenDashboard={() => openSingleton("dashboard", "Dashboard")}
         onOpenMap={() => openSingleton("map", "Schema map")}
+        onOpenBoard={() => openSingleton("board", db)}
         onNewPipeline={openPipeline}
         onExportColl={(c) => setExportJob({ scope: "collection", coll: c })}
         onImportColl={(c) => setImportTarget({ coll: c })}
@@ -501,6 +504,16 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
                   db={db}
                   collections={collections}
                   onOpenColl={openColl}
+                />
+              ) : tab.kind === "board" ? (
+                <SketchBoardTab
+                  workspace={workspace}
+                  tabId={tab.id}
+                  scope={db}
+                  isActive={tab.id === activeId}
+                  onNameChange={(name) => {
+                    if (tab.name !== name) updateTab(tab.id, { name } as Partial<Tab>);
+                  }}
                 />
               ) : tab.kind === "processes" ? (
                 <ProcessesTab

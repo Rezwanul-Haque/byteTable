@@ -25,6 +25,7 @@ import { useWorkspacesStore } from "../../../workspaces/state";
 import { useScopeWorkspaces } from "../../../workspaces/scopes";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
 import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
 import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
 import { cqlKeyspaceOf } from "../history";
 import {
@@ -82,11 +83,12 @@ const TAB_ICON: Record<string, string> = {
   table: "table_chart",
   cql: "code",
   map: "schema",
+  board: "draw",
 };
 
 export interface CassTab {
   id: string;
-  kind: "dashboard" | "table" | "cql" | "map";
+  kind: "dashboard" | "table" | "cql" | "map" | "board";
   title: string;
   table?: string;
   mode?: "query" | "structure";
@@ -262,7 +264,7 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
     setTabs((ts) => [...ts, tab]);
     setActiveId(tab.id);
   };
-  const openKind = (kind: "dashboard" | "map", title: string) => {
+  const openKind = (kind: "dashboard" | "map" | "board", title: string) => {
     const ex = tabs.find((t) => t.kind === kind);
     if (ex) {
       setActiveId(ex.id);
@@ -392,6 +394,7 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
         onOpenShell={openShell}
         onOpenDashboard={() => openKind("dashboard", t("cass.ws.dashboardTab"))}
         onOpenMap={() => openKind("map", t("cass.ws.mapTab"))}
+        onOpenBoard={() => openKind("board", t("ws.tabTitle.board", { name: ks }))}
         onExportTable={(t) => setExportJob({ scope: "table", table: t })}
         onImportTable={(t) => setImportTarget({ table: t })}
         onExportAll={() => setExportJob({ scope: "all" })}
@@ -472,6 +475,19 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
                   cluster={cluster}
                   loading={loading}
                   error={error}
+                />
+              ) : tab.kind === "board" ? (
+                <SketchBoardTab
+                  workspace={workspace}
+                  tabId={tab.id}
+                  scope={ks}
+                  isActive={tab.id === activeId}
+                  onNameChange={(name) => {
+                    // Titles are stored translated here; the board's name is
+                    // the title's only moving part.
+                    const title = t("ws.tabTitle.board", { name });
+                    if (tab.title !== title) updateTab(tab.id, { title });
+                  }}
                 />
               ) : tab.kind === "table" ? (
                 (() => {

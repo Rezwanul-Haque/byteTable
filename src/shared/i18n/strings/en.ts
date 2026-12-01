@@ -4276,6 +4276,7 @@ export const en = {
   "board.table.noColumns": "no columns yet",
   "board.table.liveTitle": "Live table",
   "board.table.draftTitle": "Draft table",
+  "board.table.modelTitle": "Model card",
   "board.table.subCreate": "New: becomes CREATE TABLE",
   "board.table.subAlter": "Differs from live: becomes ALTER TABLE",
   "board.table.subSame": "Matches the live schema",

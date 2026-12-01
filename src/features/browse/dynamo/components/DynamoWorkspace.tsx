@@ -22,6 +22,7 @@ import { useWorkspacesStore } from "../../../workspaces/state";
 import { useAutoRefresh } from "../../../settings/hooks/useAutoRefresh";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
 import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
 import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
 import { dynamoQueryPayloadOf } from "../history";
 import {
@@ -56,7 +57,7 @@ import "../../../workspaces/components/TableTab.css";
 // the datagrid cascade order it had as one file.
 import "../../shared/styles/dynamoShared.css";
 
-type TabKind = "dashboard" | "table" | "map" | "query";
+type TabKind = "dashboard" | "table" | "map" | "query" | "board";
 type Tab = DynamoWorkspaceTab;
 
 const TAB_ICON: Record<TabKind, string> = {
@@ -64,6 +65,7 @@ const TAB_ICON: Record<TabKind, string> = {
   dashboard: "monitoring",
   map: "schema",
   query: "search",
+  board: "draw",
 };
 
 // Tab ids must be unique against the tabs that ALREADY exist, and those live
@@ -190,6 +192,7 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
   const dynTabLabel = (tab: Tab): string => {
     if (tab.kind === "dashboard") return tr("dyn.tab.dashboard");
     if (tab.kind === "map") return tr("dyn.tab.map");
+    if (tab.kind === "board") return tr("ws.tabTitle.board", { name: tab.name || tab.title });
     if (tab.kind === "query") {
       const m = /^Query (\d+)$/.exec(tab.title);
       return m ? tr("dyn.tab.query", { n: m[1] ?? "" }) : tab.title;
@@ -254,7 +257,7 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
     setActiveId(tab.id);
     return true;
   };
-  const openSingleton = (kind: "dashboard" | "map", title: string) => {
+  const openSingleton = (kind: "dashboard" | "map" | "board", title: string) => {
     // Fresh store state, like the other openers: `tabs` is this render's copy,
     // so two opens in the same tick would both miss the existing tab and stack
     // up a second Dashboard/Schema map.
@@ -342,6 +345,7 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
         showDashboard={isLocal}
         onOpenDashboard={() => openSingleton("dashboard", "Dashboard")}
         onOpenMap={() => openSingleton("map", "Schema map")}
+        onOpenBoard={() => openSingleton("board", workspace.name)}
         onExportTable={(t) => setExportJob({ scope: "table", table: t })}
         onImportTable={(t) => setImportTarget(t)}
         onExportAll={() => setExportJob({ scope: "all" })}
@@ -432,6 +436,16 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
                 />
               ) : t.kind === "map" ? (
                 <DynamoSchemaMap handleId={handleId} tables={tables} onOpenTable={openTable} />
+              ) : t.kind === "board" ? (
+                <SketchBoardTab
+                  workspace={workspace}
+                  tabId={t.id}
+                  scope=""
+                  isActive={t.id === activeId}
+                  onNameChange={(name) => {
+                    if (t.name !== name) updateTab(t.id, { name });
+                  }}
+                />
               ) : t.kind === "query" ? (
                 <DynamoQueryTab
                   workspaceId={workspace.id}

@@ -46,6 +46,8 @@ interface CassandraSidebarProps {
   onOpenShell: () => void;
   onOpenDashboard: () => void;
   onOpenMap: () => void;
+  /** The sketch-only brainstorm board for this keyspace. */
+  onOpenBoard: () => void;
   onExportTable: (table: string) => void;
   onImportTable: (table: string | null) => void;
   onExportAll: () => void;
@@ -83,6 +85,7 @@ export function CassandraSidebar({
   onOpenShell,
   onOpenDashboard,
   onOpenMap,
+  onOpenBoard,
   onExportTable,
   onImportTable,
   onExportAll,
@@ -240,6 +243,7 @@ export function CassandraSidebar({
           </div>
         )}
         <IconBtn icon="schema" title={tr("cass.sidebar.schemaMap")} onClick={onOpenMap} />
+        <IconBtn icon="draw" title={tr("ws.sb.brainstormBoard")} onClick={onOpenBoard} />
         <IconBtn icon="monitoring" title={tr("cass.sidebar.dashboard")} onClick={onOpenDashboard} />
         <IconBtn
           icon="sync"

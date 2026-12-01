@@ -18,6 +18,9 @@ export type MongoWorkspaceTab =
   | { id: string; kind: "map"; title: string }
   // The live operations list with kill actions (M26). Singleton.
   | { id: string; kind: "processes"; title: string }
+  // The sketch-only brainstorm board for the selected database. Singleton;
+  // `name` is the board's own, reported once it has loaded.
+  | { id: string; kind: "board"; title: string; name?: string }
   | MongoTab
   | MongoPipelineTabState;
 
@@ -60,6 +63,8 @@ export function mongoTabTitle(tab: MongoWorkspaceTab): string {
       return t("mongo.tab.map");
     case "processes":
       return t("mongo.tab.processes");
+    case "board":
+      return t("ws.tabTitle.board", { name: tab.name || tab.title });
     case "pipeline":
       return t("mongo.title.agg", { coll: tab.coll ?? "" });
     default:

@@ -4084,6 +4084,7 @@ export const zhHans: StringTable = {
   "board.table.noColumns": "尚无字段",
   "board.table.liveTitle": "线上表",
   "board.table.draftTitle": "草稿表",
+  "board.table.modelTitle": "模型卡片",
   "board.table.subCreate": "新表：将生成 CREATE TABLE",
   "board.table.subAlter": "与线上不同：将生成 ALTER TABLE",
   "board.table.subSame": "与线上结构一致",

@@ -35,6 +35,7 @@ import { useAutoRefresh } from "../../../settings/hooks/useAutoRefresh";
 import { useWorkspacesStore } from "../../../workspaces/state";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
 import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
 import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
 import { tsSearchPayloadOf } from "../history";
 import {
@@ -87,11 +88,12 @@ const TAB_ICON: Record<string, string> = {
   curation: "tune",
   keys: "key",
   dashboard: "monitoring",
+  board: "draw",
 };
 
 export interface TsTab {
   id: string;
-  kind: "search" | "schema" | "docs" | "curation" | "keys" | "dashboard";
+  kind: "search" | "schema" | "docs" | "curation" | "keys" | "dashboard" | "board";
   title: string;
   /** Search tabs are per collection; the other kinds follow the sidebar. */
   coll?: string;
@@ -283,6 +285,28 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
     setActiveId(tab.id);
   };
 
+  // The sketch-only brainstorm board, one per connection. Singleton.
+  const openBoard = () => {
+    const existing = peekTabs().find((t) => t.kind === "board");
+    if (existing) {
+      setActiveId(existing.id);
+      return;
+    }
+    const tab: TsTab = {
+      id: nextId("board"),
+      kind: "board",
+      title: t("ws.tabTitle.board", { name: workspace.name }),
+    };
+    setTabs((ts) => [...ts, tab]);
+    setActiveId(tab.id);
+  };
+  // Titles are stored translated here; the board's name is the only moving part.
+  const renameBoard = (id: string, name: string) => {
+    const title = t("ws.tabTitle.board", { name });
+    if (peekTabs().find((x) => x.id === id)?.title === title) return;
+    setTabs((ts) => ts.map((x) => (x.id === id ? { ...x, title } : x)));
+  };
+
   const openDashboard = () => {
     const existing = peekTabs().find((t) => t.kind === "dashboard");
     if (existing) {
@@ -388,6 +412,7 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
         onOpenSearch={(c) => openSearch(c)}
         onOpenSection={openSection}
         onOpenDashboard={openDashboard}
+        onOpenBoard={openBoard}
         onOpenConsole={openShell}
         onRefresh={refresh}
         refreshing={refreshSpinning}
@@ -466,7 +491,15 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
           ) : (
             tabs.map((t) => (
               <div key={t.id} style={{ display: t.id === activeId ? "contents" : "none" }}>
-                {t.kind === "dashboard" ? (
+                {t.kind === "board" ? (
+                  <SketchBoardTab
+                    workspace={workspace}
+                    tabId={t.id}
+                    scope=""
+                    isActive={t.id === activeId}
+                    onNameChange={(name) => renameBoard(t.id, name)}
+                  />
+                ) : t.kind === "dashboard" ? (
                   <TypesenseDashboard
                     version={capabilities?.version ?? ""}
                     stats={stats}

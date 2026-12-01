@@ -44,6 +44,7 @@ export function MongoSidebar({
   onOpenColl,
   onOpenDashboard,
   onOpenMap,
+  onOpenBoard,
   onNewPipeline,
   onExportColl,
   onImportColl,
@@ -75,6 +76,8 @@ export function MongoSidebar({
   onOpenColl: (coll: string) => void;
   onOpenDashboard: () => void;
   onOpenMap: () => void;
+  /** The sketch-only brainstorm board for this database. */
+  onOpenBoard: () => void;
   onNewPipeline: () => void;
   onExportColl: (coll: string) => void;
   onImportColl: (coll: string | null) => void;
@@ -233,6 +236,7 @@ export function MongoSidebar({
           </div>
         )}
         <IconBtn icon="schema" title={t("mongo.tab.map")} onClick={onOpenMap} />
+        <IconBtn icon="draw" title={t("ws.sb.brainstormBoard")} onClick={onOpenBoard} />
         <IconBtn icon="monitoring" title={t("mongo.dbDashboard")} onClick={onOpenDashboard} />
         <IconBtn
           icon="sync"

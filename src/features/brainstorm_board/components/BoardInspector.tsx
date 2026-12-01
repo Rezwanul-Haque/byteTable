@@ -17,8 +17,10 @@ import { Icon } from "../../../shared/ui/Icon";
 import type { StringKey } from "../../../shared/i18n";
 import { useT } from "../../../shared/i18n/useT";
 import { Kbd } from "../../../shared/ui/Kbd";
+import { Select } from "../../../shared/ui/Select";
 import type { BoardDiffInfo } from "../diff";
 import { exactGroup, groupsTouching, patchObject, removeObjects } from "../doc";
+import { columnTypesFor, TYPE_VOCAB, type BoardDialect } from "../dialect";
 import { promoteSketch } from "../infer";
 import {
   boardTables,
@@ -32,7 +34,6 @@ import {
   STICKY_COLORS,
   STICKY_TAGS,
   STICKY_TAG_KEYS,
-  TYPES,
   type BoardColumn,
   type BoardDoc,
   type BoardGroup,
@@ -54,6 +55,10 @@ export interface BoardInspectorProps {
   liveLabel: string;
   liveSource: LiveSourceId;
   setLiveSource: (source: LiveSourceId) => void;
+  /** No comparison at all (NoSQL workspaces): the Compare section is hidden. */
+  sketchOnly?: boolean;
+  /** Whose types promotion and the column type picker use (default SQL). */
+  dialect?: BoardDialect;
   /** True while the workspace's live schema is still being introspected. */
   liveLoading: boolean;
   onAddLive: (table: string) => void;
@@ -100,6 +105,8 @@ export function BoardInspector(props: BoardInspectorProps) {
     live,
     liveLabel,
     liveSource,
+    sketchOnly,
+    dialect = "sql",
     setLiveSource,
     liveLoading,
     onAddLive,
@@ -115,6 +122,8 @@ export function BoardInspector(props: BoardInspectorProps) {
     onExport,
     onFocusGroup,
   } = props;
+  // The column type picker's choices, in this board's dialect.
+  const columnTypes = columnTypesFor(dialect);
 
   const ids = selection.ids;
   const soleId = ids.length === 1 ? ids[0] : undefined;
@@ -332,11 +341,13 @@ export function BoardInspector(props: BoardInspectorProps) {
     return (
       <div className="bb-insp">
         <BoardHead name={doc.name} />
-        <CompareSection
-          liveSource={liveSource}
-          setLiveSource={setLiveSource}
-          liveLabel={liveLabel}
-        />
+        {sketchOnly ? null : (
+          <CompareSection
+            liveSource={liveSource}
+            setLiveSource={setLiveSource}
+            liveLabel={liveLabel}
+          />
+        )}
         {liveSource !== "none" ? (
           <LiveTablesSection
             doc={doc}
@@ -398,7 +409,11 @@ export function BoardInspector(props: BoardInspectorProps) {
     const promoted = object.promotedTo ? doc.objects[object.promotedTo] : undefined;
     // The preview is the SAME function promotion runs, so what is shown here
     // and what gets created can never drift apart.
-    const preview = promoteSketch(object, tables.map((t) => t.name).concat(Object.keys(live)));
+    const preview = promoteSketch(
+      object,
+      tables.map((t) => t.name).concat(Object.keys(live)),
+      TYPE_VOCAB[dialect],
+    );
     return (
       <div className="bb-insp">
         <Head icon="crop_square" title={t("board.obj.sketch")} sub={t("board.insp.sketchSub")} />
@@ -516,7 +531,11 @@ export function BoardInspector(props: BoardInspectorProps) {
         <Head
           icon={object.origin === "live" ? "table_rows" : "edit_square"}
           title={
-            object.origin === "live" ? t("board.table.liveTitle") : t("board.table.draftTitle")
+            sketchOnly
+              ? t("board.table.modelTitle")
+              : object.origin === "live"
+                ? t("board.table.liveTitle")
+                : t("board.table.draftTitle")
           }
           sub={
             status === "create"
@@ -557,20 +576,15 @@ export function BoardInspector(props: BoardInspectorProps) {
                 value={column.name}
                 onChange={(e) => mapColumn(i, { name: e.target.value })}
               />
-              <select
+              {/* Editable: pick a type, or type one the list lacks
+                  (`varchar(20)`, `S · partition key`). */}
+              <Select
+                editable
                 aria-label={t("board.col.type")}
                 value={column.type}
-                onChange={(e) => mapColumn(i, { type: e.target.value })}
-              >
-                {(TYPES.includes(column.type as (typeof TYPES)[number])
-                  ? [...TYPES]
-                  : [column.type, ...TYPES]
-                ).map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
+                options={columnTypes.map((type) => ({ value: type, label: type }))}
+                onChange={(type) => mapColumn(i, { type })}
+              />
               <button
                 type="button"
                 className={"bb-tg" + (column.pk ? " on" : "")}
@@ -595,19 +609,16 @@ export function BoardInspector(props: BoardInspectorProps) {
               >
                 <Icon name="close" size={12} />
               </button>
-              <select
+              <Select
                 className="bb-fk"
                 aria-label={t("board.col.references")}
                 value={column.fk ?? ""}
-                onChange={(e) => mapColumn(i, { fk: e.target.value || null })}
-              >
-                <option value="">{t("board.col.noReference")}</option>
-                {others.map((name) => (
-                  <option key={name} value={name}>
-                    → {name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: t("board.col.noReference") },
+                  ...others.map((name) => ({ value: name, label: "→ " + name })),
+                ]}
+                onChange={(fk) => mapColumn(i, { fk: fk || null })}
+              />
             </div>
           ))}
         </div>
@@ -617,7 +628,13 @@ export function BoardInspector(props: BoardInspectorProps) {
           onClick={() =>
             setColumns([
               ...object.columns,
-              { name: "new_column", type: "text", pk: false, fk: null, nullable: true },
+              {
+                name: "new_column",
+                type: TYPE_VOCAB[dialect].text,
+                pk: false,
+                fk: null,
+                nullable: true,
+              },
             ])
           }
         >

@@ -11,7 +11,7 @@
 // engine reports `BIGINT`.
 
 import type { TableMeta } from "../../shared/api/engine";
-import type { LiveSchema } from "./model";
+import type { LiveSchema, LiveSourceId } from "./model";
 
 /**
  * Convert introspected table metas into a {@link LiveSchema}. A column's FK
@@ -31,4 +31,13 @@ export function liveFromMetas(metas: Record<string, TableMeta>): LiveSchema {
     }));
   }
   return live;
+}
+
+/**
+ * The source a board actually compares against. A sketch-only board (the NoSQL
+ * workspaces) compares against nothing, whatever was chosen or stored with it —
+ * so it is never introspected and never produces a diff or DDL.
+ */
+export function effectiveLiveSource(chosen: LiveSourceId, sketchOnly: boolean): LiveSourceId {
+  return sketchOnly ? "none" : chosen;
 }

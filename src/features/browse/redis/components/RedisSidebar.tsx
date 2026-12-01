@@ -123,6 +123,8 @@ interface RedisSidebarProps {
   onOpenKey: (db: number, key: string, keyType: KeyType) => void;
   onOpenCli: () => void;
   onOpenDashboard: () => void;
+  /** The sketch-only brainstorm board for this connection. */
+  onOpenBoard: () => void;
   onCloseWorkspace: () => void;
 }
 
@@ -150,6 +152,7 @@ export function RedisSidebar(props: RedisSidebarProps) {
     onOpenKey,
     onOpenCli,
     onOpenDashboard,
+    onOpenBoard,
     onCloseWorkspace,
   } = props;
 
@@ -821,6 +824,7 @@ export function RedisSidebar(props: RedisSidebarProps) {
           title={cluster ? t("redis.tab.clusterTitle") : t("redis.tab.dashTitle")}
           onClick={onOpenDashboard}
         />
+        <IconBtn icon="draw" title={t("ws.sb.brainstormBoard")} onClick={onOpenBoard} />
         <IconBtn
           icon="sync"
           title={t("redis.refreshKeyspace")}

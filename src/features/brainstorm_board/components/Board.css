@@ -1628,8 +1628,7 @@ g.sel .bb-ink {
   border-color: color-mix(in oklab, var(--warn) 45%, var(--border));
 }
 
-.bb-col input,
-.bb-col select {
+.bb-col input {
   min-width: 0;
   background: var(--bg2);
   border: 1px solid transparent;
@@ -1641,13 +1640,46 @@ g.sel .bb-ink {
   outline: none;
 }
 
-.bb-col input:focus,
-.bb-col select:focus {
+.bb-col input:focus {
   border-color: var(--accent);
 }
 
 .bb-col .bb-fk {
   grid-column: 1 / -1;
+  color: var(--text-dim);
+}
+
+/* The shared Select (type combobox + reference picker), sized down to the
+   row's compact inputs. Its popover is portalled, so it is not clipped by the
+   scrolling inspector. */
+.bb-col .sel-wrap {
+  width: 100%;
+}
+.bb-col .sel-trigger {
+  gap: 3px;
+  background: var(--bg2);
+  border-color: transparent;
+  border-radius: 5px;
+  padding: 3px 4px 3px 5px;
+}
+.bb-col .sel-label,
+.bb-col .sel-input {
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+/* `.bb-col input` above styles the row's own inputs; the combobox's input sits
+   inside the trigger, which already draws the field. */
+.bb-col .sel-input,
+.bb-col .sel-input:focus {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+}
+.bb-col .sel-chevron {
+  font-size: 13px;
+}
+.bb-col .bb-fk .sel-label {
   color: var(--text-dim);
 }
 

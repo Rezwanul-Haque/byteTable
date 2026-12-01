@@ -36,6 +36,8 @@ function tabTitle(tab: RedisTab, cluster: boolean): string {
       return tab.key;
     case "processes":
       return t("redis.tab.clients");
+    case "board":
+      return t("ws.tabTitle.board", { name: tab.name ?? "" });
   }
 }
 
@@ -124,7 +126,15 @@ export function RedisTabBar({
                 <RedisTypeBadge type={tab.keyType} size={13} />
               ) : (
                 <Icon
-                  name={tab.kind === "processes" ? "monitor_heart" : cluster ? "lan" : "monitoring"}
+                  name={
+                    tab.kind === "processes"
+                      ? "monitor_heart"
+                      : tab.kind === "board"
+                        ? "draw"
+                        : cluster
+                          ? "lan"
+                          : "monitoring"
+                  }
                   size={14}
                   style={{ color: active ? "var(--accent)" : "var(--text-faint)" }}
                 />

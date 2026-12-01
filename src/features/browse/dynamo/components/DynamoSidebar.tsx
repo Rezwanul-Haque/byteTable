@@ -32,6 +32,8 @@ interface DynamoSidebarProps {
   onOpenDashboard: () => void;
   showDashboard?: boolean;
   onOpenMap: () => void;
+  /** The sketch-only brainstorm board for this connection. */
+  onOpenBoard: () => void;
   onExportTable: (name: string) => void;
   onImportTable: (name: string) => void;
   onExportAll: () => void;
@@ -71,6 +73,7 @@ export function DynamoSidebar({
   onNewQuery,
   onOpenDashboard,
   onOpenMap,
+  onOpenBoard,
   onExportTable,
   onImportTable,
   onExportAll,
@@ -142,6 +145,7 @@ export function DynamoSidebar({
           <span className="ddb-schema-btn-name">{region}</span>
         </button>
         <IconBtn icon="schema" title={t("dyn.sb.schemaMapTitle")} onClick={onOpenMap} />
+        <IconBtn icon="draw" title={t("ws.sb.brainstormBoard")} onClick={onOpenBoard} />
         <IconBtn icon="download" title={t("dyn.ctx.exportAll")} onClick={onExportAll} />
         {showDashboard ? (
           <IconBtn icon="monitoring" title={t("dyn.sb.dashboard")} onClick={onOpenDashboard} />

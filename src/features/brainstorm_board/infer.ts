@@ -6,7 +6,8 @@
 // inspector renders exactly what `promoteSketch` returns, so the preview and the
 // result can never disagree, and every column stays editable afterwards.
 //
-// What a sketched line may say, in priority order:
+// What a sketched line may say, in priority order (the types shown are SQL's;
+// a NoSQL board maps the same categories to its engine's types — dialect.ts):
 //
 //   `id`                             → bigint PRIMARY KEY
 //   `x -> y` / `x_id`                → bigint FK to the matching table
@@ -21,6 +22,7 @@
 // Parenthesised asides never influence the type ("price (per channel?)" is a
 // numeric `price`, not a boolean), because they are the author's own notes.
 
+import { TYPE_VOCAB, type TypeVocab } from "./dialect";
 import type { BoardColumn, SketchObject } from "./model";
 import { plural, snake, tableName } from "./naming";
 
@@ -54,7 +56,11 @@ function findTable(base: string, knownTables: readonly string[]): string {
  * `knownTables` is every table the board can see — its own cards plus the live
  * schema — and is only consulted for reference resolution.
  */
-export function inferColumn(line: string, knownTables: readonly string[]): BoardColumn | null {
+export function inferColumn(
+  line: string,
+  knownTables: readonly string[],
+  types: TypeVocab = TYPE_VOCAB.sql,
+): BoardColumn | null {
   const raw = String(line).trim();
   const arrow = /->|→/.test(raw);
   const head = raw.split(/->|→/)[0] ?? raw;
@@ -68,28 +74,28 @@ export function inferColumn(line: string, knownTables: readonly string[]): Board
   // "is it available now?" is a column about availability, not about now.
   name = name.replace(/_now$/, "");
 
-  if (name === "id") return { name, type: "bigint", pk: true, fk: null, nullable: false };
+  if (name === "id") return { name, type: types.id, pk: true, fk: null, nullable: false };
 
   if (arrow || /_id$/.test(name)) {
     const base = name.replace(/_id$/, "");
     return {
       name: base + "_id",
-      type: "bigint",
+      type: types.ref,
       pk: false,
       fk: findTable(base, knownTables),
       nullable: false,
     };
   }
 
-  const column: BoardColumn = { name, type: "text", pk: false, fk: null, nullable: false };
-  if (/^(is|has|can)_/.test(name)) column.type = "boolean";
-  else if (/(price|amount|total|cost|fee)/.test(name)) column.type = "numeric(10,2)";
-  else if (/(_at|_on|until|date|time)$/.test(name)) column.type = "timestamptz";
-  else if (/(count|qty|quantity|position|sort|rank|^min|^max)/.test(name)) column.type = "integer";
-  else if (/(json|meta|options|config|attrs)/.test(name)) column.type = "jsonb";
+  const column: BoardColumn = { name, type: types.text, pk: false, fk: null, nullable: false };
+  if (/^(is|has|can)_/.test(name)) column.type = types.bool;
+  else if (/(price|amount|total|cost|fee)/.test(name)) column.type = types.money;
+  else if (/(_at|_on|until|date|time)$/.test(name)) column.type = types.time;
+  else if (/(count|qty|quantity|position|sort|rank|^min|^max)/.test(name)) column.type = types.int;
+  else if (/(json|meta|options|config|attrs)/.test(name)) column.type = types.json;
   else if (/(photo|image|url)/.test(name)) {
     // An image is a link to one, and there may not be one yet.
-    column.type = "text";
+    column.type = types.text;
     column.nullable = true;
     if (!/_url$/.test(name)) column.name = name + "_url";
   }
@@ -105,17 +111,18 @@ export function inferColumn(line: string, knownTables: readonly string[]): Board
 export function promoteSketch(
   sketch: Pick<SketchObject, "title" | "lines">,
   knownTables: readonly string[],
+  types: TypeVocab = TYPE_VOCAB.sql,
 ): SketchPreview {
   const columns: BoardColumn[] = [];
   const seen = new Set<string>();
   for (const line of sketch.lines ?? []) {
-    const column = inferColumn(line, knownTables);
+    const column = inferColumn(line, knownTables, types);
     if (!column || seen.has(column.name)) continue;
     seen.add(column.name);
     columns.push(column);
   }
   if (!columns.some((c) => c.pk)) {
-    columns.unshift({ name: "id", type: "bigint", pk: true, fk: null, nullable: false });
+    columns.unshift({ name: "id", type: types.id, pk: true, fk: null, nullable: false });
   }
   return { name: tableName(sketch.title), columns };
 }

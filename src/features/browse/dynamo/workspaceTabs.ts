@@ -11,8 +11,10 @@ import type { DynamoQueryPayload } from "./history";
 
 export interface DynamoWorkspaceTab {
   id: string;
-  kind: "dashboard" | "table" | "map" | "query";
+  kind: "dashboard" | "table" | "map" | "query" | "board";
   title: string;
+  /** A board tab's own name, reported once the board has loaded. */
+  name?: string;
   table?: string;
   mode?: "scan" | "query" | "structure";
   /** A Query tab opened from the run history: the table it ran on and the bar

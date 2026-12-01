@@ -19,6 +19,8 @@ export interface BoardSideRailProps {
   onPin: () => void;
   /** Hides the live-tables icon — with nothing to compare there are none. */
   comparing: boolean;
+  /** Hides the Compare icon too — a board that can never compare. */
+  sketchOnly?: boolean;
   liveCount: number | null;
   groupCount: number;
   /** Pending creates + alters against the live schema. */
@@ -29,8 +31,17 @@ export interface BoardSideRailProps {
 
 export function BoardSideRail(props: BoardSideRailProps) {
   const t = useT();
-  const { drawer, setDrawer, onPin, comparing, liveCount, groupCount, diffCount, keysUnseen } =
-    props;
+  const {
+    drawer,
+    setDrawer,
+    onPin,
+    comparing,
+    sketchOnly,
+    liveCount,
+    groupCount,
+    diffCount,
+    keysUnseen,
+  } = props;
 
   const item = (id: RailDrawer, icon: string, title: string, badge?: string | null) => (
     <button
@@ -48,12 +59,14 @@ export function BoardSideRail(props: BoardSideRailProps) {
 
   return (
     <div className="bb-srail">
-      {item(
-        "compare",
-        "difference",
-        t("board.sec.compare"),
-        comparing && diffCount > 0 ? String(diffCount) : null,
-      )}
+      {sketchOnly
+        ? null
+        : item(
+            "compare",
+            "difference",
+            t("board.sec.compare"),
+            comparing && diffCount > 0 ? String(diffCount) : null,
+          )}
       {comparing
         ? item(
             "tables",

@@ -55,6 +55,8 @@ interface TypesenseSidebarProps {
   onOpenSearch: (coll: string) => void;
   onOpenSection: (kind: TsSectionKind, coll?: string) => void;
   onOpenDashboard: () => void;
+  /** The sketch-only brainstorm board for this connection. */
+  onOpenBoard: () => void;
   onOpenConsole: () => void;
   onRefresh: () => void;
   refreshing?: boolean;
@@ -78,6 +80,7 @@ export function TypesenseSidebar({
   onOpenSearch,
   onOpenSection,
   onOpenDashboard,
+  onOpenBoard,
   onOpenConsole,
   onRefresh,
   refreshing,
@@ -150,6 +153,7 @@ export function TypesenseSidebar({
           disabled={!coll}
         />
         <IconBtn icon="monitoring" title={t("tsx.sidebar.dashboard")} onClick={onOpenDashboard} />
+        <IconBtn icon="draw" title={t("ws.sb.brainstormBoard")} onClick={onOpenBoard} />
         {/* `sync` last, matching every other engine's sidebar (Cassandra, Mongo,
             Dynamo, Redis all end their header row with it). */}
         <IconBtn

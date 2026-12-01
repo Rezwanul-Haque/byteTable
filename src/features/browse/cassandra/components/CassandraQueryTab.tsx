@@ -10,6 +10,7 @@ import { isAppErrorPayload } from "../../../../shared/api/error";
 import { useT } from "../../../../shared/i18n/useT";
 import { Btn } from "../../../../shared/ui/Btn";
 import { Icon } from "../../../../shared/ui/Icon";
+import { Select } from "../../../../shared/ui/Select";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
 import { formatSql } from "../../../workspaces/formatSql";
 import {
@@ -208,20 +209,18 @@ export function CassandraQueryTab({
   return (
     <div className="table-tab" ref={tabRef}>
       <div className="table-toolbar ddb-toolbar">
-        <label className="cass-consistency" title={t("cass.query.consistency")}>
+        {/* A span, not a label: the shared Select is a button, which a label
+            would not focus or open. The Select carries the accessible name. */}
+        <span className="cass-consistency" title={t("cass.query.consistency")}>
           <Icon name="hub" size={13} />
-          <select
-            className="filter-select"
+          <Select
+            className="cass-consistency-sel"
             value={consistency}
-            onChange={(e) => setConsistency(e.target.value)}
-          >
-            {CONSISTENCY_LEVELS.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={CONSISTENCY_LEVELS.map((c) => ({ value: c, label: c }))}
+            onChange={setConsistency}
+            aria-label={t("cass.query.consistency")}
+          />
+        </span>
         <div style={{ flex: 1 }} />
         {onSave ? (
           <IconBtn

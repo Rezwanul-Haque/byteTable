@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from "react";
 
 import { useT } from "../../../../shared/i18n/useT";
 import { Btn } from "../../../../shared/ui/Btn";
+import { Select } from "../../../../shared/ui/Select";
 import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
 import { useToast } from "../../../../shared/ui/toastContext";
@@ -384,23 +385,21 @@ export function CassImportModal({
         </div>
 
         <div className="import-format">
-          <label className="mg-import-target">
+          {/* A div, as in Mongo's import: a label around the Select's button
+              would forward every click on the caption to it. */}
+          <div className="mg-import-target">
             <span>{t("cass.io.into")}</span>
-            <select
-              className="filter-select"
+            <Select
+              className="mg-import-sel"
               value={target}
-              onChange={(e) => {
-                setTarget(e.target.value);
-                runPreview(format, text, e.target.value);
+              options={names.map((c) => ({ value: c, label: ks + "." + c }))}
+              onChange={(next) => {
+                setTarget(next);
+                runPreview(format, text, next);
               }}
-            >
-              {names.map((c) => (
-                <option key={c} value={c}>
-                  {ks}.{c}
-                </option>
-              ))}
-            </select>
-          </label>
+              aria-label={t("cass.io.into")}
+            />
+          </div>
           <div className="seg">
             {(["cql", "json", "csv"] as const).map((f) => (
               <button

@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { isAppErrorPayload } from "../../../../shared/api/error";
 import { useT } from "../../../../shared/i18n/useT";
 import { Btn } from "../../../../shared/ui/Btn";
+import { Select } from "../../../../shared/ui/Select";
 import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
 import { useReadOnly } from "../../../../shared/ui/readOnlyContext";
@@ -94,14 +95,16 @@ export function CassRowModal({
       return <input className="cass-field" value={String(draft[cName] ?? "")} readOnly disabled />;
     if (bt === "boolean")
       return (
-        <select
-          className="cass-field"
-          value={String(draft[cName])}
-          onChange={(e) => setField(cName, e.target.value === "true")}
-        >
-          <option value="true">true</option>
-          <option value="false">false</option>
-        </select>
+        <Select
+          className="sel-block"
+          value={String(draft[cName]) === "true" ? "true" : "false"}
+          options={[
+            { value: "true", label: "true" },
+            { value: "false", label: "false" },
+          ]}
+          onChange={(v) => setField(cName, v === "true")}
+          aria-label={cName}
+        />
       );
     if (bt === "set" || bt === "list")
       return (

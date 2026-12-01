@@ -389,20 +389,18 @@ export function CassandraTableTab({
                 style={{ color: "var(--text-faint)" }}
               />
             </button>
-            <label className="cass-consistency" title={tr("cass.tab.consistencyLevel")}>
+            {/* A span, not a label: the shared Select is a button, which a label
+                would not open. The Select carries the accessible name. */}
+            <span className="cass-consistency" title={tr("cass.tab.consistencyLevel")}>
               <Icon name="hub" size={13} />
-              <select
-                className="filter-select"
+              <Select
+                className="cass-consistency-sel"
                 value={consistency}
-                onChange={(e) => setConsistency(e.target.value)}
-              >
-                {CONSISTENCY_LEVELS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={CONSISTENCY_LEVELS.map((c) => ({ value: c, label: c }))}
+                onChange={setConsistency}
+                aria-label={tr("cass.tab.consistencyLevel")}
+              />
+            </span>
             <span
               className={"applied-where" + (appliedSummary ? "" : " empty")}
               title={appliedSummary ? tr("cass.tab.where") + " " + appliedSummary : ""}
@@ -515,17 +513,13 @@ export function CassandraTableTab({
                     {c.name}
                     <em>{c.type}</em>
                   </span>
-                  <select
-                    className="filter-select filter-op cass-key-opsel"
+                  <Select
+                    className="cass-sel cass-sel-op"
                     value={cond.op}
-                    onChange={(e) => set({ op: e.target.value })}
-                  >
-                    {CQL_OPS.slice(0, 5).map((o) => (
-                      <option key={o} value={o}>
-                        {o}
-                      </option>
-                    ))}
-                  </select>
+                    options={CQL_OPS.slice(0, 5).map((o) => ({ value: o, label: o }))}
+                    onChange={(op) => set({ op })}
+                    aria-label={tr("flt.opAria")}
+                  />
                   <input
                     className="filter-value mg-mono"
                     value={cond.val}
@@ -558,28 +552,20 @@ export function CassandraTableTab({
                       {fc.enabled !== false ? <Icon name="check" size={12} /> : null}
                     </span>
                   </label>
-                  <select
-                    className="filter-select"
+                  <Select
+                    className="cass-sel cass-sel-col"
                     value={fc.col}
-                    onChange={(e) => patch({ col: e.target.value })}
-                  >
-                    {regularNames.map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="filter-select filter-op"
+                    options={regularNames.map((n) => ({ value: n, label: n }))}
+                    onChange={(col) => patch({ col })}
+                    aria-label={tr("flt.colAria")}
+                  />
+                  <Select
+                    className="cass-sel cass-sel-op"
                     value={fc.op}
-                    onChange={(e) => patch({ op: e.target.value })}
-                  >
-                    {CQL_OPS.map((o) => (
-                      <option key={o} value={o}>
-                        {o}
-                      </option>
-                    ))}
-                  </select>
+                    options={CQL_OPS.map((o) => ({ value: o, label: o }))}
+                    onChange={(op) => patch({ op })}
+                    aria-label={tr("flt.opAria")}
+                  />
                   <input
                     className="filter-value mg-mono"
                     placeholder={tr("cass.tab.valuePh")}

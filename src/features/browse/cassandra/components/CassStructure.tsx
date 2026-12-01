@@ -12,6 +12,7 @@ import { highlightSql } from "../../shared/highlightSql";
 import { isAppErrorPayload } from "../../../../shared/api/error";
 import { useT } from "../../../../shared/i18n/useT";
 import { Btn } from "../../../../shared/ui/Btn";
+import { Select } from "../../../../shared/ui/Select";
 import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
 import { useReadOnly } from "../../../../shared/ui/readOnlyContext";
@@ -61,13 +62,13 @@ function CassAddIndexForm({
     <div className="st-addform">
       <div className="st-addform-field">
         <label className="st-addform-lbl">{t("cass.struct.colToIndex")}</label>
-        <select className="filter-select" value={col} onChange={(e) => setCol(e.target.value)}>
-          {candidates.map((c) => (
-            <option key={c.name} value={c.name}>
-              {c.name} · {c.type}
-            </option>
-          ))}
-        </select>
+        <Select
+          className="sel-block"
+          value={col}
+          options={candidates.map((c) => ({ value: c.name, label: c.name + " · " + c.type }))}
+          onChange={setCol}
+          aria-label={t("cass.struct.colToIndex")}
+        />
       </div>
       <div className="st-addform-actions">
         <Btn variant="text" small onClick={onCancel}>

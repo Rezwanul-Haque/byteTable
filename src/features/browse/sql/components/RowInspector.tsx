@@ -693,15 +693,6 @@ export function RowInspector({
                 {isStagedNew ? " · " + t("ins.stagedRow") : ""}
               </span>
             </div>
-            {historyKey && handleId && !isStagedNew ? (
-              <LineageLink
-                handleId={handleId}
-                schema={schemaName}
-                table={tableName}
-                pk={historyKey.pk}
-                keyVal={historyKey.key}
-              />
-            ) : null}
             {historyKey && historyConn ? (
               <HistoryRowLink
                 connectionId={historyConn}
@@ -733,6 +724,16 @@ export function RowInspector({
                 <Icon name="keyboard_arrow_down" size={16} />
               </button>
             </div>
+            {/* Lineage, icon-only, just before the row's copy / refresh icons. */}
+            {historyKey && handleId && !isStagedNew ? (
+              <LineageLink
+                handleId={handleId}
+                schema={schemaName}
+                table={tableName}
+                pk={historyKey.pk}
+                keyVal={historyKey.key}
+              />
+            ) : null}
             {/* Copy the whole row to the clipboard — CSV (header + one line),
                 JSON object, or a ready-to-run INSERT. Shape building lives in
                 the grid (it holds the engine + column metadata). */}

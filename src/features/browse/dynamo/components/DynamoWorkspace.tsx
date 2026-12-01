@@ -23,7 +23,9 @@ import { useAutoRefresh } from "../../../settings/hooks/useAutoRefresh";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
 import { NoSqlQueryDrawers } from "../../../query_history/components/NoSqlQueryDrawers";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
-import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
+import { useHostedTabs } from "../../../workspaces/hooks/useHostedTabs";
+import { HistoryStatusChip } from "../../../change_history/components/HistoryStatusChip";
+import { useHistoryStore } from "../../../change_history/state";
 import { QueryPanelButton } from "../../../query_history/components/QueryPanelButton";
 import { dynamoQueryPayloadOf } from "../history";
 import {
@@ -93,6 +95,14 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
   const [tablesLoading, setTablesLoading] = useState(true);
   const [tablesError, setTablesError] = useState<string | null>(null);
   const [dataVersion, setDataVersion] = useState(0);
+  // An undo / redo on this connection wrote items back: the open grids re-read
+  // (page 1 of their scan or query), as after an import.
+  const applied = useHistoryStore((s) => s.applied);
+  useEffect(() => {
+    if (applied?.connectionId === workspace.saved.id) setDataVersion((v) => v + 1);
+    // Keyed on the nonce: each apply refreshes once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applied?.nonce]);
 
   // Tabs / active tab persist per-workspace (survive switching away and back);
   // the table list is transient and refetched on mount.
@@ -109,7 +119,7 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
 
   // Notebooks (PartiQL cells), hosted in the workspace's `ui.tabs` and shown
   // after this workspace's own tabs. DynamoDB has no schema level.
-  const notebooks = useNoSqlNotebooks({
+  const hosted = useHostedTabs({
     workspace,
     schema: "",
     activeId,
@@ -324,12 +334,12 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
   // tabs (as the strip shows them), so Close others / all reach both. Notebook
   // ids go to the notebooks' own close, which asks about unsaved changes.
   const tabMenu = useTabMenu({
-    ids: [...tabs.map((t) => t.id), ...notebooks.tabs.map((nb) => nb.id)],
+    ids: [...tabs.map((t) => t.id), ...hosted.tabs.map((nb) => nb.id)],
     close: (ids) => {
-      const nbIds = new Set(notebooks.tabs.map((nb) => nb.id));
+      const nbIds = new Set(hosted.tabs.map((nb) => nb.id));
       ids.filter((id) => !nbIds.has(id)).forEach(closeTab);
       const closing = ids.filter((id) => nbIds.has(id));
-      if (closing.length) notebooks.close(closing);
+      if (closing.length) hosted.close(closing);
     },
     canClose: (id) => tabs.find((t) => t.id === id)?.kind !== "dashboard",
   });
@@ -416,7 +426,7 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
                 ) : null}
               </div>
             ))}
-            {notebooks.tabs.map((nb) => (
+            {hosted.tabs.map((nb) => (
               <div
                 key={nb.id}
                 ref={nb.id === activeId ? activeTabRef : undefined}
@@ -425,24 +435,24 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
                 onMouseDown={(e) => {
                   if (e.button === 1) {
                     e.preventDefault();
-                    notebooks.close(nb.id);
+                    hosted.close(nb.id);
                   }
                 }}
                 onContextMenu={(e) => tabMenu.onContextMenu(e, nb.id)}
-                title={nb.title}
+                title={hosted.labelOf(nb)}
               >
                 <Icon
-                  name="menu_book"
+                  name={hosted.iconOf(nb)}
                   size={14}
                   style={{ color: nb.id === activeId ? "var(--accent)" : "var(--text-faint)" }}
                 />
-                <span className="ddb-tab-title">{nb.title}</span>
+                <span className="ddb-tab-title">{hosted.labelOf(nb)}</span>
                 <button
                   type="button"
                   className="ddb-tab-close"
                   onClick={(e) => {
                     e.stopPropagation();
-                    notebooks.close(nb.id);
+                    hosted.close(nb.id);
                   }}
                 >
                   <Icon name="close" size={12} />
@@ -476,7 +486,7 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
               className="ddb-tabbar-tool"
               title={tr("notebook.newTitle")}
               aria-label={tr("notebook.newTitle")}
-              onClick={notebooks.newNotebook}
+              onClick={hosted.newNotebook}
             >
               <Icon name="menu_book" size={14} />
             </button>
@@ -497,13 +507,13 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
             />
           </div>
           {tabMenu.element}
-          {notebooks.modal}
+          {hosted.modal}
         </div>
 
         <div className="ddb-tab-content">
           <AiWorkspaceHost workspace={workspace} scope={""} />
           <NoSqlQueryDrawers workspace={workspace} onLoadTab={loadHistoryTab} />
-          {notebooks.content}
+          {hosted.content}
           {tabs.map((t) => (
             <div key={t.id} style={{ display: t.id === activeId ? "contents" : "none" }}>
               {t.kind === "dashboard" ? (
@@ -597,6 +607,9 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
           </span>
         ) : null}
         <ResourceMeter className="ddb-status-dim" />
+        {/* Undoable changes on this connection, or "history paused" — opens
+            the Change history tab, as in the SQL status bar. */}
+        <HistoryStatusChip connectionId={workspace.saved.id} />
         <AiStatusChip
           conn={{ id: workspace.saved.id, env: workspace.saved.env, name: workspace.saved.name }}
         />

@@ -17,12 +17,21 @@ import {
 import { useHistoryStore } from "./state";
 
 /**
- * Record writes on this workspace? Only SQL workspaces (a CSV file's scratch
- * database is not one), and only when both switches are on: Settings →
- * Change history, and the connection's own "Record on this connection".
+ * Whether a workspace's changes CAN be recorded: a SQL workspace (not a CSV
+ * file's scratch database), DynamoDB, or MongoDB.
+ */
+export function recordsChanges(ws: Workspace): boolean {
+  if (ws.kind === "sql") return !isDataFileWorkspace(ws);
+  return ws.info.engine === "dynamodb" || ws.info.engine === "mongodb";
+}
+
+/**
+ * Record writes on this workspace? Only where changes can be recorded (see
+ * `recordsChanges`), and only when both switches are on: Settings → Change
+ * history, and the connection's own "Record on this connection".
  */
 export async function recordingOn(ws: Workspace): Promise<boolean> {
-  if (ws.kind !== "sql" || isDataFileWorkspace(ws)) return false;
+  if (!recordsChanges(ws)) return false;
   if (!useSettingsStore.getState().settings.undoRecord) return false;
   return useHistoryStore.getState().loadRecording(ws.saved.id);
 }

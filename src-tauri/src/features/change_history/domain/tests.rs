@@ -435,3 +435,16 @@ fn inserts_read_their_new_rows_back_per_engine() {
         }
     ));
 }
+
+#[test]
+fn objects_are_the_same_value_in_any_key_order() {
+    use crate::features::change_history::domain::same;
+    assert!(same(
+        &json!({"x": 1, "y": {"a": [1, 2]}}),
+        &json!({"y": {"a": [1, 2]}, "x": 1})
+    ));
+    assert!(!same(&json!({"x": 1}), &json!({"x": 2})));
+    assert!(!same(&json!([1, 2]), &json!([2, 1])));
+    // A JSON column's text form still matches the object it holds.
+    assert!(same(&json!({"x": 1}), &json!("{\"x\":1}")));
+}

@@ -7,6 +7,7 @@
 //! previews read in the table's own order).
 
 pub mod capture;
+pub mod document;
 pub mod sql;
 
 use std::collections::HashMap;
@@ -74,6 +75,16 @@ pub struct Change {
     /// For an update: the columns whose values differ.
     #[serde(default)]
     pub cols: Vec<String>,
+    /// A document store's item / document as it was, whole — what undo writes
+    /// back. `before` / `after` above flatten it to top-level attributes for
+    /// the check and the previews, which loses the difference between an
+    /// attribute that is absent and one that holds null; this keeps it. `None`
+    /// for SQL rows (and omitted from the store, so SQL entries are unchanged).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before_doc: Option<Value>,
+    /// The same, after the change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_doc: Option<Value>,
 }
 
 impl Change {
@@ -136,11 +147,18 @@ pub struct Entry {
 
 /// Loose equality (§3): null equals null, numbers equal their text form,
 /// objects compare by their JSON.
+///
+/// Two objects (or arrays) compare by structure, not by their serialized text:
+/// `serde_json` is built with `preserve_order` here (a dependency asks for it),
+/// so `{"x":1,"y":2}` and `{"y":2,"x":1}` print differently while being the
+/// same value — a JSON column or a DynamoDB map read back in another key order
+/// must not count as "changed since". `Value`'s own equality ignores key order.
 pub fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Null, Value::Null) => true,
         (Value::Null, _) | (_, Value::Null) => false,
         (Value::String(x), Value::String(y)) => x == y,
+        (Value::Object(_), Value::Object(_)) | (Value::Array(_), Value::Array(_)) => a == b,
         // Objects by their JSON — which is also how a JSON column's text form
         // compares to an object read back as one.
         _ => text(a) == text(b),
@@ -202,6 +220,8 @@ pub fn diff(schema: &str, table: &str, pk: &[String], before: &Rows, after: &Row
         before: None,
         after: None,
         cols: Vec::new(),
+        before_doc: None,
+        after_doc: None,
     };
     // In the order the rows were read: before rows first, then new ones.
     for row in &before.rows {
@@ -281,15 +301,21 @@ pub fn flip(c: &Change) -> Change {
             f.kind = Kind::Delete;
             f.before = c.after.clone();
             f.after = None;
+            f.before_doc = c.after_doc.clone();
+            f.after_doc = None;
         }
         Kind::Delete => {
             f.kind = Kind::Insert;
             f.after = c.before.clone();
             f.before = None;
+            f.after_doc = c.before_doc.clone();
+            f.before_doc = None;
         }
         Kind::Update => {
             f.before = c.after.clone();
             f.after = c.before.clone();
+            f.before_doc = c.after_doc.clone();
+            f.after_doc = c.before_doc.clone();
         }
     }
     f

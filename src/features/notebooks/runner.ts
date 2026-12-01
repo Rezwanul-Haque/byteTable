@@ -72,6 +72,7 @@ import { useNotebooksStore } from "./state";
 import { historyRecord } from "../change_history/api";
 import { currentLimits, recordingFor } from "../change_history/recording";
 import { useHistoryStore } from "../change_history/state";
+import { dynamoNoteIfOn } from "../change_history/documentWrites";
 
 /** What a run needs from the workspace it runs in. */
 export interface RunContext {
@@ -499,6 +500,8 @@ export async function confirmWrite(tabId: string, cellId: string, ctx: RunContex
       return;
     }
     const run = await runText(ctx, runId, cell.sql);
+    // A PartiQL write is listed in the change history (it cannot be undone).
+    if (ctx.lang === "partiql") void dynamoNoteIfOn(ctx.handleId, cell.sql);
     // Abandoned by Stop: the write may still have landed; Stop said so already.
     if (run.cancelled && cellOf(tabId, cellId)?.runId !== runId) return;
     store().patchCell(tabId, cellId, {

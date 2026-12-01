@@ -85,8 +85,13 @@ export interface Verdict {
 export interface CheckView {
   redo: boolean;
   verdicts: Verdict[];
+  /** The writes undo would make: SQL statements, or — on DynamoDB / MongoDB —
+   *  one line per write (`PutItem …`, `db.orders.replaceOne(…)`). */
   statements: string[];
   sql: string;
+  /** Undo applies all of its rows or none. False only on a standalone
+   *  MongoDB server: each document is put back on its own. */
+  atomic: boolean;
 }
 
 export interface ApplyOutcome {
@@ -136,6 +141,76 @@ export function historyRecord(
     source,
     limits,
   });
+}
+
+// ---- DynamoDB / MongoDB: write through the recorder --------------------------
+// Each resolves to the entry id written, or null when nothing changed.
+
+export function historyDynamoPut(
+  handleId: string,
+  connectionId: string,
+  table: string,
+  items: unknown[],
+  source: Source,
+  limits: Limits,
+): Promise<string | null> {
+  return invoke("history_dynamo_put", { handleId, connectionId, table, items, source, limits });
+}
+
+export function historyDynamoDelete(
+  handleId: string,
+  connectionId: string,
+  table: string,
+  keys: unknown[],
+  source: Source,
+  limits: Limits,
+): Promise<string | null> {
+  return invoke("history_dynamo_delete", { handleId, connectionId, table, keys, source, limits });
+}
+
+/** List a PartiQL write that already ran (not undoable). */
+export function historyDynamoNote(
+  connectionId: string,
+  statement: string,
+  limits: Limits,
+): Promise<string | null> {
+  return invoke("history_dynamo_note", { connectionId, statement, limits });
+}
+
+export function historyMongoInsert(
+  handleId: string,
+  connectionId: string,
+  db: string,
+  coll: string,
+  docs: unknown[],
+  source: Source,
+  limits: Limits,
+): Promise<string | null> {
+  return invoke("history_mongo_insert", { handleId, connectionId, db, coll, docs, source, limits });
+}
+
+export function historyMongoReplace(
+  handleId: string,
+  connectionId: string,
+  db: string,
+  coll: string,
+  id: unknown,
+  doc: unknown,
+  limits: Limits,
+): Promise<string | null> {
+  return invoke("history_mongo_replace", { handleId, connectionId, db, coll, id, doc, limits });
+}
+
+export function historyMongoDelete(
+  handleId: string,
+  connectionId: string,
+  db: string,
+  coll: string,
+  ids: unknown[],
+  source: Source,
+  limits: Limits,
+): Promise<string | null> {
+  return invoke("history_mongo_delete", { handleId, connectionId, db, coll, ids, source, limits });
 }
 
 /** Truncate a table, recording its rows first. */

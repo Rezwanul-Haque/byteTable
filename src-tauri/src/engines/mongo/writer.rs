@@ -2,16 +2,18 @@
 //! (`MongoWriter`). Mirrors the `ports::mongo` write surface.
 
 use async_trait::async_trait;
-use mongodb::bson::{doc, Document};
+use futures_util::TryStreamExt;
+use mongodb::bson::{doc, Bson, Document};
+use mongodb::error::{ErrorKind, WriteFailure};
 use mongodb::options::IndexOptions;
-use mongodb::IndexModel;
+use mongodb::{ClientSession, IndexModel};
 use serde_json::Value;
 
 use crate::shared::error::AppError;
 use crate::shared::mongo::*;
 
 use super::error::db_err;
-use super::value::{bson_to_json, json_to_bson, json_to_doc};
+use super::value::{bson_to_json, doc_to_json, json_to_bson, json_to_doc};
 use super::MongoDbConnection;
 
 #[async_trait]
@@ -73,6 +75,113 @@ impl MongoWriter for MongoDbConnection {
         Ok(DeleteResult {
             deleted: res.deleted_count,
         })
+    }
+
+    fn as_stored(&self, doc: &Value) -> Value {
+        doc_to_json(&json_to_doc(doc))
+    }
+
+    async fn replace_returning_old(
+        &self,
+        db: &str,
+        coll: &str,
+        id: Value,
+        doc: Value,
+    ) -> Result<Option<Value>, AppError> {
+        if !doc.is_object() {
+            return Err(AppError::Invalid("document must be a JSON object".into()));
+        }
+        // findOneAndReplace hands back the document as it was before, by default.
+        let old = self
+            .coll(db, coll)
+            .find_one_and_replace(doc! { "_id": json_to_bson(&id) }, json_to_doc(&doc))
+            .await
+            .map_err(|e| db_err(&format!("Replace in '{coll}'"), e))?;
+        Ok(old.as_ref().map(doc_to_json))
+    }
+
+    async fn delete_returning_old(
+        &self,
+        db: &str,
+        coll: &str,
+        id: Value,
+    ) -> Result<Option<Value>, AppError> {
+        let old = self
+            .coll(db, coll)
+            .find_one_and_delete(doc! { "_id": json_to_bson(&id) })
+            .await
+            .map_err(|e| db_err(&format!("Delete from '{coll}'"), e))?;
+        Ok(old.as_ref().map(doc_to_json))
+    }
+
+    async fn get_by_ids(
+        &self,
+        db: &str,
+        coll: &str,
+        ids: Vec<Value>,
+    ) -> Result<Vec<Value>, AppError> {
+        let ids: Vec<Bson> = ids.iter().map(json_to_bson).collect();
+        let docs: Vec<Document> = self
+            .coll(db, coll)
+            .find(doc! { "_id": { "$in": ids } })
+            .await
+            .map_err(|e| db_err(&format!("Read from '{coll}'"), e))?
+            .try_collect()
+            .await
+            .map_err(|e| db_err(&format!("Read from '{coll}'"), e))?;
+        Ok(docs.iter().map(doc_to_json).collect())
+    }
+
+    async fn supports_transactions(&self) -> bool {
+        // `hello`: a replica set member names its set; a mongos says "isdbgrid".
+        match self
+            .client
+            .database("admin")
+            .run_command(doc! { "hello": 1 })
+            .await
+        {
+            Ok(reply) => reply.get_str("setName").is_ok() || reply.get_str("msg") == Ok("isdbgrid"),
+            Err(_) => false,
+        }
+    }
+
+    async fn conditional_writes(
+        &self,
+        writes: Vec<MongoCondWrite>,
+        atomic: bool,
+    ) -> Result<Vec<bool>, AppError> {
+        if !atomic {
+            let mut out = Vec::with_capacity(writes.len());
+            for w in &writes {
+                out.push(self.cond_write(w, None).await?);
+            }
+            return Ok(out);
+        }
+        let mut session = self
+            .client
+            .start_session()
+            .await
+            .map_err(|e| db_err("Start a session", e))?;
+        session
+            .start_transaction()
+            .await
+            .map_err(|e| db_err("Start a transaction", e))?;
+        for w in &writes {
+            match self.cond_write(w, Some(&mut session)).await {
+                Ok(true) => {}
+                // A condition failed (or the write errored): nothing is kept.
+                other => {
+                    let _ = session.abort_transaction().await;
+                    other?;
+                    return Ok(vec![false; writes.len()]);
+                }
+            }
+        }
+        session
+            .commit_transaction()
+            .await
+            .map_err(|e| db_err("Commit the transaction", e))?;
+        Ok(vec![true; writes.len()])
     }
 
     async fn insert_many(
@@ -196,5 +305,99 @@ impl MongoWriter for MongoDbConnection {
             .drop()
             .await
             .map_err(|e| db_err(&format!("Drop database '{db}'"), e))
+    }
+}
+
+impl MongoDbConnection {
+    /// One conditional write, in `session` when given. `Ok(false)` when its
+    /// condition did not hold — nothing matched, or the `_id` was taken.
+    async fn cond_write(
+        &self,
+        w: &MongoCondWrite,
+        session: Option<&mut ClientSession>,
+    ) -> Result<bool, AppError> {
+        let coll = self.coll(&w.db, &w.coll);
+        let ctx = format!("Undo in '{}'", w.coll);
+        match &w.op {
+            MongoCondOp::Insert(doc) => {
+                let action = coll.insert_one(json_to_doc(doc));
+                let res = match session {
+                    Some(s) => action.session(s).await,
+                    None => action.await,
+                };
+                match res {
+                    Ok(_) => Ok(true),
+                    Err(e) if is_duplicate_key(&e) => Ok(false),
+                    Err(e) => Err(db_err(&ctx, e)),
+                }
+            }
+            MongoCondOp::Replace(doc, holds) => {
+                let action = coll.replace_one(cond_filter(&w.id, holds), json_to_doc(doc));
+                let res = match session {
+                    Some(s) => action.session(s).await,
+                    None => action.await,
+                }
+                .map_err(|e| db_err(&ctx, e))?;
+                Ok(res.matched_count == 1)
+            }
+            MongoCondOp::Delete(holds) => {
+                let action = coll.delete_one(cond_filter(&w.id, holds));
+                let res = match session {
+                    Some(s) => action.session(s).await,
+                    None => action.await,
+                }
+                .map_err(|e| db_err(&ctx, e))?;
+                Ok(res.deleted_count == 1)
+            }
+        }
+    }
+}
+
+/// A write refused for a duplicate `_id` (E11000).
+fn is_duplicate_key(e: &mongodb::error::Error) -> bool {
+    matches!(e.kind.as_ref(), ErrorKind::Write(WriteFailure::WriteError(w)) if w.code == 11000)
+}
+
+/// The filter for a conditional write: this `_id`, and each field holding its
+/// value — a held null must BE null (`{f: null}` would also match a missing
+/// field), an absent one must not exist.
+pub(super) fn cond_filter(id: &Value, holds: &[(String, Option<Value>)]) -> Document {
+    let mut f = doc! { "_id": json_to_bson(id) };
+    for (field, value) in holds {
+        if field == "_id" {
+            continue;
+        }
+        let cond = match value {
+            None => Bson::Document(doc! { "$exists": false }),
+            Some(Value::Null) => Bson::Document(doc! { "$type": "null" }),
+            Some(v) => json_to_bson(v),
+        };
+        f.insert(field.clone(), cond);
+    }
+    f
+}
+
+#[cfg(test)]
+mod cond_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_filter_pins_the_id_and_each_held_field() {
+        let id = json!({"$oid": "65a1b2c3d4e5f60718293a4b"});
+        let f = cond_filter(
+            &id,
+            &[
+                ("_id".into(), Some(id.clone())),
+                ("status".into(), Some(json!("paid"))),
+                ("note".into(), Some(Value::Null)),
+                ("gone".into(), None),
+            ],
+        );
+        assert!(matches!(f.get("_id"), Some(Bson::ObjectId(_))));
+        assert_eq!(f.get_str("status"), Ok("paid"));
+        assert_eq!(f.get_document("note").unwrap(), &doc! { "$type": "null" });
+        assert_eq!(f.get_document("gone").unwrap(), &doc! { "$exists": false });
+        assert_eq!(f.len(), 4, "_id is not repeated");
     }
 }

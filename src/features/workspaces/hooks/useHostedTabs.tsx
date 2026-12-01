@@ -1,20 +1,21 @@
-// Notebook tabs in a NoSQL workspace (Cassandra, DynamoDB). Those workspaces
-// keep their own tabs in their own stores, but a notebook tab lives where the
-// SQL shell keeps it — `workspace.ui.tabs` — because that is what the notebooks
-// store, its quit guard and the File menu all read. This hook joins the two:
+// The tabs a NoSQL workspace hosts from `workspace.ui.tabs` — notebooks, and
+// (DynamoDB, MongoDB) the Change history. Those workspaces keep their own tabs
+// in their own stores, but these two live where the SQL shell keeps them,
+// because that is what the notebooks store, its quit guard, the File menu and
+// `openHistoryTab` all read and write. This hook joins the two:
 //
-// - the host shows `tabs` in its strip, after its own, and switches to one by
-//   setting its own active id to the notebook tab's id;
-// - `ui.activeTabId` follows the host's active id (a notebook's, or null), so
-//   File ▸ Save notebook knows when a notebook is on screen; and a notebook
-//   opened from the menu, a drop or Recent (which focuses `ui.activeTabId`)
-//   becomes the host's active tab;
+// - the host shows `tabs` in its strip, after its own (`labelOf` / `iconOf`
+//   say how), and switches to one by setting its own active id to its id;
+// - `ui.activeTabId` follows the host's active id (a hosted tab's, or null), so
+//   File ▸ Save notebook knows when a notebook is on screen; and a tab opened
+//   from outside — a new notebook, Recent, a "view in history" link — which
+//   focuses `ui.activeTabId`, becomes the host's active tab;
 // - `close` (one tab, or several from the strip's right-click menu) asks first
 //   about unsaved notebooks, exactly like the SQL shell, and hands the host back
 //   the tab to fall back to.
 //
 // It also claims File ▸ New notebook / Open notebook / Open recent for the
-// workspace, opening on `schema` (the keyspace, or "" on DynamoDB).
+// workspace, opening on `schema` (the keyspace, the database, or "").
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -22,22 +23,23 @@ import { appErrorMessage } from "../../../shared/api/error";
 import { useT } from "../../../shared/i18n/useT";
 import { useBtCmd } from "../../../shared/ui/btCmd";
 import { useToast } from "../../../shared/ui/toastContext";
-import { useWorkspacesStore } from "../../workspaces/state";
-import type { Tab, Workspace } from "../../workspaces/types";
-import { NotebookTab } from "../components/NotebookTab";
-import { UnsavedNotebooksModal } from "../components/UnsavedNotebooksModal";
+import { ChangeHistoryTab } from "../../change_history/components/ChangeHistoryTab";
+import { NotebookTab } from "../../notebooks/components/NotebookTab";
+import { UnsavedNotebooksModal } from "../../notebooks/components/UnsavedNotebooksModal";
 import {
   baseName,
   newNotebook,
   OPEN_NOTEBOOK_EVENT,
   openNotebookDialog,
   openNotebookPath,
-} from "../files";
-import { dirtyNotebookTabs, useNotebooksStore } from "../state";
+} from "../../notebooks/files";
+import { dirtyNotebookTabs, useNotebooksStore } from "../../notebooks/state";
+import { useWorkspacesStore } from "../state";
+import type { Tab, Workspace } from "../types";
 
-type NotebookTabT = Extract<Tab, { kind: "notebook" }>;
+type HostedTab = Extract<Tab, { kind: "notebook" | "history" }>;
 
-export function useNoSqlNotebooks({
+export function useHostedTabs({
   workspace,
   schema,
   activeId,
@@ -47,18 +49,23 @@ export function useNoSqlNotebooks({
   workspace: Workspace;
   /** Where a new or opened notebook runs: the keyspace, or "" (DynamoDB). */
   schema: string;
-  /** The host's active tab id (one of its own, or a notebook's). */
+  /** The host's active tab id (one of its own, or a hosted tab's). */
   activeId: string;
   setActiveId: (id: string) => void;
-  /** A notebook tab closed while it was active: the host picks what shows. */
+  /** A hosted tab closed while it was active: the host picks what shows. */
   onClosed: (id: string) => void;
 }): {
-  tabs: NotebookTabT[];
-  isNotebookActive: boolean;
+  tabs: HostedTab[];
+  /** The tab's label in the strip: the notebook's title, "Change history". */
+  labelOf: (tab: HostedTab) => string;
+  /** The tab's icon in the strip. */
+  iconOf: (tab: HostedTab) => string;
+  /** A hosted tab is the one on screen (the host's own tabs are hidden). */
+  isActive: boolean;
   newNotebook: () => void;
-  /** Close one notebook tab or several, asking first about unsaved ones. */
+  /** Close one hosted tab or several, asking first about unsaved notebooks. */
   close: (ids: string | string[]) => void;
-  /** The active notebook, or null when one of the host's own tabs shows. */
+  /** The active hosted tab's view, or null when one of the host's own shows. */
   content: ReactNode;
   /** The unsaved-changes prompt, when one is up. Render it anywhere. */
   modal: ReactNode;
@@ -67,7 +74,10 @@ export function useNoSqlNotebooks({
   const toast = useToast();
   const allTabs = workspace.ui.tabs;
   const tabs = useMemo(
-    () => (allTabs ?? []).filter((tb): tb is NotebookTabT => tb.kind === "notebook"),
+    () =>
+      (allTabs ?? []).filter(
+        (tb): tb is HostedTab => tb.kind === "notebook" || tb.kind === "history",
+      ),
     [allTabs],
   );
   const uiActive = workspace.ui.activeTabId ?? null;
@@ -75,7 +85,8 @@ export function useNoSqlNotebooks({
   const setUiActive = useWorkspacesStore((s) => s.setActiveTab);
   const closeUiTab = useWorkspacesStore((s) => s.closeTab);
 
-  // A notebook focused from outside (new, opened, Recent) → show it here.
+  // A tab focused from outside (a new notebook, Recent, a history link) → show
+  // it here.
   useEffect(() => {
     if (uiActive && uiActive !== activeId && tabs.some((tb) => tb.id === uiActive)) {
       setActiveId(uiActive);
@@ -160,9 +171,24 @@ export function useNoSqlNotebooks({
     ) : null;
 
   // Keyed by tab, so switching between two notebooks remounts the view.
-  const content = active ? (
-    <NotebookTab key={active.id} workspace={workspace} tab={active} />
-  ) : null;
+  const content =
+    active?.kind === "notebook" ? (
+      <NotebookTab key={active.id} workspace={workspace} tab={active} />
+    ) : active?.kind === "history" ? (
+      <ChangeHistoryTab key={active.id} workspace={workspace} tab={active} />
+    ) : null;
 
-  return { tabs, isNotebookActive: !!active, newNotebook: create, close, content, modal };
+  const labelOf = (tab: HostedTab) => (tab.kind === "notebook" ? tab.title : t("history.tabTitle"));
+  const iconOf = (tab: HostedTab) => (tab.kind === "notebook" ? "menu_book" : "history");
+
+  return {
+    tabs,
+    labelOf,
+    iconOf,
+    isActive: !!active,
+    newNotebook: create,
+    close,
+    content,
+    modal,
+  };
 }

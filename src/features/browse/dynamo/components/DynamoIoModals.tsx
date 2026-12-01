@@ -18,6 +18,7 @@ import { Modal, ModalActions, ModalTitle } from "../../../../shared/ui/Modal";
 import { useToast } from "../../../../shared/ui/toastContext";
 import { exportStamp } from "../../../export/exportFlow";
 import { dynamoBatchWrite, dynamoScan, type DynamoItem, type TableDescriptor } from "../api";
+import { dynamoPutIfOn } from "../../../change_history/documentWrites";
 import { attributeUnion, marshalItem, parseItems, tableDefinition, toCSV } from "../helpers";
 import { DynamoItemGrid } from "./DynamoItemGrid";
 
@@ -455,7 +456,15 @@ export function DynamoImportModal({
     setBusy({ pct: 0, rows: 0, total: items.length });
     let written = 0;
     try {
-      for (let i = 0; i < items.length; i += IMPORT_CHUNK) {
+      // When this connection records, the import goes through the change
+      // history in one call: a small one is kept item by item (undoable), a
+      // large one is written fast and listed as too large to undo. No chunk
+      // progress in that case — it is one request.
+      if (await dynamoPutIfOn(handleId, table, items, "action")) {
+        written = items.length;
+        setBusy({ pct: 100, rows: items.length, total: items.length });
+      }
+      for (let i = written; i < items.length; i += IMPORT_CHUNK) {
         const chunk = items.slice(i, i + IMPORT_CHUNK);
         const res = await dynamoBatchWrite(handleId, table, chunk);
         written += res.written;

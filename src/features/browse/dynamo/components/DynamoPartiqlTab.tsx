@@ -11,6 +11,7 @@ import { useT } from "../../../../shared/i18n/useT";
 import { Btn } from "../../../../shared/ui/Btn";
 import { Icon } from "../../../../shared/ui/Icon";
 import { dynamoExecuteStatement, type StatementResult, type TableDescriptor } from "../api";
+import { dynamoNoteIfOn } from "../../../change_history/documentWrites";
 import { DynamoItemGrid } from "./DynamoItemGrid";
 
 const HISTORY_MAX = 20;
@@ -55,6 +56,8 @@ export function DynamoPartiqlTab({
     setError(null);
     try {
       const res = await dynamoExecuteStatement(handleId, statement);
+      // A write is listed in the change history (it cannot be undone).
+      if (!/^\s*select\b/i.test(statement)) void dynamoNoteIfOn(handleId, statement);
       setResult(res);
       // Newest-first, deduped, capped.
       const next = [statement, ...history.filter((h) => h !== statement)].slice(0, HISTORY_MAX);

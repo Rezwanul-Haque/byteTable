@@ -25,6 +25,7 @@ import {
   type CollectionDescriptor,
   type MongoDoc,
 } from "../api";
+import { mongoDeleteIfOn } from "../../../change_history/documentWrites";
 import { freshOid } from "../helpers";
 import { MongoDocGrid, MongoDocTree } from "./MongoValue";
 import { MongoDocModal } from "./MongoDocModal";
@@ -215,7 +216,11 @@ export function MongoCollectionTab({
   // this only does the delete and lets it throw. The `window.confirm` that stood
   // here does not block in the app's webview — the row went without a prompt.
   const deleteDoc = async (d: MongoDoc) => {
-    await mongoDeleteOne(handleId, db, coll, d._id);
+    // Recorded (the document kept, so the delete can be undone) when this
+    // connection records; else the plain delete.
+    if (!(await mongoDeleteIfOn(handleId, db, coll, [d._id], "grid"))) {
+      await mongoDeleteOne(handleId, db, coll, d._id);
+    }
     toast(t("mongo.docDeleted", { ns: db + "." + coll }), "ok");
   };
 
@@ -269,7 +274,9 @@ export function MongoCollectionTab({
 
   const deleteSelected = async () => {
     const ids = selectedDocs().map((d) => d._id);
-    const res = await mongoDeleteMany(handleId, db, coll, ids);
+    const res = (await mongoDeleteIfOn(handleId, db, coll, ids, "grid"))
+      ? { deleted: ids.length }
+      : await mongoDeleteMany(handleId, db, coll, ids);
     toast(t("mongo.deletedMany", { count: res.deleted, ns: db + "." + coll }), "ok");
     void runFind();
     onDataChanged();

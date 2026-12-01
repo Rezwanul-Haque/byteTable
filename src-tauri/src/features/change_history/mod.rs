@@ -9,9 +9,15 @@
 //! - `application` — recording writes as they run (one pinned session, the
 //!   rows read in the write's own transaction), and undo / redo inside one
 //!   transaction that re-checks the rows under lock.
+//! - `dynamo` — the same for DynamoDB: the old item read in the write's own
+//!   call, undo / redo as one conditional transaction.
+//! - `mongo` — the same for MongoDB: one transaction on a replica set, each
+//!   document on its own on a standalone server.
 //! - `commands` — Tauri handlers.
 
 pub mod application;
 pub mod commands;
 pub mod domain;
+pub mod dynamo;
+pub mod mongo;
 pub mod store;

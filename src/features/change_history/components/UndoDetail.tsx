@@ -39,6 +39,7 @@ export function UndoDetail({ workspace, id }: { workspace: Workspace; id: string
   const readOnly = useReadOnly();
   const version = useHistoryStore((s) => s.version);
   const bump = useHistoryStore((s) => s.bump);
+  const noteApplied = useHistoryStore((s) => s.noteApplied);
   const openSqlTabWith = useWorkspacesStore((s) => s.openSqlTabWith);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [view, setView] = useState<CheckView | null>(null);
@@ -47,6 +48,9 @@ export function UndoDetail({ workspace, id }: { workspace: Workspace; id: string
   const [showSql, setShowSql] = useState(false);
   const [busy, setBusy] = useState(false);
   const isProd = normalizeEnv(workspace.saved.env) === "production";
+  // DynamoDB / MongoDB write items and documents, not SQL: their lines show
+  // as plain text, and there is no SQL tab to open them in.
+  const isSql = workspace.kind === "sql";
   // Masking (M49): one subscription for the detail; values read on render.
   useMask();
 
@@ -110,6 +114,8 @@ export function UndoDetail({ workspace, id }: { workspace: Workspace; id: string
       if (out.changed) {
         toast(t("history.toast.changed"), "err");
       } else {
+        // Rows were written back: views of this connection's data re-read.
+        if (out.applied > 0) noteApplied(workspace.saved.id);
         const rows = t("history.rows", { count: out.applied });
         const msg = t(redo ? "history.toast.redone" : "history.toast.undone", { rows });
         toast(
@@ -150,10 +156,20 @@ export function UndoDetail({ workspace, id }: { workspace: Workspace; id: string
       {entry.sql ? (
         <div className="ul-block">
           <div className="ul-block-h">{t("history.detail.ran")}</div>
-          <pre
-            className="ul-sql"
-            dangerouslySetInnerHTML={{ __html: highlightSql(maskSql(entry.sql, known)) }}
-          />
+          {isSql ? (
+            <pre
+              className="ul-sql"
+              dangerouslySetInnerHTML={{ __html: highlightSql(maskSql(entry.sql, known)) }}
+            />
+          ) : (
+            <pre className="ul-sql">{entry.sql}</pre>
+          )}
+        </div>
+      ) : null}
+
+      {view && !view.atomic && view.statements.length ? (
+        <div className="ul-note" role="note">
+          <Icon name="info" size={15} /> {t("history.detail.notAtomic")}
         </div>
       ) : null}
 
@@ -200,15 +216,19 @@ export function UndoDetail({ workspace, id }: { workspace: Workspace; id: string
             onClick={() => setShowSql(!showSql)}
           >
             <Icon name={showSql ? "expand_more" : "chevron_right"} size={16} />{" "}
-            {t("history.detail.statements")}{" "}
+            {t(isSql ? "history.detail.statements" : "history.detail.writes")}{" "}
             <span>{t("history.detail.statementCount", { count: view.statements.length })}</span>
           </button>
           {showSql ? (
             <>
-              <pre
-                className="ul-sql"
-                dangerouslySetInnerHTML={{ __html: highlightSql(maskSql(view.sql, known)) }}
-              />
+              {isSql ? (
+                <pre
+                  className="ul-sql"
+                  dangerouslySetInnerHTML={{ __html: highlightSql(maskSql(view.sql, known)) }}
+                />
+              ) : (
+                <pre className="ul-sql">{view.sql}</pre>
+              )}
               <div className="ul-sql-actions">
                 <Btn
                   small
@@ -223,14 +243,16 @@ export function UndoDetail({ workspace, id }: { workspace: Workspace; id: string
                 >
                   {t("history.detail.copy")}
                 </Btn>
-                <Btn
-                  small
-                  variant="text"
-                  icon="open_in_new"
-                  onClick={() => openSqlTabWith(view.sql)}
-                >
-                  {t("history.detail.openSql")}
-                </Btn>
+                {isSql ? (
+                  <Btn
+                    small
+                    variant="text"
+                    icon="open_in_new"
+                    onClick={() => openSqlTabWith(view.sql)}
+                  >
+                    {t("history.detail.openSql")}
+                  </Btn>
+                ) : null}
               </div>
             </>
           ) : null}

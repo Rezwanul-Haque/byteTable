@@ -48,7 +48,7 @@ import { AiAskTool } from "../../../assistant/components/AiAskTool";
 import { AiStatusChip } from "../../../assistant/components/AiStatusChip";
 import { AiWorkspaceHost } from "../../../assistant/components/AiWorkspaceHost";
 import { NoSqlQueryDrawers } from "../../../query_history/components/NoSqlQueryDrawers";
-import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
+import { useHostedTabs } from "../../../workspaces/hooks/useHostedTabs";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
 import { QueryPanelButton } from "../../../query_history/components/QueryPanelButton";
 import "./RedisTabContent.css";
@@ -140,7 +140,7 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
     setNotebookId(null);
     setActiveTab(wsId, initialDb, id);
   };
-  const notebooks = useNoSqlNotebooks({
+  const hosted = useHostedTabs({
     workspace,
     schema: String(rs.dbIndex),
     activeId: shownId,
@@ -382,7 +382,7 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
                 className="tabbar-tool tabbar-tool-icon"
                 title={t("notebook.newTitle")}
                 aria-label={t("notebook.newTitle")}
-                onClick={notebooks.newNotebook}
+                onClick={hosted.newNotebook}
               >
                 <Icon name="menu_book" size={14} />
               </button>
@@ -391,10 +391,10 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
               <QueryPanelButton workspaceId={workspace.id} panel="history" />
             </>
           }
-          extraIds={notebooks.tabs.map((nb) => nb.id)}
-          onCloseExtra={(ids) => notebooks.close(ids)}
+          extraIds={hosted.tabs.map((nb) => nb.id)}
+          onCloseExtra={(ids) => hosted.close(ids)}
           renderExtraTabs={(onContextMenu) =>
-            notebooks.tabs.map((nb) => (
+            hosted.tabs.map((nb) => (
               <div
                 key={nb.id}
                 role="tab"
@@ -404,24 +404,24 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
                 onMouseDown={(e) => {
                   if (e.button === 1) {
                     e.preventDefault();
-                    notebooks.close(nb.id);
+                    hosted.close(nb.id);
                   }
                 }}
                 onContextMenu={(e) => onContextMenu(e, nb.id)}
-                title={nb.title}
+                title={hosted.labelOf(nb)}
               >
                 <Icon
-                  name="menu_book"
+                  name={hosted.iconOf(nb)}
                   size={14}
                   style={{ color: nb.id === shownId ? "var(--accent)" : "var(--text-faint)" }}
                 />
-                <span className="tab-title">{nb.title}</span>
+                <span className="tab-title">{hosted.labelOf(nb)}</span>
                 <button
                   type="button"
                   className="tab-close"
                   onClick={(e) => {
                     e.stopPropagation();
-                    notebooks.close(nb.id);
+                    hosted.close(nb.id);
                   }}
                 >
                   <Icon name="close" size={12} />
@@ -430,14 +430,14 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
             ))
           }
         />
-        {notebooks.modal}
+        {hosted.modal}
         <div className="redis-tab-content">
           <AiWorkspaceHost workspace={workspace} scope={String(rs.dbIndex)} />
           {/* redis-cli is the only query surface here: history and saved
               queries load onto its prompt. */}
           <NoSqlQueryDrawers workspace={workspace} />
-          {notebooks.isNotebookActive ? (
-            notebooks.content
+          {hosted.isActive ? (
+            hosted.content
           ) : activeTab?.kind === "board" ? (
             // One board per connection (Redis has no schema-like level to
             // scope it by — the logical dbs share one keyspace design).

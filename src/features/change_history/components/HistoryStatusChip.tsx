@@ -10,6 +10,9 @@ import { useWorkspacesStore } from "../../workspaces/state";
 import { historyList } from "../api";
 import { undoable } from "../model";
 import { useHistoryStore } from "../state";
+// `.status-btn` lives with the processes list; every status bar that hosts this
+// chip may not have loaded it (DynamoDB has no processes view).
+import "../../processes/components/ProcessList.css";
 
 export function HistoryStatusChip({ connectionId }: { connectionId: string }) {
   const t = useT();

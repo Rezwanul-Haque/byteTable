@@ -5096,6 +5096,9 @@ export const zhHans: StringTable = {
   "history.detail.redoRows": "重做对每一行的操作",
   "history.detail.firstOf": "前 {n} 行，共 {total} 行",
   "history.detail.statements": "将要运行的确切语句",
+  "history.detail.writes": "将要执行的确切写入",
+  "history.detail.notAtomic":
+    "此 MongoDB 服务器为单机模式，不支持事务：每个文档单独恢复，期间发生变化的文档会被跳过，而不会撤销其余文档。",
   "history.detail.statementCount": "{count, plural, other {# 条语句}}，一个事务",
   "history.detail.copy": "复制",
   "history.detail.openSql": "在 SQL 标签页中打开",

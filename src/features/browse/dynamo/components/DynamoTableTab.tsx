@@ -26,6 +26,8 @@ import {
   type TableDescriptor,
 } from "../api";
 import { attributeUnion, itemKeyOf } from "../helpers";
+import { dynamoPutIfOn } from "../../../change_history/documentWrites";
+import { recordsChanges, workspaceForHandle } from "../../../change_history/recording";
 import { dynamoQueryText, type DynamoQueryPayload, type DynamoQuerySeed } from "../history";
 import { recordRun } from "../../../query_history/record";
 import { DynamoDeleteModal } from "./DynamoDeleteModal";
@@ -114,6 +116,10 @@ export function DynamoTableTab({
   // stay; new item, item writes, import and the table-level destructive actions
   // go.
   const readOnly = useReadOnly();
+  // The saved connection, when its changes can be recorded: the item drawer
+  // links each item to its Change history entries.
+  const historyWs = workspaceForHandle(handleId);
+  const historyConn = historyWs && recordsChanges(historyWs) ? historyWs.saved.id : null;
   // One item queued for deletion from the drawer's header button, kept separate
   // from the grid's multi-select so the two cannot be confused for each other.
   const [deleteItem, setDeleteItem] = useState<DynamoItem | null>(null);
@@ -505,11 +511,12 @@ export function DynamoTableTab({
     }
     setSavingEdits(true);
     try {
-      const res = await dynamoBatchWrite(
-        handleId,
-        t.name,
-        list.map((s) => s.item),
-      );
+      const items = list.map((s) => s.item);
+      // Through the change history when this connection records (each item's
+      // old version is kept, so the save can be undone); else the plain batch.
+      const res = (await dynamoPutIfOn(handleId, t.name, items, "grid"))
+        ? { written: items.length, unprocessed: 0 }
+        : await dynamoBatchWrite(handleId, t.name, items);
       if (res.unprocessed > 0) {
         // Partial success is real: DynamoDB returns what it could not write.
         // Keep the whole batch staged rather than guess which ones landed.
@@ -1127,6 +1134,7 @@ export function DynamoTableTab({
           item={itemView}
           table={t}
           focusAttr={inspectingAttr}
+          historyConn={historyConn}
           onDelete={() => setDeleteItem(itemView)}
           onClose={() => {
             setItemView(null);

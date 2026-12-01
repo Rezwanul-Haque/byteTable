@@ -283,6 +283,29 @@ pub trait MongoReader: Send + Sync {
 
 /// Write side of a MongoDB connection (MILESTONE_18 §18.3/§18.5/§18.8). Every
 /// method mutates the live database.
+/// One write of a change-history undo / redo: it goes ahead only if the
+/// document still looks the way the user reviewed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MongoCondWrite {
+    pub db: String,
+    pub coll: String,
+    /// The document's `_id`, as a tagged JSON value.
+    pub id: Value,
+    pub op: MongoCondOp,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum MongoCondOp {
+    /// Insert this whole document — its `_id` must be free (a duplicate key is
+    /// a refusal, not an error).
+    Insert(Value),
+    /// Replace the document with this one, if each field still holds its value
+    /// (`None` = the field is absent).
+    Replace(Value, Vec<(String, Option<Value>)>),
+    /// Delete the document, if each field still holds its value.
+    Delete(Vec<(String, Option<Value>)>),
+}
+
 #[async_trait]
 pub trait MongoWriter: Send + Sync {
     /// `insertOne` — insert a whole document (the renderer seeds a fresh
@@ -308,6 +331,55 @@ pub trait MongoWriter: Send + Sync {
         coll: &str,
         ids: Vec<Value>,
     ) -> Result<DeleteResult, AppError>;
+
+    /// `doc` as the server will store it and hand it back: through BSON and
+    /// back. MongoDB keeps dates to the millisecond (and numbers as Int32 /
+    /// Int64 / Double), so what was sent is not always what is there — the
+    /// change history records THIS as a write's "after", or a microsecond date
+    /// the server dropped would read as a change that never happened.
+    fn as_stored(&self, doc: &Value) -> Value;
+
+    /// `findOneAndReplace` by `_id`, handing back the document it replaced —
+    /// the change history's "before", read in the same call as the write.
+    /// `None` when no document had that `_id` (nothing was written).
+    async fn replace_returning_old(
+        &self,
+        db: &str,
+        coll: &str,
+        id: Value,
+        doc: Value,
+    ) -> Result<Option<Value>, AppError>;
+
+    /// `findOneAndDelete` by `_id`, handing back the document it removed.
+    async fn delete_returning_old(
+        &self,
+        db: &str,
+        coll: &str,
+        id: Value,
+    ) -> Result<Option<Value>, AppError>;
+
+    /// The documents with these `_id`s, as they are now (any order; missing
+    /// ones are simply absent).
+    async fn get_by_ids(
+        &self,
+        db: &str,
+        coll: &str,
+        ids: Vec<Value>,
+    ) -> Result<Vec<Value>, AppError>;
+
+    /// Whether the server can run multi-document transactions: a replica set
+    /// member or a mongos. A standalone server cannot.
+    async fn supports_transactions(&self) -> bool;
+
+    /// Run conditional writes. With `atomic` (a replica set or mongos) they run
+    /// in one transaction: all of them, or — when any condition fails — none,
+    /// and every result is `false`. Without it each runs on its own and its
+    /// result says whether it went ahead.
+    async fn conditional_writes(
+        &self,
+        writes: Vec<MongoCondWrite>,
+        atomic: bool,
+    ) -> Result<Vec<bool>, AppError>;
 
     /// Chunked `insertMany` of many documents (import, MILESTONE_18 §18.8).
     async fn insert_many(

@@ -92,6 +92,175 @@ pub async fn history_truncate(
     Ok(TruncateRecorded { affected, entry })
 }
 
+/// DynamoDB: write whole items and record what each replaced — a grid save, a
+/// drawer's Save, an import. Returns the entry id, or none when nothing changed.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn history_dynamo_put(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    table: String,
+    items: Vec<Value>,
+    source: Source,
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "write items")
+        .await?;
+    super::dynamo::record_put(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        &table,
+        items,
+        source,
+        limits,
+    )
+    .await
+}
+
+/// DynamoDB: delete items by key and record each one removed.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn history_dynamo_delete(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    table: String,
+    keys: Vec<Value>,
+    source: Source,
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "delete items")
+        .await?;
+    super::dynamo::record_delete(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        &table,
+        keys,
+        source,
+        limits,
+    )
+    .await
+}
+
+/// DynamoDB: list a PartiQL write that already ran — its statement, and that
+/// it cannot be undone.
+#[tauri::command]
+pub fn history_dynamo_note(
+    history: State<'_, HistoryState>,
+    connection_id: String,
+    statement: String,
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    super::dynamo::note_statement(&history.store, &connection_id, &statement, limits)
+}
+
+/// MongoDB: insert documents and record each as added.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn history_mongo_insert(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    db: String,
+    coll: String,
+    docs: Vec<Value>,
+    source: Source,
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "insert documents")
+        .await?;
+    super::mongo::record_insert(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        &db,
+        &coll,
+        docs,
+        source,
+        limits,
+    )
+    .await
+}
+
+/// MongoDB: replace a document by `_id` and record what it replaced.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn history_mongo_replace(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    db: String,
+    coll: String,
+    id: Value,
+    doc: Value,
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "edit documents")
+        .await?;
+    super::mongo::record_replace(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        &db,
+        &coll,
+        id,
+        doc,
+        limits,
+    )
+    .await
+}
+
+/// MongoDB: delete documents by `_id` and record each one removed.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn history_mongo_delete(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    db: String,
+    coll: String,
+    ids: Vec<Value>,
+    source: Source,
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "delete documents")
+        .await?;
+    super::mongo::record_delete(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        &db,
+        &coll,
+        ids,
+        source,
+        limits,
+    )
+    .await
+}
+
 /// Does this entry touch `table` (and, with `key`, that one row)?
 fn touches(e: &Entry, table: &str, key: Option<&[Value]>) -> bool {
     let row = e

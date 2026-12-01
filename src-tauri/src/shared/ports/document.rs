@@ -207,6 +207,29 @@ pub struct StatementResult {
     pub next_token: Option<String>,
 }
 
+/// One write of an all-or-nothing, conditional batch (`transact_write`) —
+/// what the change history's undo / redo sends. Each write goes ahead only if
+/// the item still looks the way the user reviewed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConditionalWrite {
+    pub table: String,
+    pub op: ConditionalOp,
+    /// The table's partition-key attribute, for the existence half of the
+    /// condition.
+    pub key_attr: String,
+    /// `None`: no item may have this key. `Some(attrs)`: the item exists and
+    /// each attribute holds its value — `None` meaning the attribute is absent.
+    pub holds: Option<Vec<(String, Option<Value>)>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ConditionalOp {
+    /// Write this whole item.
+    Put(Value),
+    /// Delete the item with this key.
+    Delete(Value),
+}
+
 /// The outcome of a chunked `BatchWriteItem` import (MILESTONE_17 §17.6).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -337,6 +360,37 @@ pub trait DocumentStoreWriter: Send + Sync {
     /// — is one cheap call but silently loses every GSI, LSI, TTL setting and
     /// tag on the table, so it is not what this does. Returns the count deleted.
     async fn truncate_table(&self, table: &str) -> Result<u64, AppError>;
+
+    /// `item` as DynamoDB will store it and hand it back: through
+    /// AttributeValues and back. The change history records THIS as a write's
+    /// "after", so a value the conversion reshapes does not read as a change.
+    fn item_as_stored(&self, item: &Value) -> Value;
+
+    /// `PutItem` that hands back the item it replaced (`ReturnValues =
+    /// ALL_OLD`), `None` when there was none — the change history's "before",
+    /// read in the same call as the write so nothing can slip in between.
+    async fn put_item_returning_old(
+        &self,
+        table: &str,
+        item: Value,
+    ) -> Result<Option<Value>, AppError>;
+
+    /// `DeleteItem` that hands back the item it removed, `None` when there was
+    /// none.
+    async fn delete_item_returning_old(
+        &self,
+        table: &str,
+        key: Value,
+    ) -> Result<Option<Value>, AppError>;
+
+    /// `BatchGetItem` by full primary keys, in any order; keys with no item are
+    /// simply absent from the result.
+    async fn get_items(&self, table: &str, keys: Vec<Value>) -> Result<Vec<Value>, AppError>;
+
+    /// `TransactWriteItems`: every write, or none. `Ok(false)` when a write's
+    /// condition failed — the item changed since it was reviewed — and nothing
+    /// was written. At most 100 writes.
+    async fn transact_write(&self, writes: Vec<ConditionalWrite>) -> Result<bool, AppError>;
 }
 
 /// A live document-store connection: the read + write ports bundled, plus the

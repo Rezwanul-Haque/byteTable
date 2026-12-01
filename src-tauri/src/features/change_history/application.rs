@@ -48,13 +48,13 @@ pub struct Limits {
 /// Rows a statement's own result returns to the editor.
 const RESULT_ROWS: usize = 500;
 
-fn now_ms() -> i64 {
+pub(super) fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as i64)
 }
 
-fn new_id() -> String {
+pub(super) fn new_id() -> String {
     use rand::Rng;
     let n: u64 = rand::thread_rng().gen();
     format!("h{}{:x}", now_ms(), n & 0xffff_ffff)
@@ -829,10 +829,14 @@ pub struct CheckView {
     pub statements: Vec<String>,
     /// The same, wrapped in BEGIN / COMMIT, for display and Copy.
     pub sql: String,
+    /// Undo applies all of its rows or none. False only for MongoDB on a
+    /// standalone server, which has no transactions: each document is put back
+    /// on its own, and one that changed meanwhile is skipped.
+    pub atomic: bool,
 }
 
 /// An entry is redone when every row has been put back.
-fn is_redo(entry: &Entry) -> bool {
+pub(super) fn is_redo(entry: &Entry) -> bool {
     !entry.changes.is_empty() && entry.undone.len() >= entry.changes.len()
 }
 
@@ -892,6 +896,14 @@ pub async fn check_entry(
     let entry = store
         .get(entry_id)?
         .ok_or_else(|| AppError::NotFound("That change is no longer in the history.".into()))?;
+    // DynamoDB keeps its own check (items read by key, writes for statements).
+    if let Ok(doc) = manager.get_document(handle).await {
+        return Ok(super::dynamo::check_entry(&doc, &entry).await);
+    }
+    // MongoDB too (documents read by _id, writes as mongosh calls).
+    if let Ok(mongo) = manager.get_mongo(handle).await {
+        return Ok(super::mongo::check_entry(&mongo, &entry).await);
+    }
     let conn = manager.get_sql(handle).await?;
     let Some(d) = Dialect::of(conn.engine_info().engine) else {
         return Ok(CheckView {
@@ -899,6 +911,7 @@ pub async fn check_entry(
             verdicts: Vec::new(),
             statements: Vec::new(),
             sql: String::new(),
+            atomic: true,
         });
     };
     if entry.cant.is_some() {
@@ -907,6 +920,7 @@ pub async fn check_entry(
             verdicts: Vec::new(),
             statements: Vec::new(),
             sql: String::new(),
+            atomic: true,
         });
     }
     let facts = load_facts(conn.as_ref(), tables_of(&entry)).await;
@@ -943,6 +957,7 @@ pub async fn check_entry(
         verdicts,
         statements,
         sql,
+        atomic: true,
     })
 }
 
@@ -974,6 +989,14 @@ pub async fn apply_entry(
         .ok_or_else(|| AppError::NotFound("That change is no longer in the history.".into()))?;
     if entry.cant.is_some() {
         return Err(AppError::Invalid("This change cannot be undone.".into()));
+    }
+    // DynamoDB: one conditional transaction instead of a locked session.
+    if let Ok(doc) = manager.get_document(handle).await {
+        return super::dynamo::apply_entry(&doc, store, entry, reviewed).await;
+    }
+    // MongoDB: one transaction on a replica set, document by document without.
+    if let Ok(mongo) = manager.get_mongo(handle).await {
+        return super::mongo::apply_entry(&mongo, store, entry, reviewed).await;
     }
     let conn = manager.get_sql(handle).await?;
     let d = Dialect::of(conn.engine_info().engine)

@@ -17,6 +17,14 @@ import { BulkDeleteModal } from "../../../../shared/ui/BulkDeleteModal";
 import { Modal } from "../../../../shared/ui/Modal";
 import { useToast } from "../../../../shared/ui/toastContext";
 import { mongoDeleteOne, mongoInsertOne, mongoReplaceOne, type MongoDoc } from "../api";
+import {
+  mongoDeleteIfOn,
+  mongoInsertIfOn,
+  mongoReplaceIfOn,
+} from "../../../change_history/documentWrites";
+import { recordsChanges, workspaceForHandle } from "../../../change_history/recording";
+import { HistoryRowLink } from "../../../change_history/components/HistoryRowLink";
+import type { CellValue } from "../../../../shared/api/engine";
 import { highlightMongoJson, mongoParse, mongoStringify, validateAgainstSchema } from "../helpers";
 import "../../shared/styles/CellEditors.css"; // .jx-* token colours
 
@@ -80,11 +88,17 @@ export function MongoDocModal({
     }
     setBusy(true);
     try {
+      // Each write goes through the change history when this connection
+      // records (the old document kept, so it can be undone); else plainly.
       if (isNew) {
-        await mongoInsertOne(handleId, db, coll, parsed);
+        if (!(await mongoInsertIfOn(handleId, db, coll, [parsed], "grid"))) {
+          await mongoInsertOne(handleId, db, coll, parsed);
+        }
         toast(t("mongo.inserted", { ns: db + "." + coll }), "ok");
       } else {
-        await mongoReplaceOne(handleId, db, coll, doc._id, parsed);
+        if (!(await mongoReplaceIfOn(handleId, db, coll, doc._id, parsed))) {
+          await mongoReplaceOne(handleId, db, coll, doc._id, parsed);
+        }
         toast(t("mongo.saved", { ns: db + "." + coll }), "ok");
       }
       onSaved();
@@ -101,8 +115,13 @@ export function MongoDocModal({
   // does the delete and lets it throw. A `window.confirm` stood here before, but
   // it does not block in the app's webview: the production check passed straight
   // through and the document was gone without a prompt.
+  const historyWs = workspaceForHandle(handleId);
+  const historyConn = historyWs && recordsChanges(historyWs) ? historyWs.saved.id : null;
+
   const del = async () => {
-    await mongoDeleteOne(handleId, db, coll, doc._id);
+    if (!(await mongoDeleteIfOn(handleId, db, coll, [doc._id], "grid"))) {
+      await mongoDeleteOne(handleId, db, coll, doc._id);
+    }
     toast(t("mongo.docDeleted", { ns: db + "." + coll }), "ok");
   };
 
@@ -123,7 +142,19 @@ export function MongoDocModal({
             ) : null}
             {dirty ? <span className="ddb-edit-dot" title={t("mongo.unsavedChanges")} /> : null}
           </span>
-          <IconBtn icon="close" onClick={onClose} title={t("common.close")} />
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {/* This document's entries in the Change history, when its
+                connection records changes. */}
+            {historyConn && !isNew ? (
+              <HistoryRowLink
+                connectionId={historyConn}
+                table={coll}
+                pk={["_id"]}
+                keyVal={[doc._id as CellValue]}
+              />
+            ) : null}
+            <IconBtn icon="close" onClick={onClose} title={t("common.close")} />
+          </span>
         </div>
         {/* Transparent-text textarea over a <pre> highlight layer, their scroll
           positions kept in sync — the same shape as the shared JsonField, but

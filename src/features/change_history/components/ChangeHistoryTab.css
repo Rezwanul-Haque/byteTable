@@ -239,6 +239,25 @@
   display: flex;
   gap: 4px;
 }
+/* DynamoDB / MongoDB: undo is not all-or-nothing on a standalone MongoDB. */
+.ul-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-dim);
+  background: color-mix(in oklab, var(--warn) 9%, transparent);
+  border: 1px solid color-mix(in oklab, var(--warn) 30%, var(--border));
+}
+.ul-note .msym {
+  color: var(--warn);
+  flex: none;
+  margin-top: 1px;
+}
+
 .ul-verdict {
   display: flex;
   align-items: flex-start;
@@ -345,15 +364,17 @@
   color: var(--text-dim);
   min-width: 70px;
 }
+/* The before / after values: shown whole, wrapping, not cut to one line — the
+   difference between two long values (a date to the microsecond, a nested
+   document) is often at the very end, where an ellipsis would hide it. */
 .ul-val {
   padding: 1px 6px;
   border-radius: 4px;
   background: color-mix(in oklab, var(--accent) 13%, transparent);
   color: var(--text);
-  max-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .ul-val.strike {
   background: color-mix(in oklab, var(--danger) 12%, transparent);

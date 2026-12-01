@@ -13,6 +13,7 @@ import { Icon } from "../../../../shared/ui/Icon";
 import { Modal, ModalActions, ModalTitle } from "../../../../shared/ui/Modal";
 import { useToast } from "../../../../shared/ui/toastContext";
 import { dynamoBatchDelete, type DynamoItem } from "../api";
+import { dynamoDeleteIfOn } from "../../../change_history/documentWrites";
 // Reuse the SQL truncate modal's destructive styling (.truncate-*, .btn-danger).
 import "../../../export/components/TruncateModal.css";
 
@@ -51,7 +52,11 @@ export function DynamoDeleteModal({
     setError(null);
     void (async () => {
       try {
-        const res = await dynamoBatchDelete(handleId, table, keys);
+        // Recorded (each item kept, so the delete can be undone) when this
+        // connection records; else the plain batch delete.
+        const res = (await dynamoDeleteIfOn(handleId, table, keys, "grid"))
+          ? { written: keys.length, unprocessed: 0 }
+          : await dynamoBatchDelete(handleId, table, keys);
         toast(
           (res.written === 1
             ? t("dyn.dm.toast1", { count: res.written, table })

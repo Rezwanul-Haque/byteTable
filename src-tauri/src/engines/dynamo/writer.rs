@@ -5,9 +5,11 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use aws_sdk_dynamodb::operation::transact_write_items::TransactWriteItemsError;
 use aws_sdk_dynamodb::types::{
-    AttributeDefinition, AttributeValue, BillingMode, DeleteRequest, KeySchemaElement, KeyType,
-    ProvisionedThroughput, PutRequest, ScalarAttributeType, WriteRequest,
+    AttributeDefinition, AttributeValue, BillingMode, Delete, DeleteRequest, KeySchemaElement,
+    KeyType, KeysAndAttributes, ProvisionedThroughput, Put, PutRequest, ReturnValue,
+    ScalarAttributeType, TransactWriteItem, WriteRequest,
 };
 use serde_json::Value;
 
@@ -15,7 +17,7 @@ use crate::shared::document::*;
 use crate::shared::error::AppError;
 
 use super::error::db_err;
-use super::value::json_to_item;
+use super::value::{item_to_json, json_to_attr, json_to_item};
 use super::DynamoConnection;
 
 #[async_trait]
@@ -105,6 +107,131 @@ impl DocumentStoreWriter for DynamoConnection {
             written,
             unprocessed: unprocessed_total,
         })
+    }
+
+    fn item_as_stored(&self, item: &Value) -> Value {
+        item_to_json(&json_to_item(item))
+    }
+
+    async fn put_item_returning_old(
+        &self,
+        table: &str,
+        item: Value,
+    ) -> Result<Option<Value>, AppError> {
+        if !item.is_object() {
+            return Err(AppError::Invalid("item must be a JSON object".into()));
+        }
+        let out = self
+            .client
+            .put_item()
+            .table_name(table)
+            .set_item(Some(json_to_item(&item)))
+            .return_values(ReturnValue::AllOld)
+            .send()
+            .await
+            .map_err(|e| db_err(&format!("PutItem '{table}'"), e))?;
+        Ok(out.attributes().map(item_to_json))
+    }
+
+    async fn delete_item_returning_old(
+        &self,
+        table: &str,
+        key: Value,
+    ) -> Result<Option<Value>, AppError> {
+        let out = self
+            .client
+            .delete_item()
+            .table_name(table)
+            .set_key(Some(json_to_item(&key)))
+            .return_values(ReturnValue::AllOld)
+            .send()
+            .await
+            .map_err(|e| db_err(&format!("DeleteItem '{table}'"), e))?;
+        Ok(out.attributes().map(item_to_json))
+    }
+
+    async fn get_items(&self, table: &str, keys: Vec<Value>) -> Result<Vec<Value>, AppError> {
+        const CHUNK: usize = 100; // BatchGetItem hard limit.
+        let mut found = Vec::new();
+        for chunk in keys.chunks(CHUNK) {
+            let mut pending: Vec<HashMap<String, AttributeValue>> = chunk
+                .iter()
+                .filter(|k| k.is_object())
+                .map(json_to_item)
+                .collect();
+            // Retry unprocessed keys a bounded number of times, as batch_write does.
+            let mut tries = 0;
+            while !pending.is_empty() {
+                let request = KeysAndAttributes::builder()
+                    .set_keys(Some(pending.clone()))
+                    .build()
+                    .map_err(|e| db_err(&format!("BatchGetItem '{table}'"), e))?;
+                let out = self
+                    .client
+                    .batch_get_item()
+                    .request_items(table, request)
+                    .send()
+                    .await
+                    .map_err(|e| db_err(&format!("BatchGetItem '{table}'"), e))?;
+                if let Some(items) = out.responses().and_then(|m| m.get(table)) {
+                    found.extend(items.iter().map(item_to_json));
+                }
+                pending = out
+                    .unprocessed_keys()
+                    .and_then(|m| m.get(table))
+                    .map(|k| k.keys().to_vec())
+                    .unwrap_or_default();
+                tries += 1;
+                if tries >= 5 && !pending.is_empty() {
+                    return Err(AppError::Database(format!(
+                        "BatchGetItem '{table}': DynamoDB kept {} keys unprocessed; try again.",
+                        pending.len()
+                    )));
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    async fn transact_write(&self, writes: Vec<ConditionalWrite>) -> Result<bool, AppError> {
+        if writes.is_empty() {
+            return Ok(true);
+        }
+        if writes.len() > 100 {
+            return Err(AppError::Invalid(
+                "DynamoDB writes at most 100 items in one transaction.".into(),
+            ));
+        }
+        let items = writes
+            .iter()
+            .map(transact_item)
+            .collect::<Result<Vec<_>, AppError>>()?;
+        match self
+            .client
+            .transact_write_items()
+            .set_transact_items(Some(items))
+            .send()
+            .await
+        {
+            Ok(_) => Ok(true),
+            Err(e) => {
+                // A failed condition cancels the transaction with a
+                // `ConditionalCheckFailed` reason: the item changed since it was
+                // reviewed, and nothing was written. Anything else is an error.
+                let conflict = matches!(
+                    e.as_service_error(),
+                    Some(TransactWriteItemsError::TransactionCanceledException(c))
+                        if c.cancellation_reasons()
+                            .iter()
+                            .any(|r| r.code() == Some("ConditionalCheckFailed"))
+                );
+                if conflict {
+                    Ok(false)
+                } else {
+                    Err(db_err("TransactWriteItems", e))
+                }
+            }
+        }
     }
 
     async fn batch_delete(
@@ -359,5 +486,110 @@ impl DynamoConnection {
             written,
             unprocessed: unprocessed_total,
         })
+    }
+}
+
+/// The condition expression for a [`ConditionalWrite`]: `#k` absent, or `#k`
+/// present and every listed attribute holding its value (or absent). Names and
+/// values go through placeholders, so any attribute name is safe.
+pub(super) fn condition_of(
+    w: &ConditionalWrite,
+) -> (String, HashMap<String, String>, HashMap<String, Value>) {
+    let mut names = HashMap::from([("#k".to_string(), w.key_attr.clone())]);
+    let mut values = HashMap::new();
+    let Some(holds) = &w.holds else {
+        return ("attribute_not_exists(#k)".into(), names, values);
+    };
+    let mut parts = vec!["attribute_exists(#k)".to_string()];
+    for (i, (attr, value)) in holds.iter().enumerate() {
+        let n = format!("#a{i}");
+        names.insert(n.clone(), attr.clone());
+        match value {
+            None => parts.push(format!("attribute_not_exists({n})")),
+            Some(v) => {
+                let p = format!(":v{i}");
+                parts.push(format!("{n} = {p}"));
+                values.insert(p, v.clone());
+            }
+        }
+    }
+    (parts.join(" AND "), names, values)
+}
+
+fn transact_item(w: &ConditionalWrite) -> Result<TransactWriteItem, AppError> {
+    let (expr, names, values) = condition_of(w);
+    // DynamoDB rejects an empty value map, so it is set only when used.
+    let values = (!values.is_empty()).then(|| {
+        values
+            .iter()
+            .map(|(k, v)| (k.clone(), json_to_attr(v)))
+            .collect::<HashMap<_, _>>()
+    });
+    let err = |e: aws_sdk_dynamodb::error::BuildError| {
+        AppError::Invalid(format!("TransactWriteItems '{}': {e}", w.table))
+    };
+    Ok(match &w.op {
+        ConditionalOp::Put(item) => TransactWriteItem::builder()
+            .put(
+                Put::builder()
+                    .table_name(&w.table)
+                    .set_item(Some(json_to_item(item)))
+                    .condition_expression(expr)
+                    .set_expression_attribute_names(Some(names))
+                    .set_expression_attribute_values(values)
+                    .build()
+                    .map_err(err)?,
+            )
+            .build(),
+        ConditionalOp::Delete(key) => TransactWriteItem::builder()
+            .delete(
+                Delete::builder()
+                    .table_name(&w.table)
+                    .set_key(Some(json_to_item(key)))
+                    .condition_expression(expr)
+                    .set_expression_attribute_names(Some(names))
+                    .set_expression_attribute_values(values)
+                    .build()
+                    .map_err(err)?,
+            )
+            .build(),
+    })
+}
+
+#[cfg(test)]
+mod condition_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn write(holds: Option<Vec<(String, Option<Value>)>>) -> ConditionalWrite {
+        ConditionalWrite {
+            table: "T".into(),
+            op: ConditionalOp::Delete(json!({"PK": "a"})),
+            key_attr: "PK".into(),
+            holds,
+        }
+    }
+
+    #[test]
+    fn a_free_key_is_attribute_not_exists() {
+        let (expr, names, values) = condition_of(&write(None));
+        assert_eq!(expr, "attribute_not_exists(#k)");
+        assert_eq!(names["#k"], "PK");
+        assert!(values.is_empty());
+    }
+
+    #[test]
+    fn held_values_are_placeholders_and_absent_ones_not_exists() {
+        let (expr, names, values) = condition_of(&write(Some(vec![
+            ("status".into(), Some(json!("PAID"))),
+            ("note".into(), None),
+        ])));
+        assert_eq!(
+            expr,
+            "attribute_exists(#k) AND #a0 = :v0 AND attribute_not_exists(#a1)"
+        );
+        assert_eq!(names["#a0"], "status");
+        assert_eq!(names["#a1"], "note");
+        assert_eq!(values[":v0"], json!("PAID"));
     }
 }

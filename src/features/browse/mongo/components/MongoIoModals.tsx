@@ -17,6 +17,7 @@ import { Select } from "../../../../shared/ui/Select";
 import { useToast } from "../../../../shared/ui/toastContext";
 import { exportStamp } from "../../../export/exportFlow";
 import { mongoFind, mongoInsertMany, type CollectionDescriptor, type MongoDoc } from "../api";
+import { mongoInsertIfOn } from "../../../change_history/documentWrites";
 import { previewImport, toCSV, toShell, withIds, type ImportPreview } from "../helpers";
 import { MongoDocGrid } from "./MongoValue";
 
@@ -382,7 +383,12 @@ export function MongoImportModal({
     setBusy({ pct: 30 });
     try {
       const docs = withIds(prev.docs);
-      const r = await mongoInsertMany(handleId, db, target, docs);
+      // Through the change history when this connection records: a small import
+      // is kept document by document (undoable), a large one is written fast
+      // and listed as too large to undo.
+      const r = (await mongoInsertIfOn(handleId, db, target, docs, "action"))
+        ? { inserted: docs.length }
+        : await mongoInsertMany(handleId, db, target, docs);
       setBusy({ pct: 100 });
       toast(t("mongo.importOk", { count: r.inserted, ns: db + "." + target }), "ok");
       onDone();

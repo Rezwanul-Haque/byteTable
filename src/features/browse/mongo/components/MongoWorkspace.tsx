@@ -26,7 +26,9 @@ import { useScopeWorkspaces } from "../../../workspaces/scopes";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
 import { NoSqlQueryDrawers } from "../../../query_history/components/NoSqlQueryDrawers";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
-import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
+import { useHostedTabs } from "../../../workspaces/hooks/useHostedTabs";
+import { HistoryStatusChip } from "../../../change_history/components/HistoryStatusChip";
+import { useHistoryStore } from "../../../change_history/state";
 import { QueryPanelButton } from "../../../query_history/components/QueryPanelButton";
 import { pipelinePayloadOf } from "../history";
 import { mongoListCollections, mongoListDatabases, type CollectionDescriptor } from "../api";
@@ -128,7 +130,7 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
 
   // Notebooks (mongosh cells), hosted in the workspace's `ui.tabs` and shown
   // after this workspace's own tabs. They run in the database they were opened on.
-  const notebooks = useNoSqlNotebooks({
+  const hosted = useHostedTabs({
     workspace,
     schema: db,
     activeId,
@@ -152,6 +154,9 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  // An undo / redo on this connection wrote documents back: the open collection
+  // tabs re-run their find, and the sidebar's counts reload (silently).
+  const applied = useHistoryStore((s) => s.applied);
 
   const [exportJob, setExportJob] = useState<{ scope: "collection" | "all"; coll?: string } | null>(
     null,
@@ -183,6 +188,14 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
     },
     [handleId, t],
   );
+
+  useEffect(() => {
+    if (applied?.connectionId !== workspace.saved.id) return;
+    setVersion((v) => v + 1);
+    if (db) void loadCollections(db, { silent: true });
+    // Keyed on the nonce: each apply refreshes once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applied?.nonce]);
 
   // Initial load: databases → (persisted or default) db → its collections.
   // Reuses the persisted db when returning to a workspace so tabs + selection
@@ -355,12 +368,12 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
   // tabs (as the strip shows them), so Close others / all reach both. Notebook
   // ids go to the notebooks' own close, which asks about unsaved changes.
   const tabMenu = useTabMenu({
-    ids: [...tabs.map((t) => t.id), ...notebooks.tabs.map((nb) => nb.id)],
+    ids: [...tabs.map((t) => t.id), ...hosted.tabs.map((nb) => nb.id)],
     close: (ids) => {
-      const nbIds = new Set(notebooks.tabs.map((nb) => nb.id));
+      const nbIds = new Set(hosted.tabs.map((nb) => nb.id));
       ids.filter((id) => !nbIds.has(id)).forEach(closeTab);
       const closing = ids.filter((id) => nbIds.has(id));
-      if (closing.length) notebooks.close(closing);
+      if (closing.length) hosted.close(closing);
     },
     canClose: (id) => tabs.find((t) => t.id === id)?.kind !== "dashboard",
   });
@@ -478,7 +491,7 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
                 ) : null}
               </div>
             ))}
-            {notebooks.tabs.map((nb) => (
+            {hosted.tabs.map((nb) => (
               <div
                 key={nb.id}
                 ref={nb.id === activeId ? activeTabRef : undefined}
@@ -487,23 +500,23 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
                 onMouseDown={(e) => {
                   if (e.button === 1) {
                     e.preventDefault();
-                    notebooks.close(nb.id);
+                    hosted.close(nb.id);
                   }
                 }}
                 onContextMenu={(e) => tabMenu.onContextMenu(e, nb.id)}
-                title={nb.title}
+                title={hosted.labelOf(nb)}
               >
                 <Icon
-                  name="menu_book"
+                  name={hosted.iconOf(nb)}
                   size={14}
                   style={{ color: nb.id === activeId ? "var(--accent)" : "var(--text-faint)" }}
                 />
-                <span className="tab-title">{nb.title}</span>
+                <span className="tab-title">{hosted.labelOf(nb)}</span>
                 <button
                   className="tab-close"
                   onClick={(e) => {
                     e.stopPropagation();
-                    notebooks.close(nb.id);
+                    hosted.close(nb.id);
                   }}
                 >
                   <Icon name="close" size={12} />
@@ -533,7 +546,7 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
               className="tabbar-tool tabbar-tool-icon"
               title={t("notebook.newTitle")}
               aria-label={t("notebook.newTitle")}
-              onClick={notebooks.newNotebook}
+              onClick={hosted.newNotebook}
             >
               <Icon name="menu_book" size={14} />
             </button>
@@ -553,13 +566,13 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
             </button>
           </div>
           {tabMenu.element}
-          {notebooks.modal}
+          {hosted.modal}
         </div>
 
         <div className="tab-content">
           <AiWorkspaceHost workspace={workspace} scope={db} altAction={aggregateAction} />
           <NoSqlQueryDrawers workspace={workspace} onLoadTab={loadHistoryTab} />
-          {notebooks.content}
+          {hosted.content}
           {tabs.map((tab) => (
             <div key={tab.id} style={{ display: tab.id === activeId ? "contents" : "none" }}>
               {tab.kind === "dashboard" ? (
@@ -660,6 +673,9 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
           <Icon name="monitor_heart" size={13} /> {t("mongo.processesLabel")}
         </button>
         <ResourceMeter />
+        {/* Undoable changes on this connection, or "history paused" — opens
+            the Change history tab, as in the SQL status bar. */}
+        <HistoryStatusChip connectionId={workspace.saved.id} />
         <AiStatusChip
           conn={{ id: workspace.saved.id, env: workspace.saved.env, name: workspace.saved.name }}
         />

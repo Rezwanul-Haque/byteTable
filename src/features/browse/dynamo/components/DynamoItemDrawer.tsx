@@ -28,6 +28,8 @@ import { useReadOnly } from "../../../../shared/ui/readOnlyContext";
 import { Select } from "../../../../shared/ui/Select";
 import { useToast } from "../../../../shared/ui/toastContext";
 import type { DynamoItem, TableDescriptor } from "../api";
+import type { CellValue } from "../../../../shared/api/engine";
+import { HistoryRowLink } from "../../../change_history/components/HistoryRowLink";
 import {
   ddbCoerce,
   ddbRawOf,
@@ -248,6 +250,9 @@ interface DynamoItemDrawerProps {
    * and Cassandra row inspectors follow.
    */
   onStage: (item: DynamoItem) => void;
+  /** The saved connection, when its changes are recorded: the header then
+   *  links to this item's entries in the Change history. */
+  historyConn?: string | null;
 }
 
 export function DynamoItemDrawer({
@@ -258,6 +263,7 @@ export function DynamoItemDrawer({
   onDelete,
   onClose,
   onStage,
+  historyConn,
 }: DynamoItemDrawerProps) {
   const keyAttrs = [table.keySchema.pk, table.keySchema.sk].filter(Boolean) as string[];
   const isKey = (k: string) => keyAttrs.includes(k);
@@ -627,6 +633,14 @@ export function DynamoItemDrawer({
           </span>
         </div>
         {dirty ? <span className="ri-dot" title={t("dyn.id.unsavedTitle")} /> : null}
+        {historyConn && !create ? (
+          <HistoryRowLink
+            connectionId={historyConn}
+            table={table.name}
+            pk={keyAttrs}
+            keyVal={keyAttrs.map((k) => item[k] as CellValue)}
+          />
+        ) : null}
         {/* Copy this item to the clipboard in one of the DynamoDB-shaped forms. */}
         <div className="ri-copyrow" ref={copyRef}>
           <button

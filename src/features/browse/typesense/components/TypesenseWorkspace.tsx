@@ -36,7 +36,7 @@ import { useWorkspacesStore } from "../../../workspaces/state";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
 import { NoSqlQueryDrawers } from "../../../query_history/components/NoSqlQueryDrawers";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
-import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
+import { useHostedTabs } from "../../../workspaces/hooks/useHostedTabs";
 import { QueryPanelButton } from "../../../query_history/components/QueryPanelButton";
 import { tsSearchPayloadOf } from "../history";
 import {
@@ -141,7 +141,7 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
 
   // Notebooks (HTTP-console cells), hosted in the workspace's `ui.tabs` and
   // shown after this workspace's own tabs. Typesense has no schema level.
-  const notebooks = useNoSqlNotebooks({
+  const hosted = useHostedTabs({
     workspace,
     schema: "",
     activeId,
@@ -356,12 +356,12 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
   // tabs (as the strip shows them), so Close others / all reach both. Notebook
   // ids go to the notebooks' own close, which asks about unsaved changes.
   const tabMenu = useTabMenu({
-    ids: [...tabs.map((t) => t.id), ...notebooks.tabs.map((nb) => nb.id)],
+    ids: [...tabs.map((t) => t.id), ...hosted.tabs.map((nb) => nb.id)],
     close: (ids) => {
-      const nbIds = new Set(notebooks.tabs.map((nb) => nb.id));
+      const nbIds = new Set(hosted.tabs.map((nb) => nb.id));
       ids.filter((id) => !nbIds.has(id)).forEach(closeTab);
       const closing = ids.filter((id) => nbIds.has(id));
-      if (closing.length) notebooks.close(closing);
+      if (closing.length) hosted.close(closing);
     },
     canClose: (id) => tabs.find((t) => t.id === id)?.kind !== "dashboard",
   });
@@ -475,7 +475,7 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
                 ) : null}
               </div>
             ))}
-            {notebooks.tabs.map((nb) => (
+            {hosted.tabs.map((nb) => (
               <div
                 key={nb.id}
                 ref={nb.id === activeId ? activeTabRef : undefined}
@@ -484,23 +484,23 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
                 onMouseDown={(e) => {
                   if (e.button === 1) {
                     e.preventDefault();
-                    notebooks.close(nb.id);
+                    hosted.close(nb.id);
                   }
                 }}
                 onContextMenu={(e) => tabMenu.onContextMenu(e, nb.id)}
-                title={nb.title}
+                title={hosted.labelOf(nb)}
               >
                 <Icon
-                  name="menu_book"
+                  name={hosted.iconOf(nb)}
                   size={14}
                   style={{ color: nb.id === activeId ? "var(--accent)" : "var(--text-faint)" }}
                 />
-                <span className="tab-title">{nb.title}</span>
+                <span className="tab-title">{hosted.labelOf(nb)}</span>
                 <button
                   className="tab-close"
                   onClick={(e) => {
                     e.stopPropagation();
-                    notebooks.close(nb.id);
+                    hosted.close(nb.id);
                   }}
                 >
                   <Icon name="close" size={12} />
@@ -535,7 +535,7 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
               className="tabbar-tool tabbar-tool-icon"
               title={t("notebook.newTitle")}
               aria-label={t("notebook.newTitle")}
-              onClick={notebooks.newNotebook}
+              onClick={hosted.newNotebook}
             >
               <Icon name="menu_book" size={14} />
             </button>
@@ -544,13 +544,13 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
             <QueryPanelButton workspaceId={workspace.id} panel="history" />
           </div>
           {tabMenu.element}
-          {notebooks.modal}
+          {hosted.modal}
         </div>
 
         <div className="tab-content">
           <AiWorkspaceHost workspace={workspace} scope={""} />
           <NoSqlQueryDrawers workspace={workspace} onLoadTab={loadHistoryTab} />
-          {notebooks.content}
+          {hosted.content}
           {error ? (
             <div className="ts-empty">
               <Icon name="error" size={26} style={{ color: "var(--danger)" }} />

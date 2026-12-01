@@ -5382,6 +5382,9 @@ export const en = {
   "history.detail.redoRows": "What redo does to each row",
   "history.detail.firstOf": "first {n} of {total}",
   "history.detail.statements": "The exact statements that will run",
+  "history.detail.writes": "The exact writes that will run",
+  "history.detail.notAtomic":
+    "This MongoDB server is standalone, so it has no transactions: each document is put back on its own, and one that changes in the meantime is skipped rather than undoing the rest.",
   "history.detail.statementCount":
     "{count, plural, one {# statement} other {# statements}}, one transaction",
   "history.detail.copy": "Copy",

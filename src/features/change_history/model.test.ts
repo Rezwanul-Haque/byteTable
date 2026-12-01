@@ -39,6 +39,7 @@ const entry = (over: Partial<Entry> = {}): Entry => ({
 
 const view = (states: Verdict["state"][], redo = false): CheckView => ({
   redo,
+  atomic: true,
   verdicts: states.map((state, i) => ({ i, state })),
   statements: [],
   sql: "",

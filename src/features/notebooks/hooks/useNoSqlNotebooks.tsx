@@ -9,8 +9,9 @@
 //   File ▸ Save notebook knows when a notebook is on screen; and a notebook
 //   opened from the menu, a drop or Recent (which focuses `ui.activeTabId`)
 //   becomes the host's active tab;
-// - `close` asks first when the notebook has unsaved changes, exactly like the
-//   SQL shell, and hands the host back the tab to fall back to.
+// - `close` (one tab, or several from the strip's right-click menu) asks first
+//   about unsaved notebooks, exactly like the SQL shell, and hands the host back
+//   the tab to fall back to.
 //
 // It also claims File ▸ New notebook / Open notebook / Open recent for the
 // workspace, opening on `schema` (the keyspace, or "" on DynamoDB).
@@ -55,7 +56,8 @@ export function useNoSqlNotebooks({
   tabs: NotebookTabT[];
   isNotebookActive: boolean;
   newNotebook: () => void;
-  close: (id: string) => void;
+  /** Close one notebook tab or several, asking first about unsaved ones. */
+  close: (ids: string | string[]) => void;
   /** The active notebook, or null when one of the host's own tabs shows. */
   content: ReactNode;
   /** The unsaved-changes prompt, when one is up. Render it anywhere. */
@@ -112,35 +114,46 @@ export function useNoSqlNotebooks({
   });
 
   // ---- Close, asking first when unsaved -----------------------------------
+  // One tab (its × button) or several at once (the strip's right-click menu:
+  // Close others / to the right / to the left / all). The clean ones close at
+  // once; the unsaved ones wait on ONE prompt that lists them all.
   const docs = useNotebooksStore((s) => s.docs);
-  const [pending, setPending] = useState<string | null>(null);
-  const reallyClose = (id: string) => {
-    closeUiTab(id);
-    if (id === activeId) onClosed(id);
+  const [pending, setPending] = useState<string[] | null>(null);
+  const reallyClose = (ids: string[]) => {
+    for (const id of ids) closeUiTab(id);
+    if (ids.includes(activeId)) onClosed(activeId);
   };
-  const close = (id: string) => {
-    if (dirtyNotebookTabs(docs).has(id)) setPending(id);
-    else reallyClose(id);
+  const close = (ids: string | string[]) => {
+    const list = typeof ids === "string" ? [ids] : ids;
+    const dirty = dirtyNotebookTabs(docs);
+    const clean = list.filter((id) => !dirty.has(id));
+    const unsaved = list.filter((id) => dirty.has(id));
+    if (clean.length) reallyClose(clean);
+    if (unsaved.length) setPending(unsaved);
   };
-  // Saved some other way (⌘S) while the prompt was up: nothing left to ask.
-  const pendingDirty = pending !== null && dirtyNotebookTabs(docs).has(pending);
+  // Saved some other way (⌘S) while the prompt was up: ask only about what is
+  // still unsaved, and close once nothing is.
+  const pendingDirty = useMemo(() => {
+    const dirty = dirtyNotebookTabs(docs);
+    return (pending ?? []).filter((id) => dirty.has(id));
+  }, [pending, docs]);
   useEffect(() => {
-    if (pending !== null && !pendingDirty) {
+    if (pending !== null && pendingDirty.length === 0) {
       setPending(null);
       reallyClose(pending);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, pendingDirty]);
+  }, [pending, pendingDirty.length]);
 
   const modal =
-    pending !== null && pendingDirty ? (
+    pending !== null && pendingDirty.length > 0 ? (
       <UnsavedNotebooksModal
         intent="close"
-        tabIds={[pending]}
+        tabIds={pendingDirty}
         onDone={() => {
-          const id = pending;
+          const ids = pending;
           setPending(null);
-          reallyClose(id);
+          reallyClose(ids);
         }}
         onCancel={() => setPending(null)}
       />

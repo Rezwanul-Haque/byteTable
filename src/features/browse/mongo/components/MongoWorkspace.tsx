@@ -351,9 +351,17 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
       return next;
     });
 
+  // The strip's right-click menu: this workspace's tabs, then its notebook
+  // tabs (as the strip shows them), so Close others / all reach both. Notebook
+  // ids go to the notebooks' own close, which asks about unsaved changes.
   const tabMenu = useTabMenu({
-    ids: tabs.map((t) => t.id),
-    close: (ids) => ids.forEach(closeTab),
+    ids: [...tabs.map((t) => t.id), ...notebooks.tabs.map((nb) => nb.id)],
+    close: (ids) => {
+      const nbIds = new Set(notebooks.tabs.map((nb) => nb.id));
+      ids.filter((id) => !nbIds.has(id)).forEach(closeTab);
+      const closing = ids.filter((id) => nbIds.has(id));
+      if (closing.length) notebooks.close(closing);
+    },
     canClose: (id) => tabs.find((t) => t.id === id)?.kind !== "dashboard",
   });
 
@@ -482,6 +490,7 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
                     notebooks.close(nb.id);
                   }
                 }}
+                onContextMenu={(e) => tabMenu.onContextMenu(e, nb.id)}
                 title={nb.title}
               >
                 <Icon

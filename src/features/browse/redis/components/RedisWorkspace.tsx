@@ -391,39 +391,44 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
               <QueryPanelButton workspaceId={workspace.id} panel="history" />
             </>
           }
-          extraTabs={notebooks.tabs.map((nb) => (
-            <div
-              key={nb.id}
-              role="tab"
-              aria-selected={nb.id === shownId}
-              className={"tab" + (nb.id === shownId ? " active" : "")}
-              onClick={() => showTab(nb.id)}
-              onMouseDown={(e) => {
-                if (e.button === 1) {
-                  e.preventDefault();
-                  notebooks.close(nb.id);
-                }
-              }}
-              title={nb.title}
-            >
-              <Icon
-                name="menu_book"
-                size={14}
-                style={{ color: nb.id === shownId ? "var(--accent)" : "var(--text-faint)" }}
-              />
-              <span className="tab-title">{nb.title}</span>
-              <button
-                type="button"
-                className="tab-close"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  notebooks.close(nb.id);
+          extraIds={notebooks.tabs.map((nb) => nb.id)}
+          onCloseExtra={(ids) => notebooks.close(ids)}
+          renderExtraTabs={(onContextMenu) =>
+            notebooks.tabs.map((nb) => (
+              <div
+                key={nb.id}
+                role="tab"
+                aria-selected={nb.id === shownId}
+                className={"tab" + (nb.id === shownId ? " active" : "")}
+                onClick={() => showTab(nb.id)}
+                onMouseDown={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    notebooks.close(nb.id);
+                  }
                 }}
+                onContextMenu={(e) => onContextMenu(e, nb.id)}
+                title={nb.title}
               >
-                <Icon name="close" size={12} />
-              </button>
-            </div>
-          ))}
+                <Icon
+                  name="menu_book"
+                  size={14}
+                  style={{ color: nb.id === shownId ? "var(--accent)" : "var(--text-faint)" }}
+                />
+                <span className="tab-title">{nb.title}</span>
+                <button
+                  type="button"
+                  className="tab-close"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    notebooks.close(nb.id);
+                  }}
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </div>
+            ))
+          }
         />
         {notebooks.modal}
         <div className="redis-tab-content">

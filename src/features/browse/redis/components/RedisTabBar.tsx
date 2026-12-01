@@ -59,9 +59,15 @@ interface RedisTabBarProps {
   extraTools?: ReactNode;
   /** Tools placed right after Terminal (new notebook, the run-history button). */
   afterTerminal?: ReactNode;
-  /** Tabs this bar does not own, after its own (notebook tabs, which live in
-   *  the workspace's `ui.tabs`). */
-  extraTabs?: ReactNode;
+  /** Tabs this bar does not own, drawn after its own (notebook tabs, which
+   *  live in the workspace's `ui.tabs`). Given the strip's right-click handler,
+   *  so they share its menu. */
+  renderExtraTabs?: (onContextMenu: (e: ReactMouseEvent, id: string) => void) => ReactNode;
+  /** The extra tabs' ids, in strip order — the menu's Close others / all
+   *  reach them too. */
+  extraIds?: string[];
+  /** Close extra tabs (several at once from the menu). */
+  onCloseExtra?: (ids: string[]) => void;
 }
 
 export function RedisTabBar({
@@ -75,12 +81,18 @@ export function RedisTabBar({
   onOpenClients,
   extraTools,
   afterTerminal,
-  extraTabs,
+  renderExtraTabs,
+  extraIds = [],
+  onCloseExtra,
 }: RedisTabBarProps) {
   const t = useT();
   const menu = useTabMenu({
-    ids: tabs.map((t) => t.id),
-    close: (ids) => ids.forEach(onClose),
+    ids: [...tabs.map((t) => t.id), ...extraIds],
+    close: (ids) => {
+      ids.filter((id) => !extraIds.includes(id)).forEach(onClose);
+      const extra = ids.filter((id) => extraIds.includes(id));
+      if (extra.length) onCloseExtra?.(extra);
+    },
     canClose: (id) => tabs.find((t) => t.id === id)?.kind !== "dashboard",
   });
   // Bring the active tab into view when it changes (a newly-opened tab that
@@ -161,7 +173,7 @@ export function RedisTabBar({
             </div>
           );
         })}
-        {extraTabs}
+        {renderExtraTabs?.(menu.onContextMenu)}
       </div>
       <div className="tabbar-tools">
         {extraTools}

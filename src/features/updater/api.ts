@@ -6,6 +6,7 @@
 // is remembered in localStorage so the user isn't re-prompted for it.
 
 import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 
 /** The GitHub repo releases are published to (matches the updater endpoint). */
@@ -58,6 +59,39 @@ export function skipVersion(version: string): void {
   } catch {
     /* localStorage unavailable — skipping is best-effort */
   }
+}
+
+/** The latest published release (mirrors Rust `LatestRelease` in
+ *  `src-tauri/src/features/release_notes`). */
+export interface LatestRelease {
+  /** Without a leading `v`. */
+  version: string;
+  /** Markdown changelog; empty when the release carries none. */
+  notes: string;
+  /** RFC 3339 publish date, when known. */
+  date: string | null;
+}
+
+let latestCache: Promise<LatestRelease> | null = null;
+
+/**
+ * The latest published release's version + changelog, for the About modal.
+ * Read from the updater manifest by the backend, so it works whether or not
+ * this build is behind. Cached for the session after the first success; a
+ * failure is not cached, so reopening About retries. Rejects in plain-browser
+ * dev (no Tauri shell).
+ */
+export function latestRelease(): Promise<LatestRelease> {
+  if (!("__TAURI_INTERNALS__" in window)) {
+    return Promise.reject(new Error("no desktop shell"));
+  }
+  if (!latestCache) {
+    latestCache = invoke<LatestRelease>("release_latest").catch((err: unknown) => {
+      latestCache = null;
+      throw err;
+    });
+  }
+  return latestCache;
 }
 
 export type { Update };

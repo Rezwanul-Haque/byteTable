@@ -690,6 +690,7 @@ pub fn run() {
             features::privileges::commands::privilege_preview,
             features::privileges::commands::privilege_apply,
             features::app_metrics::commands::app_metrics_read,
+            features::release_notes::commands::release_latest,
             features::file_open::commands::file_open_take_pending,
             features::file_open::commands::file_open_read_script,
             features::saved_queries::commands::saved_query_list,

@@ -23,6 +23,7 @@ pub mod preferences;
 pub mod privileges;
 pub mod processes;
 pub mod query_debug;
+pub mod release_notes;
 pub mod result_compare;
 pub mod saved_queries;
 pub mod schedules;

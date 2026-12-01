@@ -3767,6 +3767,12 @@ export const en = {
   "about.releases": "Release notes",
   "about.releasesTitle": "Open the release notes",
   "about.license": "License",
+  "about.whatsNew": "What's new",
+  "about.behind": "You're on v{current} — v{latest} is the latest release.",
+  "about.notesLoading": "Loading release notes…",
+  "about.notesError":
+    "Couldn't load release notes — check your connection, or open them on GitHub.",
+  "about.notesEmpty": "This release has no notes.",
   "about.latest": "You're on the latest version (v{version}).",
   "about.err.check": "Could not check for updates — try again later.",
   "about.builtBy": "Built by",

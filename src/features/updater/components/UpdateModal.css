@@ -1,5 +1,6 @@
 /* Update-available modal — ported byte-for-byte from the prototype
-   (ByteTable.html `.update-*` / `.rel-*`). */
+   (ByteTable.html `.update-*`); the `.rel-*` notes styles live in
+   ReleaseNotes.css. */
 
 .update-modal {
   width: 480px;
@@ -49,36 +50,6 @@
   padding: 12px 15px;
   max-height: 230px;
   overflow-y: auto;
-}
-.rel-h {
-  font-size: 10.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-  margin: 12px 0 5px;
-}
-.rel-h:first-child {
-  margin-top: 0;
-}
-.rel-ul {
-  margin: 0 0 4px;
-  padding-left: 18px;
-}
-.rel-ul li {
-  font-size: 12.5px;
-  color: var(--text-dim);
-  line-height: 1.6;
-}
-.rel-p {
-  font-size: 12.5px;
-  color: var(--text-dim);
-  line-height: 1.5;
-}
-.rel-hr {
-  border: 0;
-  border-top: 1px solid var(--border);
-  margin: 10px 0;
 }
 .update-progress {
   display: flex;

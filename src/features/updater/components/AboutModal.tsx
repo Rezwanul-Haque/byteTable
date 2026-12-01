@@ -1,9 +1,11 @@
 // About modal (ported from the prototype's updater.jsx `AboutModal`) — opened
 // from the rail version label. Shows the app identity + version, repo / release
-// / license rows, and a "Check for updates" button that re-runs the updater and
-// hands a found update back to the app (which opens the UpdateModal).
+// / license rows, the latest release's changelog ("What's new" — the running
+// version struck through when it is behind), and a "Check for updates" button
+// that re-runs the updater and hands a found update back to the app (which
+// opens the UpdateModal).
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { openUrl } from "@tauri-apps/plugin-opener";
 
@@ -13,7 +15,15 @@ import { Icon } from "../../../shared/ui/Icon";
 import { IconBtn } from "../../../shared/ui/IconBtn";
 import { Modal, ModalActions } from "../../../shared/ui/Modal";
 import { useT } from "../../../shared/i18n/useT";
-import { checkForUpdate, UPDATE_REPO, type Update } from "../api";
+import {
+  checkForUpdate,
+  latestRelease,
+  UPDATE_REPO,
+  type LatestRelease,
+  type Update,
+} from "../api";
+import { formatReleaseDate, isOlderVersion } from "../releaseNotes";
+import { ReleaseNotes } from "./ReleaseNotes";
 import "./AboutModal.css";
 
 const REPO_URL = `https://github.com/${UPDATE_REPO}`;
@@ -41,6 +51,21 @@ export function AboutModal({
   const [result, setResult] = useState<string | null>(null);
   const t = useT();
 
+  // The latest release's changelog: undefined while loading, null on failure.
+  const [latest, setLatest] = useState<LatestRelease | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    latestRelease().then(
+      (r) => alive && setLatest(r),
+      () => alive && setLatest(null),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const behind = latest ? isOlderVersion(version, latest.version) : false;
+  const latestDate = latest ? formatReleaseDate(latest.date) : null;
+
   const check = () => {
     setChecking(true);
     setResult(null);
@@ -62,7 +87,7 @@ export function AboutModal({
   };
 
   return (
-    <Modal className="about-modal" width={390} label={t("about.title")} onClose={onClose}>
+    <Modal className="about-modal" width={440} label={t("about.title")} onClose={onClose}>
       <div className="about-head">
         <div className="about-mark">
           <BrandMark size={30} blink />
@@ -97,6 +122,40 @@ export function AboutModal({
         <div className="about-row">
           <Icon name="balance" size={15} /> <span>{t("about.license")}</span>
           <span className="about-row-val">Apache-2.0</span>
+        </div>
+      </div>
+
+      <div className="about-news">
+        <div className="about-news-head">
+          <span className="about-news-title">{t("about.whatsNew")}</span>
+          {latest ? (
+            <span
+              className="about-news-vers"
+              title={
+                behind ? t("about.behind", { current: version, latest: latest.version }) : undefined
+              }
+            >
+              {behind ? (
+                <>
+                  <span className="about-ver-old">v{version}</span>
+                  <Icon name="arrow_forward" size={13} style={{ color: "var(--text-faint)" }} />
+                </>
+              ) : null}
+              <span className="about-ver-new">v{latest.version}</span>
+              {latestDate ? <span className="about-news-date">· {latestDate}</span> : null}
+            </span>
+          ) : null}
+        </div>
+        <div className="about-notes">
+          {latest === undefined ? (
+            <span className="about-notes-msg">{t("about.notesLoading")}</span>
+          ) : latest === null ? (
+            <span className="about-notes-msg">{t("about.notesError")}</span>
+          ) : latest.notes ? (
+            <ReleaseNotes body={latest.notes} />
+          ) : (
+            <span className="about-notes-msg">{t("about.notesEmpty")}</span>
+          )}
         </div>
       </div>
 

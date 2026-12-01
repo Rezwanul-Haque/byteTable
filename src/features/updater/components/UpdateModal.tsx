@@ -15,70 +15,9 @@ import { Modal, ModalActions } from "../../../shared/ui/Modal";
 import { useToast } from "../../../shared/ui/toastContext";
 import { useT } from "../../../shared/i18n/useT";
 import { releaseUrl, skipVersion, type Update } from "../api";
+import { formatReleaseDate } from "../releaseNotes";
+import { ReleaseNotes } from "./ReleaseNotes";
 import "./UpdateModal.css";
-
-/** Tiny markdown → elements. Handles ATX headings (`#`–`######`), `-`/`*` bullet
- *  lists, and horizontal rules (`---`/`***`/`___`). The release notes come from
- *  the pipeline's changelog, which leads with a `## What's changed` heading and a
- *  `---` divider before the download footer — so `##` and `---` must render as
- *  chrome, not literal text. */
-function renderNotes(body: string) {
-  type Block = { kind: "h" | "p" | "hr"; text: string } | { kind: "ul"; items: string[] };
-  const blocks: Block[] = [];
-  let list: { kind: "ul"; items: string[] } | null = null;
-  const flush = () => {
-    if (list) {
-      blocks.push(list);
-      list = null;
-    }
-  };
-  for (const line of body.split("\n")) {
-    if (/^#{1,6}\s/.test(line)) {
-      flush();
-      blocks.push({ kind: "h", text: line.replace(/^#{1,6}\s+/, "") });
-    } else if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
-      // A run of 3+ of the same -, *, or _ (optional surrounding space) is an
-      // <hr>, checked before the bullet rule so `---` isn't read as a "- " item.
-      flush();
-      blocks.push({ kind: "hr", text: "" });
-    } else if (/^[-*]\s/.test(line)) {
-      if (!list) list = { kind: "ul", items: [] };
-      list.items.push(line.replace(/^[-*]\s/, ""));
-    } else if (line.trim()) {
-      flush();
-      blocks.push({ kind: "p", text: line });
-    }
-  }
-  flush();
-  return blocks.map((b, i) => {
-    if (b.kind === "ul") {
-      return (
-        <ul className="rel-ul" key={i}>
-          {b.items.map((it, j) => (
-            <li key={j}>{it}</li>
-          ))}
-        </ul>
-      );
-    }
-    if (b.kind === "hr") {
-      return <hr className="rel-hr" key={i} />;
-    }
-    return (
-      <div className={b.kind === "h" ? "rel-h" : "rel-p"} key={i}>
-        {b.text}
-      </div>
-    );
-  });
-}
-
-/** Format the release date (Tauri gives e.g. "2026-06-14 9:00:00.0 +00:00:00";
- *  fall back to the raw string if Date can't parse it). */
-function formatDate(raw: string | undefined): string | null {
-  if (!raw) return null;
-  const d = new Date(raw.replace(" ", "T").replace(/ /g, ""));
-  if (Number.isNaN(d.getTime())) return raw;
-  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-}
 
 type Stage = "idle" | "downloading" | "ready" | "error";
 
@@ -90,7 +29,7 @@ export function UpdateModal({ update, onClose }: { update: Update; onClose: () =
 
   const version = update.version.replace(/^v/, "");
   const current = (update.currentVersion ?? "").replace(/^v/, "");
-  const date = formatDate(update.date);
+  const date = formatReleaseDate(update.date);
   const notes = update.body?.trim();
 
   const install = async () => {
@@ -141,7 +80,11 @@ export function UpdateModal({ update, onClose }: { update: Update; onClose: () =
         <IconBtn icon="close" onClick={onClose} title={t("common.close")} />
       </div>
 
-      {notes ? <div className="update-notes">{renderNotes(notes)}</div> : null}
+      {notes ? (
+        <div className="update-notes">
+          <ReleaseNotes body={notes} />
+        </div>
+      ) : null}
 
       {stage === "downloading" || stage === "ready" ? (
         <div className="update-progress">

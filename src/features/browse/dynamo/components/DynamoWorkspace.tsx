@@ -23,6 +23,7 @@ import { useAutoRefresh } from "../../../settings/hooks/useAutoRefresh";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
 import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
+import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
 import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
 import { dynamoQueryPayloadOf } from "../history";
 import {
@@ -105,6 +106,16 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
   const setTabs = (next: Tab[] | ((ts: Tab[]) => Tab[])) =>
     patchTabs(workspace.id, { tabs: typeof next === "function" ? next(peekTabs()) : next });
   const setActiveId = (id: string) => patchTabs(workspace.id, { activeId: id });
+
+  // Notebooks (PartiQL cells), hosted in the workspace's `ui.tabs` and shown
+  // after this workspace's own tabs. DynamoDB has no schema level.
+  const notebooks = useNoSqlNotebooks({
+    workspace,
+    schema: "",
+    activeId,
+    setActiveId,
+    onClosed: () => setActiveId(peekTabs()[peekTabs().length - 1]?.id ?? ""),
+  });
 
   useEffect(() => {
     if (isLocal) {
@@ -397,6 +408,38 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
                 ) : null}
               </div>
             ))}
+            {notebooks.tabs.map((nb) => (
+              <div
+                key={nb.id}
+                ref={nb.id === activeId ? activeTabRef : undefined}
+                className={"ddb-tab" + (nb.id === activeId ? " active" : "")}
+                onClick={() => setActiveId(nb.id)}
+                onMouseDown={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    notebooks.close(nb.id);
+                  }
+                }}
+                title={nb.title}
+              >
+                <Icon
+                  name="menu_book"
+                  size={14}
+                  style={{ color: nb.id === activeId ? "var(--accent)" : "var(--text-faint)" }}
+                />
+                <span className="ddb-tab-title">{nb.title}</span>
+                <button
+                  type="button"
+                  className="ddb-tab-close"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    notebooks.close(nb.id);
+                  }}
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </div>
+            ))}
             <button
               type="button"
               className="ddb-tab-add"
@@ -417,14 +460,26 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
               <Icon name="terminal" size={15} />
               <span>PartiQL</span>
             </button>
+            {/* After the shell, as in the SQL tab bar. */}
+            <button
+              type="button"
+              className="ddb-tabbar-tool"
+              title={tr("notebook.newTitle")}
+              aria-label={tr("notebook.newTitle")}
+              onClick={notebooks.newNotebook}
+            >
+              <Icon name="menu_book" size={14} />
+            </button>
             <HistoryToolButton workspaceId={workspace.id} className="ddb-tabbar-tool" />
           </div>
           {tabMenu.element}
+          {notebooks.modal}
         </div>
 
         <div className="ddb-tab-content">
           <AiWorkspaceHost workspace={workspace} scope={""} />
           <NoSqlHistoryDrawer workspace={workspace} onLoadTab={loadHistoryTab} />
+          {notebooks.content}
           {tabs.map((t) => (
             <div key={t.id} style={{ display: t.id === activeId ? "contents" : "none" }}>
               {t.kind === "dashboard" ? (

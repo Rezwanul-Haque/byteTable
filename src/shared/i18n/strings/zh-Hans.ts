@@ -4912,6 +4912,32 @@ export const zhHans: StringTable = {
   "notebook.sqlAria": "查询 {n} 的 SQL",
   "notebook.queryFailed": "查询失败",
   "notebook.txnRefused": "笔记本不运行 BEGIN、COMMIT 和 ROLLBACK。请打开 SQL 标签页来控制事务。",
+  "notebook.useRefused": "笔记本中不执行 USE：每个单元格都在上方显示的笔记本键空间中运行。",
+  "notebook.mongoUseRefused": "笔记本中不执行 use：每个单元格都在上方显示的笔记本数据库中运行。",
+  "notebook.shellOnlyRefused": "help 和 clear 属于终端；笔记本单元格没有可显示或清除的内容。",
+  "notebook.redisSelectRefused":
+    "笔记本中不执行 SELECT：每个单元格都在上方显示的笔记本数据库中运行。",
+  "notebook.secretRefused": "此命令携带凭据，而笔记本是会被分享的文件，因此不会在这里运行。",
+  "notebook.blockingRefused":
+    "此命令会阻塞连接或将其变为订阅模式，笔记本单元格无法等待。请在终端中运行。",
+  "notebook.langMismatch":
+    "此单元格使用 {lang} 编写，但当前工作区运行 {here}。请在匹配的连接上打开该笔记本以运行它。",
+  "notebook.abandoned": "已停止等待。此引擎无法取消语句，它可能仍会在服务器上执行完毕。",
+  "notebook.scan.title": "全表扫描",
+  "notebook.scan.line": "此 SELECT 未指定分区键，DynamoDB 将读取表中的每一个项目，并为此计费。",
+  "notebook.scan.lineProd":
+    "此 SELECT 未指定分区键，DynamoDB 将读取此生产表中的每一个项目，并为此计费。",
+  "notebook.scan.run": "执行扫描",
+  "notebook.keys.title": "遍历整个键空间",
+  "notebook.keys.line":
+    "KEYS 会检查数据库中的每一个键，并在完成前阻塞服务器。SCAN 可以分页读取相同的键。",
+  "notebook.keys.lineProd":
+    "KEYS 会检查此生产数据库中的每一个键，并在完成前阻塞服务器。SCAN 可以分页读取相同的键。",
+  "notebook.keys.run": "执行 KEYS",
+  "notebook.skippedScan": "“全部运行”跳过了此单元格，因为它会扫描整张表。需要时请单独运行。",
+  "notebook.skippedKeys":
+    "“全部运行”跳过了此单元格，因为 KEYS 在遍历所有键时会阻塞服务器。需要时请单独运行。",
+  "notebook.skippedOther": "“全部运行”跳过了此单元格，因为它不在笔记本中运行。单独运行可查看原因。",
   "notebook.confirm.title": "这条语句会修改数据。",
   "notebook.confirm.affects": "{verb} 将影响 {rows}。",
   "notebook.confirm.affectsProd": "{verb} 将在生产工作区影响 {rows}。",
@@ -4951,7 +4977,7 @@ export const zhHans: StringTable = {
   "notebook.file.legendSqlPost": "代码块",
   "notebook.file.legendResults": "结果是两个 bt:result 注释之间的表格（前 {n} 行）",
   "notebook.file.legendNoResults": "不写入结果。打开“在文件中保留结果”即可包含它们",
-  "notebook.open.needsSql": "请先连接一个 SQL 数据库再打开笔记本：它的查询需要连接。",
+  "notebook.open.needsSql": "请先连接一个数据库再打开笔记本：它的查询需要连接。",
   "notebook.open.failed": "无法打开 {name}。",
   "notebook.palette.new": "新建笔记本",
   "notebook.palette.newHint": "笔记 + 查询 + 结果",

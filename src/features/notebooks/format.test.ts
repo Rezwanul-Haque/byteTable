@@ -255,3 +255,48 @@ describe("naming after the file", () => {
     expect(isUntitled("Cancelled orders review")).toBe(false);
   });
 });
+
+describe("cell languages", () => {
+  const md = [
+    "---",
+    "bytetable: notebook/1",
+    "title: Orders",
+    "connection: shop-ddb",
+    "---",
+    "",
+    "```partiql",
+    `SELECT * FROM "Orders" WHERE pk = 'a'`,
+    "```",
+    "",
+    "```cql",
+    "SELECT * FROM users",
+    "```",
+    "",
+    "```sql",
+    "SELECT 1",
+    "```",
+    "",
+  ].join("\n");
+
+  it("reads ```cql and ```partiql blocks as query cells in their language", () => {
+    const nb = fromMarkdown(md);
+    const langs = nb.cells.map((c) => (c.type === "query" ? (c.lang ?? "sql") : "note"));
+    expect(langs).toEqual(["partiql", "cql", "sql"]);
+  });
+
+  it("writes each cell back under its own fence, SQL unchanged", () => {
+    expect(toMarkdown(fromMarkdown(md))).toBe(md);
+  });
+
+  it("starts a new notebook in the connection's language", () => {
+    const q = blank("c", "", "T", "cql").cells[1];
+    expect(q?.type === "query" ? q.lang : null).toBe("cql");
+    const sql = blank("c", "main").cells[1];
+    expect(sql?.type === "query" && "lang" in sql).toBe(false);
+  });
+
+  it("keeps a fence in another language inside its note", () => {
+    const nb = fromMarkdown("```js\nconst x = 1;\n```\n");
+    expect(nb.cells.map((c) => c.type)).toEqual(["note"]);
+  });
+});

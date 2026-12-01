@@ -29,7 +29,12 @@ import { EngineMark } from "./EngineMark";
 import { ENV_COLOR } from "./envColors";
 import { TitleMenuBar } from "./TitleMenuBar";
 import { buildMenus, type MenuCtx, type TitleBarCtx } from "./titlebarMenus";
-import { existingPaths, recentFor, RECENT_EVENT } from "../../features/notebooks/files";
+import {
+  existingPaths,
+  hostsNotebooks,
+  recentFor,
+  RECENT_EVENT,
+} from "../../features/notebooks/files";
 import "./TitleBar.css";
 
 type Mode = "win" | "mac-native" | "mac-frameless";
@@ -121,9 +126,11 @@ export function TitleBar({ ctx }: { ctx: TitleBarCtx }) {
     };
   }, [recentConn]);
   const isSqlShell = ws?.kind === "sql" && !isFile;
+  const canHostNotebooks = isSqlShell || (ws !== null && !isFile && hostsNotebooks(ws));
   const menuCtx: MenuCtx = {
     hasWs: ws !== null,
     isSql: isSqlShell,
+    hasNotebooks: canHostNotebooks,
     hasPalette: isSqlShell || ws?.kind === "kv",
     hasProcesses: isSqlShell || ws?.kind === "kv" || ws?.kind === "mongo",
     hasPrivileges: isSqlShell && !!ws && ws.saved.engine in PRIV_SOURCES,
@@ -131,7 +138,8 @@ export function TitleBar({ ctx }: { ctx: TitleBarCtx }) {
     zoomChanged: settings.fontSize !== 13,
     masking: settings.maskOn,
     isNotebook:
-      isSqlShell && ws?.ui.tabs?.find((tb) => tb.id === ws.ui.activeTabId)?.kind === "notebook",
+      canHostNotebooks &&
+      ws?.ui.tabs?.find((tb) => tb.id === ws.ui.activeTabId)?.kind === "notebook",
     recentNotebooks,
     ctx,
   };

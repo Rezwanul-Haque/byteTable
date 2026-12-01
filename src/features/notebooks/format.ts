@@ -1,7 +1,9 @@
 // Query notebooks (M47) — the file format, ported exactly from the prototype's
 // notebook.jsx (`window.BT_NOTEBOOK`).
 //
-// THE FILE IS THE NOTEBOOK. Notes are Markdown, each query is a ```sql block,
+// THE FILE IS THE NOTEBOOK. Notes are Markdown, each query is a fenced block
+// in its connection's language — ```sql, ```cql (Cassandra), ```partiql
+// (DynamoDB), ```mongodb, ```redis, or ```http (Typesense) —
 // and a result (optional) is a Markdown table between two bt:result comments.
 // It reads correctly on any git host, diffs line by line, and holds no host,
 // user, password or connection string — only the connection's NAME. There is
@@ -54,12 +56,32 @@ export interface WriteConfirm {
   verb: string;
   /** Still counting. */
   counting?: boolean;
+  /** Not a write: a DynamoDB SELECT that reads the whole table. The strip
+   *  warns about a full scan instead of a change, and runs it as a read. */
+  scan?: boolean;
 }
+
+/** The language a query cell is written in — its fence in the file: SQL, CQL
+ *  (Cassandra), PartiQL (DynamoDB), mongosh (MongoDB), redis-cli (Redis), or the
+ *  HTTP console's request line (Typesense). */
+export type CellLang = "sql" | "cql" | "partiql" | "mongodb" | "redis" | "http";
+export const CELL_LANGS: readonly CellLang[] = [
+  "sql",
+  "cql",
+  "partiql",
+  "mongodb",
+  "redis",
+  "http",
+];
 
 export interface QueryCell {
   id: string;
   type: "query";
+  /** The cell's statement. Named `sql` for history; it holds CQL or PartiQL
+   *  on those connections (see `lang`). */
   sql: string;
+  /** Absent = SQL, so cells built before NoSQL notebooks read unchanged. */
+  lang?: CellLang;
   /** The SQL that produced `result`; the result is CURRENT only while equal. */
   ranSql: string | null;
   result: NbResult | null;
@@ -74,7 +96,9 @@ export interface QueryCell {
   /** The write behind `notice` was recorded in the change history (M48). */
   recorded?: boolean;
   confirm?: WriteConfirm | null;
-  skipped?: boolean;
+  /** Run all passed over it: `true` = it changes data; `"scan"` = a DynamoDB
+   *  whole-table read; `"other"` = it is not run from a notebook at all. */
+  skipped?: boolean | "scan" | "other";
 }
 
 export type Cell = NoteCell | QueryCell;
@@ -213,7 +237,7 @@ export function toMarkdown(nb: Notebook, opts?: { results?: boolean; mask?: MdMa
       if (t) out.push(t, "");
     } else {
       const sql = (c.sql || "").replace(/\s+$/, "");
-      out.push("```sql", mask ? mask.sql(sql) : sql, "```", "");
+      out.push("```" + (c.lang ?? "sql"), mask ? mask.sql(sql) : sql, "```", "");
       // A result is only written while it still belongs to the query above it.
       if (keep && isCurrent(c)) out.push(resultToMd(c.result!, mask), "");
     }
@@ -221,18 +245,26 @@ export function toMarkdown(nb: Notebook, opts?: { results?: boolean; mask?: MdMa
   return out.join("\n").replace(/\n+$/, "\n");
 }
 
-const newQuery = (sql = ""): QueryCell => ({
+const newQuery = (sql = "", lang: CellLang = "sql"): QueryCell => ({
   id: uid(),
   type: "query",
   sql,
+  ...(lang !== "sql" ? { lang } : {}),
   ranSql: null,
   result: null,
   view: "table",
 });
 
+/** A query fence's language (`sql`, `cql`, `partiql`), or null for any other line. */
+function queryFence(line: string): CellLang | null {
+  const m = /^```([a-z]+)$/i.exec(line);
+  const lang = m?.[1]?.toLowerCase();
+  return lang && (CELL_LANGS as readonly string[]).includes(lang) ? (lang as CellLang) : null;
+}
+
 /**
- * File text → notebook. Any Markdown file with ```sql blocks opens as one; a
- * file with none opens as notes. Code blocks in other languages stay inside
+ * File text → notebook. Any Markdown file with ```sql / ```cql / ```partiql
+ * blocks opens as one; a file with none opens as notes. Code blocks in other languages stay inside
  * their note. Consecutive note text between two queries is ONE note cell.
  */
 export function fromMarkdown(md: string): Notebook {
@@ -277,11 +309,12 @@ export function fromMarkdown(md: string): Notebook {
   for (; i < lines.length; i++) {
     const line = lines[i]!;
     const trimmed = line.trim();
-    if (!otherFence && /^```sql$/i.test(trimmed)) {
+    const lang = otherFence ? null : queryFence(trimmed);
+    if (lang) {
       flush();
       const body: string[] = [];
       for (i++; i < lines.length && lines[i]!.trim() !== "```"; i++) body.push(lines[i]!);
-      nb.cells.push(newQuery(body.join("\n")));
+      nb.cells.push(newQuery(body.join("\n"), lang));
       continue;
     }
     if (trimmed.startsWith("```")) otherFence = !otherFence;
@@ -325,13 +358,18 @@ export function fromMarkdown(md: string): Notebook {
   return nb;
 }
 
-/** A new notebook: one empty note, one empty query. */
-export function blank(connection: string, schema: string, title = UNTITLED): Notebook {
+/** A new notebook: one empty note, one empty query in the connection's language. */
+export function blank(
+  connection: string,
+  schema: string,
+  title = UNTITLED,
+  lang: CellLang = "sql",
+): Notebook {
   return {
     title,
     connection,
     schema,
-    cells: [{ id: uid(), type: "note", text: "" }, newQuery()],
+    cells: [{ id: uid(), type: "note", text: "" }, newQuery("", lang)],
     version: VERSION,
     hadResults: false,
   };

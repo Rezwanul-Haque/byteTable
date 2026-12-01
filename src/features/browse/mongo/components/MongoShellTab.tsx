@@ -21,21 +21,12 @@ import {
   mongoListCollections,
   mongoListDatabases,
   mongoListIndexes,
-  type FindRequest,
   type MongoDoc,
 } from "../api";
 import { useMongoActiveDbStore, useMongoShellStore, type ShellLine } from "../shellState";
-import {
-  fieldUnion,
-  isDate,
-  isOid,
-  mongoStringify,
-  mType,
-  shellCalls,
-  shellJson,
-  shortDate,
-} from "../helpers";
+import { fieldUnion, isDate, isOid, mongoStringify, mType, shortDate } from "../helpers";
 import { recordHistory } from "../../../console/state";
+import { planShellCommand } from "../shellPlan";
 
 const BANNER = (server: string, version: string): ShellLine[] => [
   { kind: "text", cls: "term-info", text: "Current Mongosh Log ID: 66a1f2…" },
@@ -180,7 +171,6 @@ export function MongoShellTab({
     // explain the last command.
     recordHistory(workspaceId, sessionId, cmd);
     setHi(-1);
-    const low = cmd.toLowerCase();
     // The run, for the workspace history (recorded in `finally`, once the
     // outcome is known). Shell housekeeping — help, clearing — is not a run.
     // `ranIn` is the db the command ran against: `use` changes `curDb`, so it
@@ -194,81 +184,52 @@ export function MongoShellTab({
       out([{ kind: "text", cls: "term-err", text }]);
     };
     try {
-      if (low === "help") {
-        record = false;
-        out([
-          {
-            kind: "text",
-            cls: "term-meta",
-            text: "db.<coll>.find({…})  ·  db.<coll>.aggregate([…])  ·  db.<coll>.countDocuments()  ·  db.<coll>.getIndexes()  ·  use <db>  ·  show dbs  ·  show collections  ·  cls",
-          },
-        ]);
-        return;
-      }
-      if (low === "cls" || low === "clear") {
-        record = false;
-        patch(sessionId, { lines: [] });
-        return;
-      }
-      if (low === "show dbs" || low === "show databases") {
-        const names = await mongoListDatabases(handleId);
-        out([{ kind: "table", rows: names.map((n) => ({ name: n })), cols: ["name"] }]);
-        return;
-      }
-      const m = low.match(/^use\s+(\w+)/);
-      if (m) {
-        const target = cmd.split(/\s+/)[1] ?? "";
-        const names = await mongoListDatabases(handleId);
-        if (names.includes(target)) {
-          setCurDb(target);
-          onUseDb(target);
-          out([{ kind: "text", cls: "term-meta", text: "switched to db " + target }]);
-        } else {
-          fail("database " + target + " not found");
+      const plan = planShellCommand(cmd);
+      switch (plan.kind) {
+        case "help":
+          record = false;
+          out([
+            {
+              kind: "text",
+              cls: "term-meta",
+              text: "db.<coll>.find({…})  ·  db.<coll>.aggregate([…])  ·  db.<coll>.countDocuments()  ·  db.<coll>.getIndexes()  ·  use <db>  ·  show dbs  ·  show collections  ·  cls",
+            },
+          ]);
+          return;
+        case "clear":
+          record = false;
+          patch(sessionId, { lines: [] });
+          return;
+        case "showDbs": {
+          const names = await mongoListDatabases(handleId);
+          out([{ kind: "table", rows: names.map((n) => ({ name: n })), cols: ["name"] }]);
+          return;
         }
-        return;
-      }
-      if (low === "show collections" || low === "db.getcollectionnames()") {
-        const colls = await mongoListCollections(handleId, curDb);
-        out([{ kind: "text", cls: "term-row", text: colls.map((c) => c.name).join("\n") }]);
-        return;
-      }
-      const chain = shellCalls(cmd);
-      if (chain) {
-        const collName = chain.coll;
-        const [first, ...rest] = chain.calls;
-        const op = first?.name ?? "";
-        const parseArg = (s: string | undefined): unknown => (s?.trim() ? shellJson(s) : undefined);
-        const arg = (k: number): unknown => parseArg(first?.args[k]);
-        /** Chained calls that only shape the output, which the table already does. */
-        const cosmetic = (name: string) => name === "pretty" || name === "toArray";
-        if (op !== "find") {
-          const bad = rest.find((c) => !cosmetic(c.name));
-          if (bad) throw new Error(t("mongo.shell.badChain", { name: bad.name, op }));
+        case "use": {
+          const names = await mongoListDatabases(handleId);
+          if (names.includes(plan.db)) {
+            setCurDb(plan.db);
+            onUseDb(plan.db);
+            out([{ kind: "text", cls: "term-meta", text: "switched to db " + plan.db }]);
+          } else {
+            fail("database " + plan.db + " not found");
+          }
+          return;
         }
-        if (op === "find") {
-          // Cursor modifiers, as mongosh chains them. The terminal shows 20 by
-          // default; .limit(n) asks for more, capped so a typo can't pull a
-          // whole collection into the scrollback.
-          const req: FindRequest = { filter: arg(0) ?? {}, projection: arg(1), limit: 20 };
-          let count = false;
-          for (const c of rest) {
-            const v = parseArg(c.args[0]);
-            if (c.name === "sort") req.sort = v;
-            else if (c.name === "limit") req.limit = Math.min(Math.max(Number(v) || 20, 1), 1000);
-            else if (c.name === "skip") req.skip = Math.max(Number(v) || 0, 0);
-            else if (c.name === "projection") req.projection = v;
-            else if (c.name === "count" || c.name === "countDocuments") count = true;
-            else if (!cosmetic(c.name))
-              throw new Error(t("mongo.shell.badChain", { name: c.name, op }));
-          }
-          if (count) {
-            const n = await mongoCount(handleId, curDb, collName, req.filter);
-            out([{ kind: "text", cls: "term-row", text: String(n) }]);
-            return;
-          }
-          const shown = req.limit ?? 20;
-          const r = await mongoFind(handleId, curDb, collName, req);
+        case "showCollections": {
+          const colls = await mongoListCollections(handleId, curDb);
+          out([{ kind: "text", cls: "term-row", text: colls.map((c) => c.name).join("\n") }]);
+          return;
+        }
+        case "findCount":
+        case "count": {
+          const n = await mongoCount(handleId, curDb, plan.coll, plan.filter);
+          out([{ kind: "text", cls: "term-row", text: String(n) }]);
+          return;
+        }
+        case "find": {
+          const shown = plan.req.limit ?? 20;
+          const r = await mongoFind(handleId, curDb, plan.coll, plan.req);
           rowCount = r.returned;
           out([
             docsTable(r.docs),
@@ -282,19 +243,19 @@ export function MongoShellTab({
                   : ""),
             },
           ]);
-        } else if (op === "findOne") {
-          const r = await mongoFind(handleId, curDb, collName, {
-            filter: arg(0) ?? {},
-            projection: arg(1),
+          return;
+        }
+        case "findOne": {
+          const r = await mongoFind(handleId, curDb, plan.coll, {
+            filter: plan.filter,
+            projection: plan.projection,
             limit: 1,
           });
           out([{ kind: "json", text: r.docs.length ? mongoStringify(r.docs[0]) : "null" }]);
-        } else if (op === "countDocuments" || op === "count") {
-          const n = await mongoCount(handleId, curDb, collName, arg(0) ?? {});
-          out([{ kind: "text", cls: "term-row", text: String(n) }]);
-        } else if (op === "aggregate") {
-          const pipeline = (arg(0) as unknown[]) ?? [];
-          const r = await mongoAggregate(handleId, curDb, collName, pipeline);
+          return;
+        }
+        case "aggregate": {
+          const r = await mongoAggregate(handleId, curDb, plan.coll, plan.pipeline);
           rowCount = r.returned;
           out([
             docsTable(r.docs),
@@ -304,15 +265,17 @@ export function MongoShellTab({
               text: t("mongo.shell.matched", { count: r.returned }),
             },
           ]);
-        } else if (op === "getIndexes") {
-          const idx = await mongoListIndexes(handleId, curDb, collName);
-          out([{ kind: "json", text: mongoStringify(idx) }]);
-        } else {
-          fail(t("mongo.shell.unsupported", { op }));
+          return;
         }
-        return;
+        case "getIndexes": {
+          const idx = await mongoListIndexes(handleId, curDb, plan.coll);
+          out([{ kind: "json", text: mongoStringify(idx) }]);
+          return;
+        }
+        case "error":
+          fail(plan.message);
+          return;
       }
-      fail("SyntaxError: try db.<collection>.find({…}) or 'help'");
     } catch (e) {
       // A local parse error says what's wrong; a backend one comes as an AppError.
       fail(e instanceof Error ? e.message : appErrorMessage(e, t("mongo.shell.cmdFail")));

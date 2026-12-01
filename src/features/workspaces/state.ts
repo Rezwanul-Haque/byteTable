@@ -341,7 +341,9 @@ interface WorkspacesFeatureState {
    * routing the content area back to EmptyState.
    */
   closeTab: (tabId: string) => void;
-  setActiveTab: (tabId: string) => void;
+  /** Focus a tab; null clears the focus (a NoSQL workspace showing one of its
+   *  own tabs rather than a notebook it hosts in `ui.tabs`). */
+  setActiveTab: (tabId: string | null) => void;
   /**
    * Set a table tab's view mode. NOTE (M4): the Structure view is M7, so
    * TableTab does not call this with `'structure'` yet — it toasts instead
@@ -1286,11 +1288,18 @@ export const useWorkspacesStore = create<WorkspacesFeatureState>((set, get) => (
     })),
 
   setActiveTab: (tabId) =>
-    set((state) => ({
-      workspaces: patchActiveUi(state, (ui) =>
-        (ui.tabs ?? []).some((t) => t.id === tabId) ? { activeTabId: tabId } : {},
-      ),
-    })),
+    set((state) => {
+      const ws = state.workspaces.find((w) => w.id === state.activeWorkspaceId);
+      // Unchanged: keep the same state (NoSQL hosts call this from an effect).
+      if (!ws || (ws.ui.activeTabId ?? null) === tabId) return state;
+      return {
+        workspaces: patchActiveUi(state, (ui) =>
+          tabId === null || (ui.tabs ?? []).some((t) => t.id === tabId)
+            ? { activeTabId: tabId }
+            : {},
+        ),
+      };
+    }),
 
   setTableTabMode: (tabId, mode) =>
     set((state) => ({

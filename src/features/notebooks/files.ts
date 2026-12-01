@@ -4,6 +4,9 @@
 // Every path comes from the user — a save / open dialog, a drop on the window,
 // the OS "Open With", or the recent list built from those.
 
+import { useCassTabsStore } from "../browse/cassandra/workspaceTabs";
+import { useMongoTabsStore } from "../browse/mongo/workspaceTabs";
+import { useRedisBrowseStore } from "../browse/redis/state";
 import { useWorkspacesStore } from "../workspaces/state";
 import { selectedSchema, type Workspace } from "../workspaces/types";
 import {
@@ -24,6 +27,7 @@ import {
   VERSION,
   type Notebook,
 } from "./format";
+import { cellLangFor } from "./nosqlCells";
 import { isDirty, markdownOf, newDoc, useNotebooksStore, type NotebookDoc } from "./state";
 
 /** The connection name a notebook records (never a host or a password). */
@@ -41,7 +45,8 @@ function openTab(ws: Workspace, nb: Notebook, opts: Parameters<typeof newDoc>[3]
 
 /** A new, empty notebook (C2). Pristine, so closing it asks nothing. */
 export function newNotebook(ws: Workspace, schema: string): string | null {
-  return openTab(ws, blank(connectionName(ws), schema), {});
+  const lang = cellLangFor(ws.info.engine) ?? "sql";
+  return openTab(ws, blank(connectionName(ws), schema, undefined, lang), {});
 }
 
 /** The bundled worked example (J5), as an unsaved copy on this connection. */
@@ -229,19 +234,47 @@ export async function existingPaths(paths: string[]): Promise<Set<string>> {
   return new Set(paths.filter((_, i) => stats[i] != null));
 }
 
-/** The SQL workspace on screen and its schema — where a notebook opens. Null
- *  when none is open (or the open one is Redis, Mongo…: no SQL to run). */
-export function activeSqlWorkspace(): { ws: Workspace; schema: string } | null {
+/** Whether a workspace hosts notebooks: every engine with a cell language —
+ *  all of them, SQL and NoSQL alike. */
+export function hostsNotebooks(ws: Workspace): boolean {
+  return ws.kind === "sql" || cellLangFor(ws.info.engine) !== null;
+}
+
+/** The schema a notebook opens on in `ws`: the SQL schema, the Cassandra
+ *  keyspace or MongoDB database the sidebar is on, the Redis db index, or none
+ *  (DynamoDB and Typesense have no such level). */
+export function notebookSchemaFor(ws: Workspace): string {
+  switch (cellLangFor(ws.info.engine)) {
+    case "cql": {
+      const params = ws.saved.params;
+      const fallback = params.engine === "cassandra" ? (params.keyspace ?? "") : "";
+      return useCassTabsStore.getState().byWorkspace[ws.id]?.ks || fallback;
+    }
+    case "mongodb":
+      return useMongoTabsStore.getState().byWorkspace[ws.id]?.db ?? "";
+    case "redis":
+      return String(useRedisBrowseStore.getState().byWorkspace[ws.id]?.dbIndex ?? 0);
+    case "partiql":
+    case "http":
+      return "";
+    default:
+      return selectedSchema(ws) ?? "main";
+  }
+}
+
+/** The workspace on screen that can host a notebook, and its schema. Null when
+ *  none is open (or the open one is Redis, Mongo…: no cell language yet). */
+export function activeNotebookWorkspace(): { ws: Workspace; schema: string } | null {
   const { workspaces, activeWorkspaceId } = useWorkspacesStore.getState();
   const ws = workspaces.find((w) => w.id === activeWorkspaceId);
-  if (!ws || ws.kind !== "sql") return null;
-  return { ws, schema: selectedSchema(ws) ?? "main" };
+  if (!ws || !hostsNotebooks(ws)) return null;
+  return { ws, schema: notebookSchemaFor(ws) };
 }
 
 /** A notebook path from a drop, the OS, or Recent: open it in the SQL
  *  workspace on screen. Returns false when there is none to open it in. */
 export async function openNotebookHere(path: string): Promise<boolean> {
-  const here = activeSqlWorkspace();
+  const here = activeNotebookWorkspace();
   if (!here) return false;
   await openNotebookPath(path, here.ws, here.schema);
   return true;

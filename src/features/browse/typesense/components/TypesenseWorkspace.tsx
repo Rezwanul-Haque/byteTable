@@ -36,6 +36,7 @@ import { useWorkspacesStore } from "../../../workspaces/state";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
 import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
+import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
 import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
 import { tsSearchPayloadOf } from "../history";
 import {
@@ -137,6 +138,16 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
   const setTabs = (next: TsTab[] | ((ts: TsTab[]) => TsTab[])) =>
     patchTabs(workspace.id, { tabs: typeof next === "function" ? next(peekTabs()) : next });
   const setActiveId = (id: string) => patchTabs(workspace.id, { activeId: id });
+
+  // Notebooks (HTTP-console cells), hosted in the workspace's `ui.tabs` and
+  // shown after this workspace's own tabs. Typesense has no schema level.
+  const notebooks = useNoSqlNotebooks({
+    workspace,
+    schema: "",
+    activeId,
+    setActiveId,
+    onClosed: () => setActiveId(peekTabs()[peekTabs().length - 1]?.id ?? "ts-dash"),
+  });
   const setColl = (c: string) => patchTabs(workspace.id, { coll: c });
 
   const [capabilities, setCapabilities] = useState<ServerCapabilities | null>(null);
@@ -456,6 +467,37 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
                 ) : null}
               </div>
             ))}
+            {notebooks.tabs.map((nb) => (
+              <div
+                key={nb.id}
+                ref={nb.id === activeId ? activeTabRef : undefined}
+                className={"tab" + (nb.id === activeId ? " active" : "")}
+                onClick={() => setActiveId(nb.id)}
+                onMouseDown={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    notebooks.close(nb.id);
+                  }
+                }}
+                title={nb.title}
+              >
+                <Icon
+                  name="menu_book"
+                  size={14}
+                  style={{ color: nb.id === activeId ? "var(--accent)" : "var(--text-faint)" }}
+                />
+                <span className="tab-title">{nb.title}</span>
+                <button
+                  className="tab-close"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    notebooks.close(nb.id);
+                  }}
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </div>
+            ))}
           </div>
           <button
             className="tab-new"
@@ -475,14 +517,27 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
               <Icon name="terminal" size={15} />
               <span>{t("tsx.sidebar.httpConsole")}</span>
             </button>
+            {/* After the shell, as in the SQL tab bar. `menu_book` draws wider
+                than `terminal`, so 14 matches the other 15px icons. */}
+            <button
+              type="button"
+              className="tabbar-tool tabbar-tool-icon"
+              title={t("notebook.newTitle")}
+              aria-label={t("notebook.newTitle")}
+              onClick={notebooks.newNotebook}
+            >
+              <Icon name="menu_book" size={14} />
+            </button>
             <HistoryToolButton workspaceId={workspace.id} />
           </div>
           {tabMenu.element}
+          {notebooks.modal}
         </div>
 
         <div className="tab-content">
           <AiWorkspaceHost workspace={workspace} scope={""} />
           <NoSqlHistoryDrawer workspace={workspace} onLoadTab={loadHistoryTab} />
+          {notebooks.content}
           {error ? (
             <div className="ts-empty">
               <Icon name="error" size={26} style={{ color: "var(--danger)" }} />

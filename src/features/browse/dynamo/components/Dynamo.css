@@ -310,7 +310,13 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: auto;
+  /* Scrolls vertically only. Closed drawers (query history, the assistant)
+     wait off-canvas to the right of this box; scrolling sideways — a wide
+     result grid handing its scroll on at its end — would slide them into
+     view. Hidden, not clip: clip next to a scrolling axis computes to hidden
+     anyway. Wide content scrolls in its own grid. */
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* ---- table tab ---- */

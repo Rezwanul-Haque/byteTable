@@ -476,11 +476,15 @@ body.bt-reduce-motion .nb-tools {
 }
 /* The SQL tab's result grid, in a cell: its toolbar (row count, Export CSV)
    plus the grid, sized to the rows up to the brief's 286px table. The grid is
-   virtualized, so it needs this definite height to fill. */
+   virtualized, so it needs this definite height to fill.
+   Rows are the live density's height (`--grid-row-h`, 26 or 32px), not a fixed
+   26, and the horizontal scrollbar's 10px (global.css) is always set aside: a
+   wide result — every DynamoDB item, most CQL rows — shows one, and without
+   the room it sat on top of the last row. */
 .nb-grid {
   display: flex;
   flex-direction: column;
-  height: calc(37px + min(286px, 32px + var(--nb-rows, 1) * 26px));
+  height: calc(37px + min(286px, 32px + var(--nb-rows, 1) * var(--grid-row-h, 26px)) + 10px);
   border-top: 1px solid var(--border);
 }
 .nb-chart {

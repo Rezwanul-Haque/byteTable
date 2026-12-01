@@ -26,6 +26,7 @@ import { useScopeWorkspaces } from "../../../workspaces/scopes";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
 import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
+import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
 import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
 import { pipelinePayloadOf } from "../history";
 import { mongoListCollections, mongoListDatabases, type CollectionDescriptor } from "../api";
@@ -124,6 +125,16 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
     patchTabs(workspace.id, { tabs: typeof next === "function" ? next(peekTabs()) : next });
   const setActiveId = (id: string) => patchTabs(workspace.id, { activeId: id });
   const setDb = (d: string) => patchTabs(workspace.id, { db: d });
+
+  // Notebooks (mongosh cells), hosted in the workspace's `ui.tabs` and shown
+  // after this workspace's own tabs. They run in the database they were opened on.
+  const notebooks = useNoSqlNotebooks({
+    workspace,
+    schema: db,
+    activeId,
+    setActiveId,
+    onClosed: () => setActiveId(peekTabs()[peekTabs().length - 1]?.id ?? "mg-dash"),
+  });
 
   // M33: database sub-workspaces, the Mongo counterpart of the SQL schema split.
   const { openedScopes, openScope } = useScopeWorkspaces(workspace);
@@ -459,6 +470,37 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
                 ) : null}
               </div>
             ))}
+            {notebooks.tabs.map((nb) => (
+              <div
+                key={nb.id}
+                ref={nb.id === activeId ? activeTabRef : undefined}
+                className={"tab" + (nb.id === activeId ? " active" : "")}
+                onClick={() => setActiveId(nb.id)}
+                onMouseDown={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    notebooks.close(nb.id);
+                  }
+                }}
+                title={nb.title}
+              >
+                <Icon
+                  name="menu_book"
+                  size={14}
+                  style={{ color: nb.id === activeId ? "var(--accent)" : "var(--text-faint)" }}
+                />
+                <span className="tab-title">{nb.title}</span>
+                <button
+                  className="tab-close"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    notebooks.close(nb.id);
+                  }}
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </div>
+            ))}
           </div>
           <button className="tab-new" onClick={openPipeline} title={t("mongo.newPipeline")}>
             <Icon name="add" size={16} />
@@ -468,6 +510,17 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
             <button className="tabbar-tool" onClick={toggleShell} title="mongosh (⌘` / Ctrl+`)">
               <Icon name="terminal" size={15} />
               <span>mongosh</span>
+            </button>
+            {/* After the shell, as in the SQL tab bar. `menu_book` draws wider
+                than `terminal`, so 14 matches the other 15px icons. */}
+            <button
+              type="button"
+              className="tabbar-tool tabbar-tool-icon"
+              title={t("notebook.newTitle")}
+              aria-label={t("notebook.newTitle")}
+              onClick={notebooks.newNotebook}
+            >
+              <Icon name="menu_book" size={14} />
             </button>
             <HistoryToolButton workspaceId={workspace.id} />
             {/* Icon-only, immediately after mongosh — the slot the SQL, Redis
@@ -483,11 +536,13 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
             </button>
           </div>
           {tabMenu.element}
+          {notebooks.modal}
         </div>
 
         <div className="tab-content">
           <AiWorkspaceHost workspace={workspace} scope={db} altAction={aggregateAction} />
           <NoSqlHistoryDrawer workspace={workspace} onLoadTab={loadHistoryTab} />
+          {notebooks.content}
           {tabs.map((tab) => (
             <div key={tab.id} style={{ display: tab.id === activeId ? "contents" : "none" }}>
               {tab.kind === "dashboard" ? (

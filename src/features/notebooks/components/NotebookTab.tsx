@@ -8,7 +8,7 @@
 // the File view.
 
 import { maskOn, maskShow, maskSql, useMask } from "../../masking/state";
-import { Fragment, useEffect, useMemo } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 
 import { normalizeEnv } from "../../../shared/types";
 import { useT } from "../../../shared/i18n/useT";
@@ -41,6 +41,8 @@ import {
 } from "../format";
 import { confirmWrite, runAll, runOne, stopCell, stopRunAll, type RunContext } from "../runner";
 import { counts, isDirty, markdownOf, newDoc, useNotebooksStore } from "../state";
+import { dynamoListTables } from "../../browse/dynamo/api";
+import { cellLangFor, partiqlKeysOf, type PartiqlKeys } from "../nosqlCells";
 import { NbAdd } from "./NbAdd";
 import { NbNote } from "./NbNote";
 import { NbQuery } from "./NbQuery";
@@ -58,8 +60,12 @@ export function NotebookTab({ workspace, tab }: { workspace: Workspace; tab: Not
   const patch = useNotebooksStore((s) => s.patch);
   const patchNb = useNotebooksStore((s) => s.patchNb);
   const patchCell = useNotebooksStore((s) => s.patchCell);
+  // Finds the tab in whichever workspace hosts it — SQL or NoSQL alike.
   const setTabTitle = useWorkspacesStore((s) => s.setNotebookTabTitle);
   const openSqlTabWith = useWorkspacesStore((s) => s.openSqlTabWith);
+  // The language this workspace's cells run in: SQL, or CQL / PartiQL.
+  const lang = cellLangFor(workspace.info.engine) ?? "sql";
+  const isSql = lang === "sql";
 
   // A tab with no document (it should not happen — notebook tabs are not
   // restored across launches) gets an empty notebook rather than a blank pane.
@@ -67,16 +73,38 @@ export function NotebookTab({ workspace, tab }: { workspace: Workspace; tab: Not
     if (!doc) {
       useNotebooksStore
         .getState()
-        .open(newDoc(tab.id, workspace.id, blank(workspace.saved.name, tab.schema, tab.title)));
+        .open(
+          newDoc(tab.id, workspace.id, blank(workspace.saved.name, tab.schema, tab.title, lang)),
+        );
     }
-  }, [doc, tab.id, tab.schema, tab.title, workspace.id, workspace.saved.name]);
+  }, [doc, tab.id, tab.schema, tab.title, workspace.id, workspace.saved.name, lang]);
+
+  // DynamoDB: every table's partition keys (and its indexes'), so a SELECT
+  // that would scan a whole table can be told from a key lookup. Best-effort:
+  // without it, only a SELECT with no WHERE at all is flagged.
+  const [partiqlKeys, setPartiqlKeys] = useState<Record<string, PartiqlKeys>>({});
+  useEffect(() => {
+    if (lang !== "partiql") return;
+    let alive = true;
+    void dynamoListTables(workspace.handleId)
+      .then((tables) => {
+        if (alive) setPartiqlKeys(partiqlKeysOf(tables));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [lang, workspace.handleId]);
 
   const ctx: RunContext = {
     handleId: workspace.handleId,
     schema: tab.schema,
     readOnly: workspace.readOnly,
     prod: normalizeEnv(workspace.saved.env) === "production",
-    connectionId: isDataFileWorkspace(workspace) ? null : workspace.saved.id,
+    // No change history on a NoSQL connection, nor a data file's scratch db.
+    connectionId: isDataFileWorkspace(workspace) || !isSql ? null : workspace.saved.id,
+    lang,
+    partiqlKeys,
   };
 
   // Autocomplete: the schema's tables and whatever columns are cached (E4).
@@ -84,8 +112,9 @@ export function NotebookTab({ workspace, tab }: { workspace: Workspace; tab: Not
   const columnsCache = useIntrospectionStore((s) => s.columns);
   const loadTables = useIntrospectionStore((s) => s.loadTables);
   useEffect(() => {
-    void loadTables(workspace.handleId, tab.schema);
-  }, [loadTables, workspace.handleId, tab.schema]);
+    // SQL introspection: a CQL / PartiQL connection has none to read.
+    if (isSql) void loadTables(workspace.handleId, tab.schema);
+  }, [isSql, loadTables, workspace.handleId, tab.schema]);
   const tableEntries = tablesCache[tablesKey(workspace.handleId, tab.schema)]?.tables;
   const editorSchema = useMemo<EditorSchema>(
     () => ({
@@ -192,7 +221,7 @@ export function NotebookTab({ workspace, tab }: { workspace: Workspace; tab: Not
   };
 
   const addAt = (index: number, type: "query" | "note") => {
-    const cell: Cell = type === "note" ? { id: uid(), type: "note", text: "" } : newQuery();
+    const cell: Cell = type === "note" ? { id: uid(), type: "note", text: "" } : newQuery("", lang);
     patch(tab.id, (d) => {
       const cells = d.nb.cells.slice();
       cells.splice(index, 0, cell);
@@ -362,7 +391,8 @@ export function NotebookTab({ workspace, tab }: { workspace: Workspace; tab: Not
       <div className="nb-sub">
         <Icon name="dns" size={13} />
         <span>
-          {t("notebook.runsOn.pre")} <b>{workspace.saved.name}</b> · {tab.schema}
+          {t("notebook.runsOn.pre")} <b>{workspace.saved.name}</b>
+          {tab.schema ? " · " + (lang === "redis" ? "db" + tab.schema : tab.schema) : ""}
         </span>
         <span className="dim">{t("notebook.runsOn.secret")}</span>
         <div style={{ flex: 1 }} />
@@ -452,7 +482,7 @@ export function NotebookTab({ workspace, tab }: { workspace: Workspace; tab: Not
               <i className="k-note" /> {t("notebook.file.legendNotes")}
             </span>
             <span>
-              <i className="k-sql" /> {t("notebook.file.legendSqlPre")} <code>```sql</code>{" "}
+              <i className="k-sql" /> {t("notebook.file.legendSqlPre")} <code>```{lang}</code>{" "}
               {t("notebook.file.legendSqlPost")}
             </span>
             <span>
@@ -512,7 +542,7 @@ export function NotebookTab({ workspace, tab }: { workspace: Workspace; tab: Not
                         onRunInsert={() => insertBelow(c.id)}
                         onStop={() => stopCell(tab.id, c.id)}
                         onConfirm={() => void confirmWrite(tab.id, c.id, ctx)}
-                        onOpenSql={() => openSqlTabWith(c.sql)}
+                        onOpenSql={isSql ? () => openSqlTabWith(c.sql) : undefined}
                       />
                     )}
                     {locked ? null : (
@@ -533,7 +563,7 @@ export function NotebookTab({ workspace, tab }: { workspace: Workspace; tab: Not
                           disabled={i === nb.cells.length - 1}
                           onClick={() => move(i, 1)}
                         />
-                        {c.type === "query" ? (
+                        {c.type === "query" && isSql ? (
                           <IconBtn
                             icon="open_in_new"
                             size={14}

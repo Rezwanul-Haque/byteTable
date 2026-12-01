@@ -5183,6 +5183,40 @@ export const en = {
   "notebook.queryFailed": "Query failed",
   "notebook.txnRefused":
     "BEGIN, COMMIT and ROLLBACK are not run from a notebook. Open a SQL tab to control a transaction.",
+  "notebook.useRefused":
+    "USE is not run from a notebook: every cell runs in the notebook's keyspace, shown above.",
+  "notebook.mongoUseRefused":
+    "use is not run from a notebook: every cell runs in the notebook's database, shown above.",
+  "notebook.shellOnlyRefused":
+    "help and clear belong to the shell; a notebook cell has nothing to show or clear.",
+  "notebook.redisSelectRefused":
+    "SELECT is not run from a notebook: every cell runs in the notebook's database, shown above.",
+  "notebook.secretRefused":
+    "This command carries a credential, and a notebook is a file you share. It is not run from here.",
+  "notebook.blockingRefused":
+    "This command blocks the connection or subscribes it, which a notebook cell cannot wait on. Run it in the terminal.",
+  "notebook.langMismatch":
+    "This cell is written in {lang}, but this workspace runs {here}. Open the notebook on a matching connection to run it.",
+  "notebook.abandoned":
+    "Stopped waiting. This engine cannot cancel a statement, so it may still finish on the server.",
+  "notebook.scan.title": "Full table scan",
+  "notebook.scan.line":
+    "This SELECT does not pin the partition key, so DynamoDB reads every item in the table — and bills for it.",
+  "notebook.scan.lineProd":
+    "This SELECT does not pin the partition key, so DynamoDB reads every item in this production table — and bills for it.",
+  "notebook.scan.run": "Run scan",
+  "notebook.keys.title": "Walks the whole keyspace",
+  "notebook.keys.line":
+    "KEYS checks every key in the database and blocks the server until it is done. SCAN reads the same keys a page at a time.",
+  "notebook.keys.lineProd":
+    "KEYS checks every key in this production database and blocks the server until it is done. SCAN reads the same keys a page at a time.",
+  "notebook.keys.run": "Run KEYS",
+  "notebook.skippedScan":
+    "Run all skipped this cell because it scans the whole table. Run it yourself when you mean to.",
+  "notebook.skippedKeys":
+    "Run all skipped this cell because KEYS blocks the server while it walks every key. Run it yourself when you mean to.",
+  "notebook.skippedOther":
+    "Run all skipped this cell because it is not run from a notebook. Run it on its own to see why.",
   "notebook.confirm.title": "This statement changes data.",
   "notebook.confirm.affects": "{verb} would affect {rows}.",
   "notebook.confirm.affectsProd": "{verb} would affect {rows} on a production workspace.",
@@ -5226,7 +5260,7 @@ export const en = {
     "A result is a table between two bt:result comments (first {n} rows)",
   "notebook.file.legendNoResults":
     "Results are not written. Turn on “Keep results in the file” to include them",
-  "notebook.open.needsSql": "Connect to a SQL database to open a notebook: its queries need one.",
+  "notebook.open.needsSql": "Connect to a database to open a notebook: its queries need one.",
   "notebook.open.failed": "Couldn’t open {name}.",
   "notebook.palette.new": "New notebook",
   "notebook.palette.newHint": "notes + queries + results",

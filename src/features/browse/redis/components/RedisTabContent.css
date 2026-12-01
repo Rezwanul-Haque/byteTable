@@ -8,4 +8,7 @@
   display: flex;
   flex-direction: column;
   background: var(--bg0);
+  /* Hosts the query-history and assistant drawers, which wait off-canvas to
+     the right when closed: clip them so no scroll can bring them into view. */
+  overflow-x: clip;
 }

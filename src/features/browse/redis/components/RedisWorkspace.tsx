@@ -35,6 +35,7 @@ import { useT } from "../../../../shared/i18n/useT";
 import { ENV_COLOR } from "../../../../shared/ui/envColors";
 import { useToast } from "../../../../shared/ui/toastContext";
 import { useBtCmd } from "../../../../shared/ui/btCmd";
+import { Icon } from "../../../../shared/ui/Icon";
 import { useDoubleShift } from "../../../../shared/hooks/useDoubleShift";
 import { RedisCommandPalette } from "./RedisCommandPalette";
 import { RedisSidebar } from "./RedisSidebar";
@@ -47,6 +48,7 @@ import { AiAskTool } from "../../../assistant/components/AiAskTool";
 import { AiStatusChip } from "../../../assistant/components/AiStatusChip";
 import { AiWorkspaceHost } from "../../../assistant/components/AiWorkspaceHost";
 import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
 import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
 import "./RedisTabContent.css";
@@ -121,6 +123,30 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
   // Subscribe to this workspace's slice so tab/db/version changes re-render.
   const slice = useRedisBrowseStore((state) => state.byWorkspace[wsId]);
   const rs = slice ?? ensure(wsId, initialDb);
+
+  // Notebooks (redis-cli cells), hosted in the workspace's `ui.tabs`. The Redis
+  // tab store only activates its own tabs, so which notebook is on screen is
+  // held here, over the store's active tab (restored from `ui.activeTabId`
+  // when the workspace remounts).
+  const [notebookId, setNotebookId] = useState<string | null>(null);
+  const isNotebookTab = (id: string) =>
+    (workspace.ui.tabs ?? []).some((tb) => tb.id === id && tb.kind === "notebook");
+  const shownId = notebookId ?? rs.activeTabId;
+  const showTab = (id: string) => {
+    if (isNotebookTab(id)) {
+      setNotebookId(id);
+      return;
+    }
+    setNotebookId(null);
+    setActiveTab(wsId, initialDb, id);
+  };
+  const notebooks = useNoSqlNotebooks({
+    workspace,
+    schema: String(rs.dbIndex),
+    activeId: shownId,
+    setActiveId: showTab,
+    onClosed: () => setNotebookId(null),
+  });
 
   // M33: db sub-workspaces, the Redis counterpart of the SQL schema split.
   const { openedScopes, openScope } = useScopeWorkspaces(workspace);
@@ -341,21 +367,71 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
         <RedisTabBar
           tabs={rs.tabs}
           cluster={cluster !== null}
-          activeTabId={rs.activeTabId}
-          onSelect={(id) => setActiveTab(wsId, initialDb, id)}
+          activeTabId={shownId}
+          onSelect={showTab}
           onClose={(id) => closeTab(wsId, initialDb, id)}
           consoleOpen={consoleOpen}
           onToggleConsole={() => togglePanel(wsId, termLabel)}
           onOpenClients={onOpenClients}
           extraTools={<AiAskTool workspace={workspace} className="tabbar-tool" />}
-          afterTerminal={<HistoryToolButton workspaceId={workspace.id} />}
+          afterTerminal={
+            <>
+              {/* After Terminal, as in the SQL tab bar. */}
+              <button
+                type="button"
+                className="tabbar-tool tabbar-tool-icon"
+                title={t("notebook.newTitle")}
+                aria-label={t("notebook.newTitle")}
+                onClick={notebooks.newNotebook}
+              >
+                <Icon name="menu_book" size={14} />
+              </button>
+              <HistoryToolButton workspaceId={workspace.id} />
+            </>
+          }
+          extraTabs={notebooks.tabs.map((nb) => (
+            <div
+              key={nb.id}
+              role="tab"
+              aria-selected={nb.id === shownId}
+              className={"tab" + (nb.id === shownId ? " active" : "")}
+              onClick={() => showTab(nb.id)}
+              onMouseDown={(e) => {
+                if (e.button === 1) {
+                  e.preventDefault();
+                  notebooks.close(nb.id);
+                }
+              }}
+              title={nb.title}
+            >
+              <Icon
+                name="menu_book"
+                size={14}
+                style={{ color: nb.id === shownId ? "var(--accent)" : "var(--text-faint)" }}
+              />
+              <span className="tab-title">{nb.title}</span>
+              <button
+                type="button"
+                className="tab-close"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  notebooks.close(nb.id);
+                }}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            </div>
+          ))}
         />
+        {notebooks.modal}
         <div className="redis-tab-content">
           <AiWorkspaceHost workspace={workspace} scope={String(rs.dbIndex)} />
           {/* redis-cli is the only query surface here: every entry loads back
               onto its prompt. */}
           <NoSqlHistoryDrawer workspace={workspace} />
-          {activeTab?.kind === "board" ? (
+          {notebooks.isNotebookActive ? (
+            notebooks.content
+          ) : activeTab?.kind === "board" ? (
             // One board per connection (Redis has no schema-like level to
             // scope it by — the logical dbs share one keyspace design).
             <SketchBoardTab

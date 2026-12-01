@@ -26,6 +26,7 @@ import { useScopeWorkspaces } from "../../../workspaces/scopes";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
 import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
+import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
 import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
 import { cqlKeyspaceOf } from "../history";
 import {
@@ -130,6 +131,16 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
     patchTabs(workspace.id, { tabs: typeof next === "function" ? next(peekTabs()) : next });
   const setActiveId = (id: string) => patchTabs(workspace.id, { activeId: id });
   const setKs = (k: string) => patchTabs(workspace.id, { ks: k });
+
+  // Notebooks (CQL cells), hosted in the workspace's `ui.tabs` and shown after
+  // this workspace's own tabs. They run in the keyspace they were opened on.
+  const notebooks = useNoSqlNotebooks({
+    workspace,
+    schema: ks,
+    activeId,
+    setActiveId,
+    onClosed: () => setActiveId(peekTabs()[peekTabs().length - 1]?.id ?? "cs-dash"),
+  });
 
   // M33: keyspace sub-workspaces, the Cassandra counterpart of the SQL shell's
   // schema split.
@@ -447,6 +458,37 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
                 ) : null}
               </div>
             ))}
+            {notebooks.tabs.map((nb) => (
+              <div
+                key={nb.id}
+                ref={nb.id === activeId ? activeTabRef : undefined}
+                className={"tab" + (nb.id === activeId ? " active" : "")}
+                onClick={() => setActiveId(nb.id)}
+                onMouseDown={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    notebooks.close(nb.id);
+                  }
+                }}
+                title={nb.title}
+              >
+                <Icon
+                  name="menu_book"
+                  size={14}
+                  style={{ color: nb.id === activeId ? "var(--accent)" : "var(--text-faint)" }}
+                />
+                <span className="tab-title">{nb.title}</span>
+                <button
+                  className="tab-close"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    notebooks.close(nb.id);
+                  }}
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </div>
+            ))}
           </div>
           <button className="tab-new" onClick={() => openQuery()} title={t("cass.ws.newQuery")}>
             <Icon name="add" size={16} />
@@ -457,14 +499,27 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
               <Icon name="terminal" size={15} />
               <span>cqlsh</span>
             </button>
+            {/* After the shell, as in the SQL tab bar. `menu_book` draws wider
+                than `terminal`, so 14 matches the other 15px icons. */}
+            <button
+              type="button"
+              className="tabbar-tool tabbar-tool-icon"
+              title={t("notebook.newTitle")}
+              aria-label={t("notebook.newTitle")}
+              onClick={notebooks.newNotebook}
+            >
+              <Icon name="menu_book" size={14} />
+            </button>
             <HistoryToolButton workspaceId={workspace.id} />
           </div>
           {tabMenu.element}
+          {notebooks.modal}
         </div>
 
         <div className="tab-content">
           <AiWorkspaceHost workspace={workspace} scope={ks} />
           <NoSqlHistoryDrawer workspace={workspace} onLoadTab={loadHistoryTab} />
+          {notebooks.content}
           {tabs.map((tab) => (
             <div key={tab.id} style={{ display: tab.id === activeId ? "contents" : "none" }}>
               {tab.kind === "dashboard" ? (

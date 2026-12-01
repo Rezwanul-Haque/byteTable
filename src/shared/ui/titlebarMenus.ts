@@ -53,6 +53,9 @@ export interface MenuCtx {
   hasWs: boolean;
   /** The active workspace is a relational (SQL) one. */
   isSql: boolean;
+  /** The active workspace can host notebooks: SQL, Cassandra (CQL cells) and
+   *  DynamoDB (PartiQL cells). */
+  hasNotebooks: boolean;
   /** The active workspace has a command palette (SQL or Redis/kv). */
   hasPalette: boolean;
   /** The active workspace exposes a server process list (SQL, Redis, Mongo). */
@@ -115,6 +118,7 @@ export function buildMenus(m: MenuCtx): Menu[] {
   const {
     hasWs,
     isSql,
+    hasNotebooks,
     hasPalette,
     hasProcesses,
     hasPrivileges,
@@ -151,11 +155,11 @@ export function buildMenus(m: MenuCtx): Menu[] {
           enabled: isSql,
           run: () => emitCmd("brainstorm-board"),
         },
-        // Query notebooks (M47): a SQL-workspace surface, like the board.
+        // Query notebooks (M47): SQL, CQL and PartiQL workspaces.
         {
           id: "new-notebook",
           label: t("menu.file.newNotebook"),
-          enabled: isSql,
+          enabled: hasNotebooks,
           run: () => emitCmd("new-notebook"),
         },
         // One "Open" parent with a submenu (M35 Task 7). Flat siblings were
@@ -178,7 +182,7 @@ export function buildMenus(m: MenuCtx): Menu[] {
             {
               id: "open-notebook",
               label: t("menu.file.openNotebook"),
-              enabled: isSql,
+              enabled: hasNotebooks,
               run: () => emitCmd("open-notebook"),
             },
             {
@@ -198,7 +202,7 @@ export function buildMenus(m: MenuCtx): Menu[] {
         {
           id: "open-recent-notebook",
           label: t("menu.file.openRecentNotebook"),
-          enabled: isSql && recentNotebooks.length > 0,
+          enabled: hasNotebooks && recentNotebooks.length > 0,
           sub: recentNotebooks.map((r) => ({
             id: "recent:" + r.path,
             label: r.title,

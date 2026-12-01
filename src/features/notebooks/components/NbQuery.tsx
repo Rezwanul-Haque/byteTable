@@ -54,7 +54,8 @@ export function NbQuery({
   onRunInsert: () => void;
   onStop: () => void;
   onConfirm: () => void;
-  onOpenSql: () => void;
+  /** Open the cell in a SQL tab. Absent on a NoSQL connection, which has none. */
+  onOpenSql?: () => void;
 }) {
   const t = useT();
   const r = cell.result;
@@ -78,9 +79,13 @@ export function NbQuery({
   );
   const c = cell.confirm;
 
+  // A "scan" is DynamoDB's whole-table SELECT, or Redis's KEYS.
+  const keys = cell.lang === "redis";
   let confirmLine: ReactNode = null;
   if (c) {
-    if (c.readOnly) confirmLine = t("notebook.confirm.readOnly");
+    if (c.scan && keys) confirmLine = t(c.prod ? "notebook.keys.lineProd" : "notebook.keys.line");
+    else if (c.scan) confirmLine = t(c.prod ? "notebook.scan.lineProd" : "notebook.scan.line");
+    else if (c.readOnly) confirmLine = t("notebook.confirm.readOnly");
     else if (c.counting) confirmLine = t("notebook.confirm.counting");
     else if (c.error) confirmLine = c.error;
     else if (c.rows == null) confirmLine = t("notebook.confirm.noCount", { verb: c.verb });
@@ -145,15 +150,23 @@ export function NbQuery({
 
         {c ? (
           <div className="nb-confirm" role="alert">
-            <Icon name={c.readOnly ? "lock" : "edit_note"} size={17} />
+            <Icon name={c.scan ? "warning" : c.readOnly ? "lock" : "edit_note"} size={17} />
             <div className="nb-confirm-text">
-              <b>{t("notebook.confirm.title")}</b>
+              <b>
+                {c.scan
+                  ? t(keys ? "notebook.keys.title" : "notebook.scan.title")
+                  : t("notebook.confirm.title")}
+              </b>
               <span>{confirmLine}</span>
             </div>
             <Btn small variant="text" onClick={() => onChange({ confirm: null })}>
               {t("common.cancel")}
             </Btn>
-            {c.readOnly || c.error || c.counting ? null : (
+            {c.scan ? (
+              <Btn small variant="filled" onClick={onConfirm}>
+                {t(keys ? "notebook.keys.run" : "notebook.scan.run")}
+              </Btn>
+            ) : c.readOnly || c.error || c.counting ? null : (
               <Btn small variant="filled" onClick={onConfirm}>
                 {t("notebook.confirm.run", { verb: c.verb })}
               </Btn>
@@ -163,7 +176,12 @@ export function NbQuery({
 
         {cell.skipped && !c ? (
           <div className="nb-skip">
-            <Icon name="skip_next" size={15} /> {t("notebook.skipped")}
+            <Icon name="skip_next" size={15} />{" "}
+            {cell.skipped === "scan"
+              ? t(keys ? "notebook.skippedKeys" : "notebook.skippedScan")
+              : cell.skipped === "other"
+                ? t("notebook.skippedOther")
+                : t("notebook.skipped")}
           </div>
         ) : null}
 
@@ -256,9 +274,11 @@ export function NbQuery({
                 {r.saved
                   ? t("notebook.result.fileKeeps", { n: fmtNumber(r.rows.length), total })
                   : t("notebook.result.showing", { n: fmtNumber(MAX_SHOWN_ROWS), total })}
-                <button type="button" onClick={onOpenSql}>
-                  {t("notebook.openInSql")}
-                </button>
+                {onOpenSql ? (
+                  <button type="button" onClick={onOpenSql}>
+                    {t("notebook.openInSql")}
+                  </button>
+                ) : null}
               </div>
             ) : null}
           </div>

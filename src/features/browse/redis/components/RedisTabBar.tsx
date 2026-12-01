@@ -57,8 +57,11 @@ interface RedisTabBarProps {
   onOpenClients: () => void;
   /** More tools, first in the right-hand group (the assistant's Ask). */
   extraTools?: ReactNode;
-  /** Tools placed right after Terminal (the run-history button). */
+  /** Tools placed right after Terminal (new notebook, the run-history button). */
   afterTerminal?: ReactNode;
+  /** Tabs this bar does not own, after its own (notebook tabs, which live in
+   *  the workspace's `ui.tabs`). */
+  extraTabs?: ReactNode;
 }
 
 export function RedisTabBar({
@@ -72,6 +75,7 @@ export function RedisTabBar({
   onOpenClients,
   extraTools,
   afterTerminal,
+  extraTabs,
 }: RedisTabBarProps) {
   const t = useT();
   const menu = useTabMenu({
@@ -157,6 +161,7 @@ export function RedisTabBar({
             </div>
           );
         })}
+        {extraTabs}
       </div>
       <div className="tabbar-tools">
         {extraTools}

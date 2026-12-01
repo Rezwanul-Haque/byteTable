@@ -2,7 +2,7 @@
 // workspaces + the docked terminal). Given the ordered tab ids, a close-many
 // callback, and an optional "can this id be closed" predicate, it renders a
 // portaled context menu with Close / Close others / Close to the right / Close
-// to the left — each disabled when it would close nothing.
+// to the left / Close all — each disabled when it would close nothing.
 //
 // Usage: `const menu = useTabMenu({ ids, close, canClose });` then put
 // `onContextMenu={(e) => menu.onContextMenu(e, tab.id)}` on each tab element and
@@ -36,9 +36,9 @@ export interface TabMenuOptions {
   close: (ids: string[]) => void;
   /** Whether a tab may be closed (e.g. a pinned Dashboard cannot). Default: yes. */
   canClose?: (id: string) => boolean;
-  /** Add a "Close all" item. Off by default: on a strip of documents "Close
-   *  others" is the safer sibling of Close, but a strip of disposable output
-   *  (the SQL result tabs) wants to be swept in one go. */
+  /** Offer "Close all", last in the menu. On by default on every strip; the
+   *  tabs `canClose` refuses (a pinned Dashboard) stay, and each host's own
+   *  close path still asks about unsaved work. */
   closeAll?: boolean;
   /** Tab-specific actions prepended above the close items. */
   actions?: TabMenuAction[];
@@ -50,7 +50,7 @@ interface MenuState {
   id: string;
 }
 
-export function useTabMenu({ ids, close, canClose, closeAll = false, actions }: TabMenuOptions) {
+export function useTabMenu({ ids, close, canClose, closeAll = true, actions }: TabMenuOptions) {
   const t = useT();
   const [menu, setMenu] = useState<MenuState | null>(null);
 
@@ -107,9 +107,9 @@ export function useTabMenu({ ids, close, canClose, closeAll = false, actions }: 
         "clear_all",
         ids.filter((other) => other !== id && ok(other)),
       ),
-      ...(closeAll ? [closeItem(t("tabs.closeAll"), "delete_sweep", ids.filter(ok))] : []),
       closeItem(t("tabs.closeRight"), "last_page", ids.slice(idx + 1).filter(ok)),
       closeItem(t("tabs.closeLeft"), "first_page", ids.slice(0, idx).filter(ok)),
+      ...(closeAll ? [closeItem(t("tabs.closeAll"), "delete_sweep", ids.filter(ok))] : []),
     ];
     // Clamp so the menu stays on-screen — from the item count, since the menu
     // grows a row per action and with "Close all".

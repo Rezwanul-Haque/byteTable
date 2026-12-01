@@ -1066,14 +1066,11 @@ export function SqlEditorTab({ workspace, tab }: { workspace: Workspace; tab: Sq
   // to the first run if the active id is stale).
   const activeRun = runs.find((r) => r.id === activeRunId) ?? runs[0] ?? null;
   // Right-click menu on the result tabs — the same one the workspace tab strip
-  // and the NoSQL shells use, plus "Close all": a result tab is disposable
-  // output, so sweeping the lot is a normal thing to want after a batch run.
-  // "Go to statement" leads it, so the SQL behind a result tab can be found in
-  // the editor straight from its tab.
+  // and the NoSQL shells use. "Go to statement" leads it, so the SQL behind a
+  // result tab can be found in the editor straight from its tab.
   const resultMenu = useTabMenu({
     ids: runs.map((r) => r.id),
     close: (ids) => closeRuns(tab.id, ids),
-    closeAll: true,
     actions: [{ label: t("ws.sql.goToStmt"), icon: "my_location", onSelect: goToStatement }],
   });
   const result = activeRun?.result ?? null;

@@ -23,6 +23,16 @@ import { useReadOnly } from "../../../../shared/ui/readOnlyContext";
 import { Modal, ModalActions, ModalTitle } from "../../../../shared/ui/Modal";
 import { useToast } from "../../../../shared/ui/toastContext";
 import { CellContent } from "../../shared/components/GridCell";
+import { MaskedNotice } from "../../../masking/components/MaskedNotice";
+import { leafName } from "../../../masking/mask";
+import {
+  maskDoc,
+  maskShow,
+  maskText,
+  useMask,
+  useMaskStore,
+  useOnMaskChange,
+} from "../../../masking/state";
 import { highlightJSON } from "../../shared/jsonCell";
 import {
   kvDeleteKey,
@@ -371,6 +381,18 @@ function StringViewer({
 
   const dirty = draft !== pretty && !readOnly;
 
+  // Masking: a value judged sensitive (by its key's last segment, or by what
+  // it holds — a JSON value field by field) opens masked and read-only until
+  // "Reveal to edit"; the real text never reaches the textarea meanwhile.
+  useMask();
+  const [revealed, setRevealed] = useState(false);
+  useOnMaskChange(useCallback((on: boolean) => on && setRevealed(false), []));
+  const m =
+    revealed || draft !== pretty
+      ? null
+      : maskDoc(json ? JSON.parse(value) : value, leafName(keyName));
+  const hidden = m?.masked ? (json ? JSON.stringify(m.value, null, 2) : String(m.value)) : null;
+
   const save = async () => {
     try {
       // The editor shows pretty-printed JSON; store it compact (minified) again.
@@ -421,7 +443,20 @@ function StringViewer({
           </>
         ) : null}
       </div>
-      {json ? (
+      {hidden !== null ? (
+        <>
+          <MaskedNotice onReveal={() => setRevealed(true)} />
+          {json ? (
+            <pre
+              className="rstr-value"
+              // highlightJSON escapes its input; the masked copy only.
+              dangerouslySetInnerHTML={{ __html: highlightJSON(hidden) }}
+            />
+          ) : (
+            <pre className="rstr-value">{hidden}</pre>
+          )}
+        </>
+      ) : json ? (
         // Highlight-overlay editor (always on): a transparent textarea over a
         // highlighted <pre>, scroll-synced. Trailing newline keeps the last
         // line's height. highlightJSON HTML-escapes its input, so it is safe to
@@ -482,10 +517,17 @@ interface KeyGridProps {
   /** Apply one staged edit: (rowIndex, columnIndex, draftText). May be async. */
   onEdit?: (rowIndex: number, colIndex: number, draft: string) => void | Promise<void>;
   empty: string;
+  /**
+   * Masking: the name a cell is judged by (a hash value by its field, a list
+   * item by its key's last segment), or null for a cell never masked (an
+   * index, a rank, a score, a field name).
+   */
+  maskBy?: (rowIndex: number, colIndex: number) => string | null;
 }
 
-function KeyGrid({ columns, rows, onEdit: onEditProp, empty }: KeyGridProps) {
+function KeyGrid({ columns, rows, onEdit: onEditProp, empty, maskBy }: KeyGridProps) {
   const t = useT();
+  useMask();
   // Read-only workspace: an absent `onEdit` is already this grid's "not
   // editable" state, so withholding it disables double-click editing, staging
   // and the save bar in one move.
@@ -578,6 +620,10 @@ function KeyGrid({ columns, rows, onEdit: onEditProp, empty }: KeyGridProps) {
                   const isEditing = editing?.row === ri && editing?.col === ci;
                   const cellValue = shownValue(ri, ci);
                   const isEdited = stagedOf(ri, ci) !== undefined;
+                  // Masked: no inline editor (it would hold the real value);
+                  // double-click shows it instead.
+                  const maskName = isEdited ? null : (maskBy?.(ri, ci) ?? null);
+                  const masked = maskName !== null && maskShow(cellValue, maskName) !== null;
                   return (
                     <div
                       key={c.name}
@@ -587,11 +633,19 @@ function KeyGrid({ columns, rows, onEdit: onEditProp, empty }: KeyGridProps) {
                         (isEdited ? " cell-edited" : "")
                       }
                       onDoubleClick={
-                        c.editable && onEdit
-                          ? () => setEditing({ row: ri, col: ci, draft: String(cellValue ?? "") })
-                          : undefined
+                        masked
+                          ? () => useMaskStore.getState().reveal(maskName, true)
+                          : c.editable && onEdit
+                            ? () => setEditing({ row: ri, col: ci, draft: String(cellValue ?? "") })
+                            : undefined
                       }
-                      title={c.editable && onEdit ? t("redis.kt.dblClickEdit") : undefined}
+                      title={
+                        masked
+                          ? undefined
+                          : c.editable && onEdit
+                            ? t("redis.kt.dblClickEdit")
+                            : undefined
+                      }
                     >
                       {isEditing ? (
                         <input
@@ -614,7 +668,12 @@ function KeyGrid({ columns, rows, onEdit: onEditProp, empty }: KeyGridProps) {
                           }}
                         />
                       ) : (
-                        <CellContent value={cellValue} column={c.name} noMask />
+                        <CellContent
+                          value={cellValue}
+                          column={maskName ?? c.name}
+                          noMask={maskName === null}
+                          maskTitle={t("mask.dblReveal")}
+                        />
                       )}
                     </div>
                   );
@@ -687,6 +746,7 @@ function HashViewer({
       rows={rows}
       onEdit={onEdit}
       empty={t("redis.kt.emptyHash")}
+      maskBy={(ri, ci) => (ci === 1 ? (fields[ri]?.field ?? null) : null)}
     />
   );
 }
@@ -723,6 +783,7 @@ function ListViewer({
       rows={rows}
       onEdit={onEdit}
       empty={t("redis.kt.emptyList")}
+      maskBy={(_ri, ci) => (ci === 1 ? leafName(keyName) : null)}
     />
   );
 }
@@ -805,7 +866,13 @@ function SetViewer({
           </Btn>
         </div>
       )}
-      <SetGrid members={members} rows={rows} onEdit={onEdit} onRemove={remove} />
+      <SetGrid
+        members={members}
+        rows={rows}
+        onEdit={onEdit}
+        onRemove={remove}
+        maskName={leafName(keyName)}
+      />
     </div>
   );
 }
@@ -816,13 +883,17 @@ function SetGrid({
   rows,
   onEdit,
   onRemove,
+  maskName,
 }: {
   members: string[];
   rows: (string | number)[][];
   onEdit: (ri: number, ci: number, draft: string) => void | Promise<void>;
   onRemove: (member: string) => void;
+  /** Masking: the name members are judged by (the key's last segment). */
+  maskName: string;
 }) {
   const t = useT();
+  useMask();
   const readOnly = useReadOnly();
   const [editing, setEditing] = useState<{ row: number; draft: string } | null>(null);
   // Staged member edits keyed by row index — nothing written until Save.
@@ -890,6 +961,7 @@ function SetGrid({
               const isEditing = editing?.row === ri;
               const shown = shownMember(ri);
               const isEdited = staged.has(ri);
+              const masked = !isEdited && maskShow(shown, maskName) !== null;
               return (
                 <div key={ri} className="dg-tr dg-row">
                   <div className="dg-rownum">{ri + 1}</div>
@@ -900,9 +972,13 @@ function SetGrid({
                       (isEdited ? " cell-edited" : "")
                     }
                     onDoubleClick={
-                      readOnly ? undefined : () => setEditing({ row: ri, draft: shown })
+                      masked
+                        ? () => useMaskStore.getState().reveal(maskName, true)
+                        : readOnly
+                          ? undefined
+                          : () => setEditing({ row: ri, draft: shown })
                     }
-                    title={readOnly ? undefined : t("redis.kt.dblClickEdit")}
+                    title={masked || readOnly ? undefined : t("redis.kt.dblClickEdit")}
                   >
                     {isEditing ? (
                       <input
@@ -925,7 +1001,12 @@ function SetGrid({
                         }}
                       />
                     ) : (
-                      <CellContent value={shown} column="member" noMask />
+                      <CellContent
+                        value={shown}
+                        column={maskName}
+                        noMask={isEdited}
+                        maskTitle={t("mask.dblReveal")}
+                      />
                     )}
                   </div>
                   <div className="dg-td rset-remove-cell">
@@ -1006,6 +1087,7 @@ function ZsetViewer({
       rows={rows}
       onEdit={onEdit}
       empty={t("redis.kt.emptyZset")}
+      maskBy={(_ri, ci) => (ci === 1 ? leafName(keyName) : null)}
     />
   );
 }
@@ -1016,7 +1098,12 @@ function StreamViewer({
   entries: { id: string; fields: { field: string; value: string }[] }[];
 }) {
   const t = useT();
-  const rows = entries.map((e) => [e.id, e.fields.map((f) => f.field + "=" + f.value).join("  ")]);
+  useMask();
+  // Masked per field, by its name and value (the joined text is not judged).
+  const rows = entries.map((e) => [
+    e.id,
+    e.fields.map((f) => f.field + "=" + maskText(f.value, f.field)).join("  "),
+  ]);
   return (
     <KeyGrid
       columns={[{ name: "id" }, { name: "fields" }]}

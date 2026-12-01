@@ -27,6 +27,9 @@ import { useMongoActiveDbStore, useMongoShellStore, type ShellLine } from "../sh
 import { fieldUnion, isDate, isOid, mongoStringify, mType, shortDate } from "../helpers";
 import { recordHistory } from "../../../console/state";
 import { planShellCommand } from "../shellPlan";
+import { MaskedText } from "../../../masking/components/MaskedText";
+import { maskedOf } from "../../../masking/mask";
+import { maskDoc, maskOn, useMask } from "../../../masking/state";
 
 const BANNER = (server: string, version: string): ShellLine[] => [
   { kind: "text", cls: "term-info", text: "Current Mongosh Log ID: 66a1f2…" },
@@ -47,8 +50,11 @@ const PRESETS = [
 ];
 
 function MongoTermTable({ rows, cols }: { rows: MongoDoc[]; cols: string[] }) {
+  useMask();
   const cell = (v: unknown) => {
     if (v === undefined || v === null) return <span className="cell-null">—</span>;
+    const masked = maskedOf(v);
+    if (masked !== null) return <MaskedText text={masked} />;
     const t = mType(v);
     if (t === "objectId" && isOid(v)) return <span className="mg-oid">{v.$oid.slice(-8)}</span>;
     if (t === "date" && isDate(v)) return shortDate(v.$date).slice(0, 16);
@@ -70,7 +76,7 @@ function MongoTermTable({ rows, cols }: { rows: MongoDoc[]; cols: string[] }) {
           {rows.map((r, i) => (
             <tr key={i}>
               {cols.map((c) => (
-                <td key={c}>{cell(r[c])}</td>
+                <td key={c}>{cell((maskDoc(r, null, { tagged: true }).value as MongoDoc)[c])}</td>
               ))}
             </tr>
           ))}
@@ -111,6 +117,7 @@ export function MongoShellTab({
   // `use <db>` only changes `curDb`, not this, so it isn't clobbered).
   const selectedDb = useMongoActiveDbStore((s) => s.byWorkspace[workspaceId]);
   const t = useT();
+  useMask(); // the transcript's results are masked at render
 
   const [input, setInput] = useState("");
   const [hi, setHi] = useState(-1);
@@ -251,7 +258,13 @@ export function MongoShellTab({
             projection: plan.projection,
             limit: 1,
           });
-          out([{ kind: "json", text: r.docs.length ? mongoStringify(r.docs[0]) : "null" }]);
+          out([
+            {
+              kind: "json",
+              text: r.docs.length ? mongoStringify(r.docs[0]) : "null",
+              value: r.docs[0] ?? null,
+            },
+          ]);
           return;
         }
         case "aggregate": {
@@ -301,7 +314,10 @@ export function MongoShellTab({
             <MongoTermTable key={i} rows={l.rows} cols={l.cols} />
           ) : l.kind === "json" ? (
             <pre key={i} className="term-json">
-              {l.text}
+              {/* Masked at render, so switching masking re-draws old output. */}
+              {l.value !== undefined && maskOn()
+                ? mongoStringify(maskDoc(l.value).value as MongoDoc)
+                : l.text}
             </pre>
           ) : (
             <div key={i} className={"rcli-line " + l.cls}>

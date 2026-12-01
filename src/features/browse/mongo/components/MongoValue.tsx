@@ -6,6 +6,9 @@
 import { useState } from "react";
 
 import { Icon } from "../../../../shared/ui/Icon";
+import { MaskedText } from "../../../masking/components/MaskedText";
+import { maskedOf } from "../../../masking/mask";
+import { maskDoc, useMask } from "../../../masking/state";
 import { useT } from "../../../../shared/i18n/useT";
 import type { MongoDoc, OidTag, DateTag } from "../api";
 import { fieldUnion, MONGO_TYPE_COLOR, mType, shortDate } from "../helpers";
@@ -13,6 +16,9 @@ import { fieldUnion, MONGO_TYPE_COLOR, mType, shortDate } from "../helpers";
 /** One typed value cell. */
 export function MongoValue({ v }: { v: unknown }) {
   const tr = useT();
+  // A part hidden by masking (the document was masked for display).
+  const masked = maskedOf(v);
+  if (masked !== null) return <MaskedText text={masked} />;
   const t = mType(v);
   if (t === "null") return <span className="cell-null">null</span>;
   if (t === "objectId")
@@ -58,7 +64,10 @@ export function MongoDocGrid({
   onToggleAll?: () => void;
 }) {
   const tr = useT();
+  // Masking: draw display copies; clicks still hand back the real document.
+  useMask();
   if (!docs.length) return <div className="ddb-grid-empty">{tr("mongo.noDocs")}</div>;
+  const shown = docs.map((d) => maskDoc(d, null, { tagged: true }).value as MongoDoc);
   const cols = fieldUnion(docs);
   const ordered = ["_id"].concat(cols.filter((c) => c !== "_id"));
   const selectable = !!onToggleRow;
@@ -115,7 +124,11 @@ export function MongoDocGrid({
               <td className="ddb-dg-rownum">{ri + 1}</td>
               {ordered.map((c) => (
                 <td key={c} title={c in d ? "" : tr("mongo.missing")}>
-                  {c in d ? <MongoValue v={d[c]} /> : <span className="cell-absent">·</span>}
+                  {c in d ? (
+                    <MongoValue v={shown[ri]?.[c]} />
+                  ) : (
+                    <span className="cell-absent">·</span>
+                  )}
                 </td>
               ))}
             </tr>
@@ -138,7 +151,7 @@ export function MongoTreeNode({
   depth: number;
   defaultOpen?: boolean;
 }) {
-  const t = mType(v);
+  const t = maskedOf(v) !== null ? "string" : mType(v);
   const size = Array.isArray(v) ? v.length : v && typeof v === "object" ? Object.keys(v).length : 0;
   const expandable = (t === "object" || t === "array") && size > 0;
   const [open, setOpen] = useState(!!defaultOpen);
@@ -198,15 +211,18 @@ export function MongoDocTree({
   onDeleteDoc?: (d: MongoDoc) => void;
 }) {
   const tr = useT();
+  useMask();
   if (!docs.length) return <div className="grid-empty">{tr("mongo.noDocs")}</div>;
   return (
     <div className="mg-tree-wrap">
       {docs.map((d, i) => {
+        // Masking: the body draws a display copy; edit / delete get the real one.
+        const shown = maskDoc(d, null, { tagged: true }).value as MongoDoc;
         return (
           <div key={i} className="mg-tree-doc">
             <div className="mg-tree-doc-head">
               <span className="mg-tree-idx">{i + 1}</span>
-              <MongoValue v={d._id} />
+              <MongoValue v={shown._id} />
               <span className="mg-tree-doc-fields">
                 {tr("mongo.nFields", { count: Object.keys(d).length })}
               </span>
@@ -228,7 +244,7 @@ export function MongoDocTree({
               ) : null}
             </div>
             <div className="mg-tree-doc-body">
-              {Object.entries(d).map(([k, v]) => (
+              {Object.entries(shown).map(([k, v]) => (
                 <MongoTreeNode key={k} k={k} v={v} depth={0} defaultOpen={false} />
               ))}
             </div>

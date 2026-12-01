@@ -19,6 +19,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isAppErrorPayload } from "../../../../shared/api/error";
 import { type StringKey } from "../../../../shared/i18n/strings/en";
 import { useT } from "../../../../shared/i18n/useT";
+import { MaskedText } from "../../../masking/components/MaskedText";
+import { maskShow, useMask } from "../../../masking/state";
 import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
 import { Select } from "../../../../shared/ui/Select";
@@ -123,6 +125,7 @@ const KIND_LABEL: Record<string, StringKey> = {
  *  rows are derived and the bars are explicitly estimated. */
 function TsXray({ xray, queryBy }: { xray: Xray; queryBy: QueryByField[] }) {
   const t = useT();
+  useMask();
   const info = xray.info;
   return (
     <div className="ts-xray">
@@ -154,7 +157,18 @@ function TsXray({ xray, queryBy }: { xray: Xray; queryBy: QueryByField[] }) {
                 {t(KIND_LABEL[r.kind]!)}
                 {r.kind === "typo" ? " ·" + r.distance : ""}
               </span>
-              {r.matched !== r.token ? <span className="ts-xray-pos">→ {r.matched}</span> : null}
+              {/* The indexed term comes from the document: masked by its
+                  field's name or its own value. The query token is what
+                  the user typed, so it stays as typed. */}
+              {r.matched !== r.token ? (
+                <span className="ts-xray-pos">
+                  →{" "}
+                  {(() => {
+                    const m = maskShow(r.matched, r.field);
+                    return m ? <MaskedText text={m.text} /> : r.matched;
+                  })()}
+                </span>
+              ) : null}
               <span className="ts-xray-w">×{r.weight}</span>
               {r.position !== null ? <span className="ts-xray-pos">pos {r.position}</span> : null}
               <span className="ts-xray-bar">
@@ -200,6 +214,7 @@ function TsHitRow({
   onToggle: () => void;
 }) {
   const t = useT();
+  useMask();
   const xray = useMemo(() => deriveXray(hit, query, queryBy), [hit, query, queryBy]);
   const typos = typoCount(xray);
   const bodyField = collection.fields.find(
@@ -207,6 +222,10 @@ function TsHitRow({
   );
   const titleParts = fieldParts(hit, collection.titleField);
   const snippetParts = fieldParts(hit, bodyField?.name, 220);
+  // Masking: a hidden title / snippet / field draws masked, not highlighted.
+  const hide = (f: string | undefined) => (f ? maskShow(hit.document[f], f) : null);
+  const titleMask = hide(collection.titleField);
+  const snippetMask = hide(bodyField?.name);
   // `null` when the server ranked nothing for this hit: either curation pinned
   // it (injected, not scored) or the query was a match-all browse, where no hit
   // gets a `text_match` at all. Those are different reasons for the same blank,
@@ -220,7 +239,13 @@ function TsHitRow({
         <span className="ts-rank">{rank}</span>
         <span className="ts-hit-body">
           <span className="ts-hit-title">
-            {titleParts.length ? <TsHighlight parts={titleParts} /> : <span>{id}</span>}
+            {titleMask ? (
+              <MaskedText text={titleMask.text} />
+            ) : titleParts.length ? (
+              <TsHighlight parts={titleParts} />
+            ) : (
+              <span>{id}</span>
+            )}
             {hit.curated ? (
               <span className="ts-pin">
                 <Icon name="push_pin" size={11} /> {t("tsx.search.curated")}
@@ -232,14 +257,18 @@ function TsHitRow({
           </span>
           {snippetParts.length ? (
             <span className="ts-hit-snip">
-              <TsHighlight parts={snippetParts} />
+              {snippetMask ? (
+                <MaskedText text={snippetMask.text} />
+              ) : (
+                <TsHighlight parts={snippetParts} />
+              )}
             </span>
           ) : null}
           <span className="ts-hit-meta">
             <span className="ts-hit-id">{id}</span>
             {collection.subFields.map((f) => (
               <span key={f} className="ts-hit-kv">
-                {f} <b>{tsFmt(hit.document[f])}</b>
+                {f} <b>{hide(f)?.text ?? tsFmt(hit.document[f])}</b>
               </span>
             ))}
           </span>

@@ -5203,6 +5203,10 @@ export const zhHans: StringTable = {
   "mask.palette.off": "关闭数据遮蔽",
   "mask.nbFile":
     "遮蔽已开启，因此这里隐藏了敏感值，且无法在此视图中编辑文件。保存的文件保留真实值。",
+  "mask.docHidden": "部分字段已被遮蔽，因此暂时无法编辑。",
+  "mask.docReveal": "显示以编辑",
+  "mask.docRevealHint": "在关闭之前以明文显示此项。其他地方仍保持遮蔽",
+  "mask.dblReveal": "已被遮蔽。双击以显示",
   "mask.set.section": "数据遮蔽",
   "mask.set.on": "遮蔽敏感数据",
   "mask.set.onHint":
@@ -5224,7 +5228,7 @@ export const zhHans: StringTable = {
   "mask.set.previewAria": "遮蔽后值的样子",
   "mask.set.same": "原样显示",
   "mask.set.note":
-    "遮蔽只改变屏幕上的显示，不改变其他任何内容。复制、导出和保存的文件保留真实值。在 SQL 编辑器中输入的文本不会被遮蔽。JSON 中的值只有在整列被遮蔽时才会隐藏。",
+    "遮蔽只改变屏幕上的显示，不改变其他任何内容。复制、导出和保存的文件保留真实值。在 SQL 编辑器或命令行中输入的文本不会被遮蔽。在 SQL 中，JSON 内的值只有在整列被遮蔽时才会隐藏；在文档数据库中，任意层级的字段都会被隐藏。",
   // ---- 行血缘 (M50) ----
   "lineage.title": "行血缘",
   "lineage.inspector": "血缘",

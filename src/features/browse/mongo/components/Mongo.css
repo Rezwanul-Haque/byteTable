@@ -295,6 +295,17 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+/* Masking: the read-only masked view stands in for the editor — it scrolls
+   on its own and keeps the editor's frame. */
+.mg-doc-hl.mg-doc-masked {
+  overflow: auto;
+  pointer-events: auto;
+  border-color: var(--border);
+  border-radius: 8px;
+}
+.mg-doc-status .mask-notice {
+  flex: 1;
+}
 /* ObjectId / ISODate — the same violet the grid gives an _id. */
 .jx-fn {
   color: #b08cff;

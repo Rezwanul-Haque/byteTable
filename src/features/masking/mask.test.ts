@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { kindOf, maskSqlText, render, type MaskConfig } from "./mask";
+import {
+  kindOf,
+  leafName,
+  maskedOf,
+  maskFreeText,
+  maskSqlText,
+  maskTree,
+  render,
+  tagMasked,
+  type MaskConfig,
+} from "./mask";
 
 const ALL: MaskConfig = {
   maskEmail: true,
@@ -131,5 +141,106 @@ describe("maskSqlText", () => {
       "UPDATE t SET email = 'g••••@•••••.com', note = 'hi', pw = '••••••••••••' WHERE id = 1",
     );
     expect(maskSqlText("SELECT N'a@b.com'", DEFAULTS)).toBe("SELECT N'a••••@•••••.com'");
+  });
+});
+
+describe("maskTree · documents", () => {
+  const none = () => false;
+  const doc = {
+    _id: { $oid: "65a1b2c3d4e5f60718293a4b" },
+    name: "Widget",
+    email: "ann@example.com",
+    props: { contact: { phone: "+44 20 7946 0958" }, note: "hi" },
+    address: { line1: "1 High St", city: "Leeds" },
+    tags: ["a", "b"],
+    emails: ["x@example.com", "plain text"],
+    blob: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl",
+    ts: { $date: "2026-06-11T20:51:10.074Z" },
+  };
+
+  it("masks sensitive fields at any depth and leaves the rest", () => {
+    const { value, masked } = maskTree(doc, null, ALL, none);
+    const v = value as typeof doc;
+    expect(masked).toBe(true);
+    expect(v.name).toBe("Widget");
+    expect(v.email).toBe(render("ann@example.com", "email"));
+    expect(v.props.contact.phone).toBe(render("+44 20 7946 0958", "phone"));
+    expect(v.props.note).toBe("hi");
+    expect(v._id).toEqual(doc._id);
+    expect(v.ts).toEqual(doc.ts);
+    expect(v.tags).toEqual(["a", "b"]);
+  });
+
+  it("masks a sensitive field whole, whatever it holds", () => {
+    const v = maskTree(doc, null, ALL, none).value as Record<string, unknown>;
+    expect(typeof v.address).toBe("string");
+    expect(JSON.stringify(v)).not.toContain("High St");
+  });
+
+  it("judges array items by value, and masks a sensitive-named array whole", () => {
+    const v = maskTree(doc, null, ALL, none).value as Record<string, unknown>;
+    expect(v.emails).toEqual([render("x@example.com", "email"), "plain text"]);
+    expect(maskTree(["+44 20 7946 0958"], "phone", ALL, none).value).toBe(
+      render(["+44 20 7946 0958"], "phone"),
+    );
+    expect(v.blob).toBe(render(doc.blob, "secret"));
+  });
+
+  it("never lets a real sensitive value through", () => {
+    const text = JSON.stringify(maskTree(doc, null, ALL, none).value);
+    for (const raw of ["ann@example.com", "7946", "eyJhbGci", "x@example.com"]) {
+      expect(text).not.toContain(raw);
+    }
+  });
+
+  it("shows a revealed field in the clear, down its whole subtree", () => {
+    const v = maskTree(doc, null, ALL, (k) => k === "props").value as typeof doc;
+    expect(v.props.contact.phone).toBe("+44 20 7946 0958");
+    expect(v.email).not.toBe("ann@example.com");
+  });
+
+  it("reports nothing masked for a harmless document", () => {
+    const r = maskTree({ a: 1, b: { c: "x" } }, null, ALL, none);
+    expect(r).toEqual({ value: { a: 1, b: { c: "x" } }, masked: false });
+  });
+
+  it("masks a scalar by the key it sits under", () => {
+    expect(maskTree("secret-ish", "api_token", ALL, none).masked).toBe(true);
+    expect(maskTree("plain", "title", ALL, none).masked).toBe(false);
+  });
+});
+
+describe("maskTree · tagged", () => {
+  it("tags each masked part so a typed view can draw it as masked", () => {
+    const v = maskTree({ email: "ann@example.com", n: 1 }, null, ALL, () => false, tagMasked)
+      .value as Record<string, unknown>;
+    expect(maskedOf(v.email)).toBe(render("ann@example.com", "email"));
+    expect(maskedOf(v.n)).toBeNull();
+    expect(maskedOf({ $oid: "x" })).toBeNull();
+  });
+});
+
+describe("maskFreeText · shell replies", () => {
+  it("masks sensitive-looking words and keeps the rest", () => {
+    const out = maskFreeText(
+      '1) "email"\n2) "ann@example.com" token=sk_live_abcdef1234567890',
+      ALL,
+    );
+    expect(out).toContain('1) "email"');
+    expect(out).not.toContain("ann@example.com");
+    expect(out).not.toContain("sk_live_abcdef1234567890");
+    expect(out).toContain("token=");
+  });
+
+  it("leaves ordinary text alone", () => {
+    expect(maskFreeText("OK (integer) 42 hello world", ALL)).toBe("OK (integer) 42 hello world");
+  });
+});
+
+describe("leafName", () => {
+  it("is the key's last segment", () => {
+    expect(leafName("user:42:email")).toBe("email");
+    expect(leafName("cfg/api_key")).toBe("api_key");
+    expect(leafName("plain")).toBe("plain");
   });
 });

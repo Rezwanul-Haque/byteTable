@@ -969,6 +969,16 @@
   padding: 12px 14px;
   resize: none;
 }
+/* The masked, read-only copy shown in the textarea's place. */
+pre.ts-drawer-json {
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ts-drawer > .mask-notice {
+  margin: 8px 12px 0;
+}
 .ts-drawer-err {
   display: flex;
   align-items: center;

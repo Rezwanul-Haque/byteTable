@@ -67,6 +67,7 @@ import { TypesenseSidebar, type TsSectionKind } from "./TypesenseSidebar";
 // keeps the workspace self-contained in `vite dev` and prod alike).
 import { AiAskTool } from "../../../assistant/components/AiAskTool";
 import { AiStatusChip } from "../../../assistant/components/AiStatusChip";
+import { MaskStatusChip } from "../../../masking/components/MaskSwitches";
 import { AiWorkspaceHost } from "../../../assistant/components/AiWorkspaceHost";
 import "../../../workspaces/components/WorkspaceContent.css";
 import "../../../workspaces/components/Sidebar.css";
@@ -652,10 +653,12 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
             ? t("tsx.dash.healthy")
             : t("tsx.dash.degraded")}
         </span>
-        <ResourceMeter />
         <AiStatusChip
           conn={{ id: workspace.saved.id, env: workspace.saved.env, name: workspace.saved.name }}
         />
+        {/* Data masking: the switch, in every workspace (as in SQL). */}
+        <MaskStatusChip />
+        <ResourceMeter />
         <BuiltByCredit className="status-dim" />
       </div>
     </div>

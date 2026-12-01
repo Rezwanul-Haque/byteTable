@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 
 import { isAppErrorPayload } from "../../../../shared/api/error";
 import { useT } from "../../../../shared/i18n/useT";
+import { MaskedText } from "../../../masking/components/MaskedText";
+import { maskDoc, useMask, useMaskStore } from "../../../masking/state";
 import { Btn } from "../../../../shared/ui/Btn";
 import { Select } from "../../../../shared/ui/Select";
 import { Icon } from "../../../../shared/ui/Icon";
@@ -55,6 +57,7 @@ export function CassRowModal({
   onSaved,
 }: CassRowModalProps) {
   const t = useT();
+  useMask();
   const readOnly = useReadOnly();
   const toast = useToast();
   const keyCols = new Set(keyColumns(table));
@@ -89,6 +92,25 @@ export function CassRowModal({
   };
 
   const editForType = (cName: string, cType: string) => {
+    // Masking: a column still holding its stored value, and hidden, shows
+    // masked and read-only until the column is shown — never in an input.
+    if (!isNew && draft[cName] === row[cName]) {
+      const m = maskDoc(row[cName], cName);
+      if (m.masked) {
+        return (
+          <div className="ri-masked">
+            <MaskedText text={typeof m.value === "string" ? m.value : JSON.stringify(m.value)} />
+            <button
+              type="button"
+              className="ri-masked-btn"
+              onClick={() => useMaskStore.getState().reveal(cName, true)}
+            >
+              <Icon name="visibility" size={13} /> {t("mask.showColumn")}
+            </button>
+          </div>
+        );
+      }
+    }
     const bt = baseType(cType);
     const locked = keyCols.has(cName) && !isNew;
     if (locked)

@@ -20,6 +20,7 @@ import type { Workspace } from "../../workspaces/types";
 import type { TermSession } from "../state";
 import { recordHistory, usePendingInput } from "../state";
 import { focusPromptUnlessSelecting } from "../terminalBody";
+import { maskFree, useMask } from "../../masking/state";
 
 interface TextLine {
   cls: string;
@@ -45,6 +46,7 @@ export function CassandraShellSession({
   workspace: Workspace;
   session: TermSession;
 }) {
+  useMask(); // output is masked at render
   const handleId = workspace.handleId;
   const params = workspace.saved.params;
   const initialKs = params.engine === "cassandra" ? (params.keyspace ?? "system") : "system";
@@ -163,11 +165,11 @@ export function CassandraShellSession({
             <ShellRowTable key={i} columns={l.columns} rows={l.rows} />
           ) : "cls" in l && l.cls === "term-json" ? (
             <pre key={i} className="term-json">
-              {l.text}
+              {maskFree(l.text)}
             </pre>
           ) : "cls" in l ? (
             <div key={i} className={"rcli-line " + l.cls}>
-              {l.text}
+              {maskFree(l.text)}
             </div>
           ) : null,
         )}
@@ -268,6 +270,7 @@ function ShellRowTable({
   columns: CassColumn[];
   rows: Record<string, unknown>[];
 }) {
+  useMask(); // output is masked at render
   const cols = columns.slice(0, 7);
   if (!rows.length) return <div className="term-meta rcli-line">(0 rows)</div>;
   return (
@@ -285,7 +288,7 @@ function ShellRowTable({
             <tr key={i}>
               {cols.map((c) => (
                 <td key={c.name}>
-                  <CassValue v={r[c.name]} type={c.type} />
+                  <CassValue v={r[c.name]} type={c.type} col={c.name} />
                 </td>
               ))}
             </tr>

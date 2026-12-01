@@ -10,6 +10,9 @@ import { Icon } from "../../../shared/ui/Icon";
 import { useToast } from "../../../shared/ui/toastContext";
 import { useSettingsStore } from "../../settings/state";
 import { toggleMask, useMaskStore, useOnMaskChange } from "../state";
+// The status-bar button style (`.status-btn`), so the chip looks right in
+// every workspace, not only where the processes list is also loaded.
+import "../../processes/components/ProcessList.css";
 import "./Masking.css";
 
 /** Status bar: the switch itself, always in sight. */

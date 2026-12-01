@@ -6,6 +6,15 @@
 import { useT } from "../../../../shared/i18n/useT";
 import type { ColumnKind } from "../api";
 import { baseType, cqlColor } from "../cqlTypes";
+import { MaskedText } from "../../../masking/components/MaskedText";
+import { maskedOf } from "../../../masking/mask";
+import { maskDoc } from "../../../masking/state";
+
+/** A collection member: masked when masking hid it. */
+function Member({ x }: { x: unknown }) {
+  const m = maskedOf(x);
+  return m !== null ? <MaskedText text={m} /> : <>{String(x)}</>;
+}
 
 function fmtTimestamp(v: unknown): string {
   try {
@@ -20,8 +29,21 @@ function fmtTimestamp(v: unknown): string {
   }
 }
 
-export function CassValue({ v, type }: { v: unknown; type: string }) {
-  if (v === null || v === undefined) return <span className="cass-null">null</span>;
+export function CassValue({
+  v: real,
+  type,
+  col,
+}: {
+  v: unknown;
+  type: string;
+  /** The column, so masking can judge the value (the caller subscribes). */
+  col?: string;
+}) {
+  if (real === null || real === undefined) return <span className="cass-null">null</span>;
+  const m = col !== undefined ? maskDoc(real, col, { tagged: true }) : null;
+  const whole = m ? maskedOf(m.value) : null;
+  if (whole !== null) return <MaskedText text={whole} />;
+  const v = m ? m.value : real;
   const bt = baseType(type);
   if (bt === "set" || bt === "list") {
     const arr = Array.isArray(v) ? v : [];
@@ -33,7 +55,9 @@ export function CassValue({ v, type }: { v: unknown; type: string }) {
         {arr.map((x, i) => (
           <span key={i}>
             {i ? ", " : ""}
-            <span className="cass-coll-item">{String(x)}</span>
+            <span className="cass-coll-item">
+              <Member x={x} />
+            </span>
           </span>
         ))}{" "}
         {close}
@@ -49,7 +73,9 @@ export function CassValue({ v, type }: { v: unknown; type: string }) {
           <span key={k}>
             {i ? ", " : ""}
             <span className="cass-map-k">{k}</span>:{" "}
-            <span className="cass-map-v">{String(val)}</span>
+            <span className="cass-map-v">
+              <Member x={val} />
+            </span>
           </span>
         ))}{" "}
         {"}"}

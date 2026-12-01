@@ -50,6 +50,7 @@ import { SidebarResizer } from "../../../../shared/ui/SidebarResizer";
 import { DynamoTableTab } from "./DynamoTableTab";
 import { AiAskTool } from "../../../assistant/components/AiAskTool";
 import { AiStatusChip } from "../../../assistant/components/AiStatusChip";
+import { MaskStatusChip } from "../../../masking/components/MaskSwitches";
 import { AiWorkspaceHost } from "../../../assistant/components/AiWorkspaceHost";
 import "./Dynamo.css";
 // The shared menus: .ctx-menu / .ctx-item / .ctx-sep, and the table-actions
@@ -606,13 +607,15 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
             })}
           </span>
         ) : null}
-        <ResourceMeter className="ddb-status-dim" />
-        {/* Undoable changes on this connection, or "history paused" — opens
-            the Change history tab, as in the SQL status bar. */}
-        <HistoryStatusChip connectionId={workspace.saved.id} />
         <AiStatusChip
           conn={{ id: workspace.saved.id, env: workspace.saved.env, name: workspace.saved.name }}
         />
+        {/* Undoable changes on this connection, or "history paused" — opens
+            the Change history tab, as in the SQL status bar. */}
+        <HistoryStatusChip connectionId={workspace.saved.id} />
+        {/* Data masking: the switch, in every workspace (as in SQL). */}
+        <MaskStatusChip />
+        <ResourceMeter className="ddb-status-dim" />
         <BuiltByCredit className="ddb-status-dim" />
       </div>
 

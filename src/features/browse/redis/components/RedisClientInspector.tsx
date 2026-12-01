@@ -14,6 +14,7 @@ import { Icon } from "../../../../shared/ui/Icon";
 import { useReadOnly } from "../../../../shared/ui/readOnlyContext";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
 import { useT } from "../../../../shared/i18n/useT";
+import { maskFree, useMask } from "../../../masking/state";
 import {
   CLIENT_TYPE_COLOR,
   fieldDoc,
@@ -101,6 +102,7 @@ export function RedisClientInspector({
   onClose: () => void;
 }) {
   const t = useT();
+  useMask();
   const readOnly = useReadOnly();
   const risk = clientRisk(client);
   const line = infoLine(client);
@@ -112,7 +114,7 @@ export function RedisClientInspector({
         <span className="rc-type-dot" style={{ background: typeColor }} />
         <div className="rc-inspect-id">
           <b>#{client.id}</b>
-          <span>{client.name || t("redis.ig.unnamedClient")}</span>
+          <span>{client.name ? maskFree(client.name) : t("redis.ig.unnamedClient")}</span>
         </div>
         <IconBtn icon="close" size={15} title={t("redis.ig.closeTitle")} onClick={onClose} />
       </div>
@@ -144,7 +146,7 @@ export function RedisClientInspector({
               {present.map((f) => (
                 <div className="rc-ifield" key={f} title={fieldDoc(f) ?? ""}>
                   <span className="rc-ifield-k">{f}</span>
-                  <span className="rc-ifield-v">{formatField(client, f, t)}</span>
+                  <span className="rc-ifield-v">{maskFree(formatField(client, f, t))}</span>
                   {fieldDoc(f) ? <Icon name="help" size={11} className="rc-ifield-q" /> : null}
                 </div>
               ))}
@@ -153,7 +155,7 @@ export function RedisClientInspector({
         })}
         <div className="rc-igroup">
           <div className="rc-igroup-h">CLIENT INFO</div>
-          <pre className="rc-infoline">{line}</pre>
+          <pre className="rc-infoline">{maskFree(line)}</pre>
           <button type="button" className="rc-copy" onClick={() => onCopyInfoLine(line)}>
             <Icon name="content_copy" size={12} />
             {t("redis.ig.copyLine")}

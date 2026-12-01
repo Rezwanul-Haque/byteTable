@@ -19,6 +19,10 @@ import { Icon } from "../../../../shared/ui/Icon";
 import { useToast } from "../../../../shared/ui/toastContext";
 import type { DynamoItem, KeySchema } from "../api";
 import { attributeUnion, dynamoFmt, orderAttributes } from "../helpers";
+import type { CellValue } from "../../../../shared/api/engine";
+import { MaskedText } from "../../../masking/components/MaskedText";
+import { MaskHeadBtn } from "../../../masking/components/MaskHeadBtn";
+import { maskDoc, useMask } from "../../../masking/state";
 // The shared column-resize handle styling (.dg-col-resize / body.dg-col-resizing).
 import "../../shared/styles/DataGrid.css";
 
@@ -111,6 +115,7 @@ function DynamoItemGridInner({
 }: DynamoItemGridProps) {
   const toast = useToast();
   const t = useT();
+  useMask(); // re-draw when masking is switched or a column shown
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const copy = (v: unknown) =>
@@ -296,6 +301,8 @@ function DynamoItemGridInner({
                   <span className="ddb-key-badge sk">SK</span>
                 ) : null}
                 <span className="ddb-vg-colname">{c}</span>
+                {/* Masking: this attribute is hidden — click to show it. */}
+                <MaskHeadBtn col={c} sample={items.slice(0, 40).map((it) => it[c] as CellValue)} />
                 {/* Right-edge resize handle (shared .dg-col-resize styling): drag
                     to set a manual width, double-click to auto-fit. */}
                 <span
@@ -373,7 +380,26 @@ function DynamoItemGridInner({
                 {virtualizeCols ? <div className="ddb-vg-pad" aria-hidden /> : null}
                 {winIdx.map((ci) => {
                   const c = ordered[ci]!;
-                  const v = it[c];
+                  const real = it[c];
+                  // Masking: draw the display copy (a sensitive attribute, or
+                  // the sensitive parts of a map); copy still takes the real one.
+                  const m = maskDoc(real, c);
+                  if (m.masked && typeof m.value === "string") {
+                    return (
+                      <div
+                        key={c}
+                        className="ddb-vg-cell"
+                        onClick={(e) => {
+                          if (!onOpenItem) return;
+                          e.stopPropagation();
+                          onOpenItem(it, ri, c);
+                        }}
+                      >
+                        <MaskedText text={m.value} />
+                      </div>
+                    );
+                  }
+                  const v = m.value;
                   const disp = dynamoFmt(v);
                   const isObj = typeof v === "object" && v !== null;
                   return (
@@ -412,7 +438,7 @@ function DynamoItemGridInner({
                         aria-label={t("dyn.copyValueAria", { name: c })}
                         onClick={(e) => {
                           e.stopPropagation();
-                          copy(v);
+                          copy(real);
                         }}
                       >
                         <Icon name="content_copy" size={12} />

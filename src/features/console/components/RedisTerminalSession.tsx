@@ -43,6 +43,7 @@ import { recordRun } from "../../query_history/record";
 import type { Workspace } from "../../workspaces/types";
 import { usePendingInput, usePanelStore, type TermLine, type TermSession } from "../state";
 import { focusPromptUnlessSelecting } from "../terminalBody";
+import { maskFree, useMask } from "../../masking/state";
 import "./SqlTerminalTab.css";
 
 /** The redis-cli quick-command preset chips (ported verbatim from the
@@ -64,6 +65,7 @@ interface RedisTerminalSessionProps {
 }
 
 export function RedisTerminalSession({ workspace, session, embedded }: RedisTerminalSessionProps) {
+  useMask(); // output is masked at render
   const wsId = workspace.id;
   const handleId = workspace.handleId;
   const connName = workspace.name;
@@ -287,7 +289,9 @@ export function RedisTerminalSession({ workspace, session, embedded }: RedisTerm
         {session.lines.map((l, i) =>
           "kind" in l ? null : (
             <div key={i} className={"rcli-line " + l.cls}>
-              {l.text || " "}
+              {/* Masked at render: replies have no field names, so each
+                  word is judged by its value. */}
+              {maskFree(l.text) || " "}
             </div>
           ),
         )}

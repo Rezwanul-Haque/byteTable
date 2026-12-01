@@ -5496,6 +5496,11 @@ export const en = {
   "mask.palette.off": "Turn off data masking",
   "mask.nbFile":
     "Masking is on, so sensitive values are hidden here and the file cannot be edited in this view. The saved file keeps the real values.",
+  "mask.docHidden": "Some fields are hidden by masking, so this cannot be edited yet.",
+  "mask.docReveal": "Reveal to edit",
+  "mask.docRevealHint":
+    "Show this one in the clear until you close it. Masking stays on everywhere else",
+  "mask.dblReveal": "Hidden by masking. Double-click to show it",
   "mask.set.section": "Masking",
   "mask.set.on": "Mask sensitive data",
   "mask.set.onHint":
@@ -5520,7 +5525,7 @@ export const en = {
   "mask.set.previewAria": "How values look when masked",
   "mask.set.same": "shown as is",
   "mask.set.note":
-    "Masking changes what is on screen, nothing else. Copy, export and saved files keep the real values. Text you type in the SQL editor is not masked. Values inside JSON are only hidden when the whole column is.",
+    "Masking changes what is on screen, nothing else. Copy, export and saved files keep the real values. Text you type in the SQL editor or a shell is not masked. In SQL, values inside JSON are only hidden when the whole column is; in a document database, fields are hidden at any depth.",
   // ---- Row lineage (M50) ----
   "lineage.title": "Row lineage",
   "lineage.inspector": "Lineage",

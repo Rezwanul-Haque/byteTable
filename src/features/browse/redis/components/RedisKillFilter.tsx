@@ -14,6 +14,7 @@ import { useState } from "react";
 import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
 import { useT } from "../../../../shared/i18n/useT";
+import { maskFree, useMask } from "../../../masking/state";
 import { KILL_FILTERS, killFilterHint, killFilterLabel } from "../clients";
 import type { KvClient, KvKillFilter } from "../api";
 import "./RedisClientsTab.css";
@@ -40,6 +41,7 @@ export function RedisKillFilter({
   const [kind, setKind] = useState<KvKillFilter>("type");
   const [value, setValue] = useState("pubsub");
   const t = useT();
+  useMask();
   const spec = KILL_FILTERS.find((f) => f.id === kind) ?? KILL_FILTERS[0];
   if (!spec) return null;
 
@@ -91,16 +93,21 @@ export function RedisKillFilter({
         />
         {chips && chips.length > 0 ? (
           <div className="rc-kf-sugg">
-            {chips.slice(0, 4).map((s) => (
-              <button
-                key={s}
-                type="button"
-                className={value === s ? "on" : ""}
-                onClick={() => setValue(s)}
-              >
-                {s}
-              </button>
-            ))}
+            {/* Masking: a suggestion that would be hidden is left out — picking
+                it would put the real value in the input. */}
+            {chips
+              .filter((s) => maskFree(s) === s)
+              .slice(0, 4)
+              .map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={value === s ? "on" : ""}
+                  onClick={() => setValue(s)}
+                >
+                  {s}
+                </button>
+              ))}
           </div>
         ) : null}
       </div>

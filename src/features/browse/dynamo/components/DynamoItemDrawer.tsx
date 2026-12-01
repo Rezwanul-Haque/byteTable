@@ -46,6 +46,8 @@ import {
 } from "../helpers";
 import { RiDateTime } from "../../shared/components/DateTimeField";
 import { JsonField } from "../../shared/components/JsonField";
+import { MaskedText } from "../../../masking/components/MaskedText";
+import { maskDoc, useMask, useMaskStore } from "../../../masking/state";
 import { highlightJSON } from "../../shared/jsonCell";
 import "../../shared/styles/CellEditors.css";
 import "../../shared/styles/InspectorShell.css";
@@ -489,6 +491,19 @@ export function DynamoItemDrawer({
     }
   }, [draft, json]);
   const shownJson = jsonFormat === "plain" ? json : typedJson;
+  // Masking: the JSON preview draws a masked copy of the item.
+  useMask();
+  const previewJson = (() => {
+    const m = maskDoc(draft);
+    if (!m.masked) return shownJson;
+    const d = m.value as DynamoItem;
+    if (jsonFormat === "plain") return JSON.stringify(d, null, 2);
+    try {
+      return JSON.stringify(marshalItem(d), null, 2);
+    } catch {
+      return JSON.stringify(d, null, 2);
+    }
+  })();
 
   // Create mode requires every key attribute to have a value (identity).
   const keysFilled =
@@ -696,6 +711,17 @@ export function DynamoItemDrawer({
           const badge =
             r.name === table.keySchema.pk ? "pk" : r.name === table.keySchema.sk ? "sk" : null;
           const rowInvalid = invalid === r.name;
+          // Masking: an attribute still holding its stored value, and hidden,
+          // draws masked and read-only until its column is shown — the real
+          // value never reaches an input. One being edited is the user's own.
+          const stored = create ? undefined : item[r.name];
+          const hide =
+            stored !== undefined && r.raw === ddbRawOf(stored) ? maskDoc(stored, r.name) : null;
+          const hiddenText = hide?.masked
+            ? typeof hide.value === "string"
+              ? hide.value
+              : JSON.stringify(hide.value)
+            : null;
           return (
             <div
               className={
@@ -748,7 +774,18 @@ export function DynamoItemDrawer({
                   </button>
                 )}
               </div>
-              {locked ? (
+              {hiddenText !== null ? (
+                <div className="ri-masked">
+                  <MaskedText text={hiddenText} />
+                  <button
+                    type="button"
+                    className="ri-masked-btn"
+                    onClick={() => useMaskStore.getState().reveal(r.name, true)}
+                  >
+                    <Icon name="visibility" size={13} /> {t("mask.showColumn")}
+                  </button>
+                </div>
+              ) : locked ? (
                 <div className="ri-pk-lock">
                   <span className="ddb-pk-lock-val">{r.raw}</span>
                   {/* DynamoDB's own words: the PRIMARY KEY is the whole thing
@@ -890,7 +927,7 @@ export function DynamoItemDrawer({
           className={"ddb-ddl-block ddb-json-pre" + (invalid ? " invalid" : "")}
           // The highlighter escapes &, < and > before wrapping tokens in spans,
           // so the only markup here is its own.
-          dangerouslySetInnerHTML={{ __html: highlightJSON(shownJson) }}
+          dangerouslySetInnerHTML={{ __html: highlightJSON(previewJson) }}
         />
       </div>
 

@@ -41,7 +41,7 @@ interface RedisStatusBarProps {
   activeKeyMemory: number | null;
   /** Open (or focus) the connected-clients (processes) tab (M26). */
   onOpenProcesses: () => void;
-  /** More status items, before the credit (the assistant's chip). */
+  /** The assistant and masking chips, placed where the SQL status bar has them. */
   extra?: ReactNode;
 }
 
@@ -124,6 +124,9 @@ export function RedisStatusBar(props: RedisStatusBarProps) {
           {keyMeta}
         </span>
       ) : null}
+      {/* Same order as the SQL status bar: the assistant and masking chips,
+          then the clients (processes) button, then the resource meter. */}
+      {extra}
       <button
         type="button"
         className="status-btn"
@@ -133,7 +136,6 @@ export function RedisStatusBar(props: RedisStatusBarProps) {
         <Icon name="monitor_heart" size={13} /> {t("redis.clientsBtn")}
       </button>
       <ResourceMeter />
-      {extra}
       <BuiltByCredit className="status-dim" />
       <span className="status-dim">RESP{respVersion}</span>
     </div>

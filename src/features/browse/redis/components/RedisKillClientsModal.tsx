@@ -19,6 +19,7 @@ import { useState } from "react";
 
 import { appErrorMessage } from "../../../../shared/api/error";
 import { useT } from "../../../../shared/i18n/useT";
+import { maskFree, useMask } from "../../../masking/state";
 import { Btn } from "../../../../shared/ui/Btn";
 import { Icon } from "../../../../shared/ui/Icon";
 import { Modal, ModalActions, ModalTitle } from "../../../../shared/ui/Modal";
@@ -57,6 +58,7 @@ export function RedisKillClientsModal({
 }) {
   const confirmProd = useSettingsStore((s) => s.settings.confirmProd);
   const t = useT();
+  useMask();
   const n = target.clients.length;
   const prod = env === "production" && confirmProd;
   const bulk = n > BULK_THRESHOLD;
@@ -101,13 +103,15 @@ export function RedisKillClientsModal({
         {t("redis.km.conseqB")} <code>MULTI</code>
         {t("redis.km.conseqC")}
       </p>
-      <pre className="proc-kill-preview">{target.cmd}</pre>
+      <pre className="proc-kill-preview">{maskFree(target.cmd)}</pre>
       {n > 1 ? (
         <div className="rc-kill-list">
           {target.clients.slice(0, 6).map((c) => (
             <div className="rc-kill-row" key={c.id}>
               <span className="rc-kill-id">#{c.id}</span>
-              <span className="rc-kill-name">{c.name || <em>{t("redis.km.unnamed")}</em>}</span>
+              <span className="rc-kill-name">
+                {c.name ? maskFree(c.name) : <em>{t("redis.km.unnamed")}</em>}
+              </span>
               <span className="rc-kill-addr">{c.addr}</span>
               <span className="rc-kill-age">{humanAge(c.age)}</span>
             </div>

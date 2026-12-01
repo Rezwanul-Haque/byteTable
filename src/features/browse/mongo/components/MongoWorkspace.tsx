@@ -58,6 +58,7 @@ import { useMongoTabsStore, mongoTabTitle, type MongoWorkspaceTab as Tab } from 
 // Mongo workspace self-contained, like the Dynamo slice, in dev and prod alike.
 import { AiAskTool } from "../../../assistant/components/AiAskTool";
 import { AiStatusChip } from "../../../assistant/components/AiStatusChip";
+import { MaskStatusChip } from "../../../masking/components/MaskSwitches";
 import { AiWorkspaceHost } from "../../../assistant/components/AiWorkspaceHost";
 import type { AiAltAction } from "../../../assistant/components/AiPanel";
 import { hostKey, useAssistantStore } from "../../../assistant/state";
@@ -664,6 +665,14 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
             })}
           </span>
         ) : null}
+        <AiStatusChip
+          conn={{ id: workspace.saved.id, env: workspace.saved.env, name: workspace.saved.name }}
+        />
+        {/* Undoable changes on this connection, or "history paused" — opens
+            the Change history tab, as in the SQL status bar. */}
+        <HistoryStatusChip connectionId={workspace.saved.id} />
+        {/* Data masking: the switch, in every workspace (as in SQL). */}
+        <MaskStatusChip />
         <button
           type="button"
           className="status-btn"
@@ -673,12 +682,6 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
           <Icon name="monitor_heart" size={13} /> {t("mongo.processesLabel")}
         </button>
         <ResourceMeter />
-        {/* Undoable changes on this connection, or "history paused" — opens
-            the Change history tab, as in the SQL status bar. */}
-        <HistoryStatusChip connectionId={workspace.saved.id} />
-        <AiStatusChip
-          conn={{ id: workspace.saved.id, env: workspace.saved.env, name: workspace.saved.name }}
-        />
         <BuiltByCredit className="status-dim" />
       </div>
 

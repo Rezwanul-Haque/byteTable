@@ -6,6 +6,8 @@
 // this dependency-free and — because every run is rendered as a React text node
 // — injection-safe by construction.
 
+import { maskDoc, maskFree, useMask } from "../../../masking/state";
+
 const TOKEN =
   /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|([{}[\],])/g;
 
@@ -42,10 +44,15 @@ function highlightJson(source: string): Part[] {
 }
 
 export function TsJson({ value }: { value: unknown }) {
+  // Masking: a document / response draws a masked copy (fields at any depth);
+  // a plain-text body has its sensitive-looking words masked.
+  useMask();
   // A non-JSON body (an HTML error page from a proxy, say) arrives as a plain
   // string; print it as-is rather than quoting it.
   const source =
-    typeof value === "string" ? value : (JSON.stringify(value, null, 2) ?? String(value));
+    typeof value === "string"
+      ? maskFree(value)
+      : (JSON.stringify(maskDoc(value).value, null, 2) ?? String(value));
   return (
     <pre className="ts-json">
       {highlightJson(source).map((p, i) =>

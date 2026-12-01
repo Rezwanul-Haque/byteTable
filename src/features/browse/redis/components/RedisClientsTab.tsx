@@ -24,6 +24,7 @@ import {
 import { appErrorMessage } from "../../../../shared/api/error";
 import { t as i18nT, type StringKey } from "../../../../shared/i18n";
 import { useT } from "../../../../shared/i18n/useT";
+import { maskFree, useMask } from "../../../masking/state";
 import { Icon } from "../../../../shared/ui/Icon";
 import { useReadOnly } from "../../../../shared/ui/readOnlyContext";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
@@ -113,6 +114,7 @@ export function RedisClientsTab({
   isActive?: boolean;
 }) {
   const t = useT();
+  useMask();
   const toast = useToast();
   const envColor = ENV_COLOR[normalizeEnv(env)] ?? ENV_COLOR.dev;
 
@@ -560,7 +562,11 @@ export function RedisClientsTab({
                       </span>
                     ) : null}
                   </div>
-                  <div className="dg-td">{c.name || <span className="cell-dim">—</span>}</div>
+                  <div className="dg-td">
+                    {/* Masking: a client name is free text the app chose —
+                        judged by its value (an email, a token). */}
+                    {c.name ? maskFree(c.name) : <span className="cell-dim">—</span>}
+                  </div>
                   <div className="dg-td cell-dim">{c.addr}</div>
                   <div className="dg-td">
                     <span

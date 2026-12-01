@@ -13,6 +13,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { isAppErrorPayload } from "../../../../shared/api/error";
 import { useT } from "../../../../shared/i18n/useT";
+import { MaskedText } from "../../../masking/components/MaskedText";
+import { MaskHeadBtn } from "../../../masking/components/MaskHeadBtn";
+import { MaskedNotice } from "../../../masking/components/MaskedNotice";
+import { maskDoc, useMask, useOnMaskChange } from "../../../masking/state";
+import type { CellValue } from "../../../../shared/api/engine";
 import { Btn } from "../../../../shared/ui/Btn";
 import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
@@ -45,6 +50,7 @@ interface TsDocsTabProps {
 
 export function TsDocsTab({ handleId, collection, reloadKey, onChanged }: TsDocsTabProps) {
   const t = useT();
+  useMask();
   const [docs, setDocs] = useState<Doc[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -154,7 +160,13 @@ export function TsDocsTab({ handleId, collection, reloadKey, onChanged }: TsDocs
             <thead>
               <tr>
                 {columns.map((k) => (
-                  <th key={k}>{k}</th>
+                  <th key={k}>
+                    {k}
+                    <MaskHeadBtn
+                      col={k}
+                      sample={shown.slice(0, 40).map((d) => d[k] as CellValue)}
+                    />
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -167,11 +179,22 @@ export function TsDocsTab({ handleId, collection, reloadKey, onChanged }: TsDocs
                     className={selected && selected.id === d.id ? "ts-row-sel" : ""}
                     onClick={() => setSelected(d)}
                   >
-                    {columns.map((k) => (
-                      <td key={k} className={typeof d[k] === "number" ? "cass-dash-num" : ""}>
-                        {isTimestampColumn(k, d[k]) ? tsDate(d[k] as number) : tsFmt(d[k])}
-                      </td>
-                    ))}
+                    {columns.map((k) => {
+                      // Masking: a display copy (a hidden field, or the hidden
+                      // parts of an object field).
+                      const m = maskDoc(d[k], k);
+                      return (
+                        <td key={k} className={typeof d[k] === "number" ? "cass-dash-num" : ""}>
+                          {m.masked && typeof m.value === "string" ? (
+                            <MaskedText text={m.value} />
+                          ) : isTimestampColumn(k, d[k]) ? (
+                            tsDate(d[k] as number)
+                          ) : (
+                            tsFmt(m.value)
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                 );
               })}
@@ -255,6 +278,14 @@ function TsDocDrawer({
   const toast = useToast();
   const [text, setText] = useState(() => JSON.stringify(doc, null, 2));
   const [error, setError] = useState<string | null>(null);
+  // Masking: a document with hidden fields shows a masked, read-only copy
+  // until "Reveal to edit" (this document, until the drawer closes or masking
+  // is switched on again) — the real JSON never reaches the textarea.
+  useMask();
+  const [revealed, setRevealed] = useState(false);
+  useOnMaskChange(useCallback((on: boolean) => on && setRevealed(false), []));
+  const masked = revealed ? null : maskDoc(doc);
+  const hidden = masked?.masked ? JSON.stringify(masked.value, null, 2) : null;
   const [busy, setBusy] = useState(false);
   const id = typeof doc.id === "string" ? doc.id : "";
 
@@ -262,6 +293,7 @@ function TsDocDrawer({
   useEffect(() => {
     setText(JSON.stringify(doc, null, 2));
     setError(null);
+    setRevealed(false); // a revealed document stays the only one shown
   }, [doc]);
 
   const save = async () => {
@@ -312,13 +344,20 @@ function TsDocDrawer({
         <div style={{ flex: 1 }} />
         <IconBtn icon="close" title={t("tsx.docs.drawerClose")} onClick={onClose} size={15} />
       </div>
-      <textarea
-        className="ts-drawer-json"
-        value={text}
-        spellCheck={false}
-        readOnly={readOnly}
-        onChange={(e) => setText(e.target.value)}
-      />
+      {hidden !== null ? (
+        <>
+          <MaskedNotice onReveal={() => setRevealed(true)} />
+          <pre className="ts-drawer-json">{hidden}</pre>
+        </>
+      ) : (
+        <textarea
+          className="ts-drawer-json"
+          value={text}
+          spellCheck={false}
+          readOnly={readOnly}
+          onChange={(e) => setText(e.target.value)}
+        />
+      )}
       {error ? (
         <div className="ts-drawer-err">
           <Icon name="error" size={14} /> {error}
@@ -343,7 +382,12 @@ function TsDocDrawer({
           {t("tsx.docs.cancel")}
         </Btn>
         {readOnly ? null : (
-          <Btn variant="filled" icon="save" onClick={() => void save()} disabled={busy}>
+          <Btn
+            variant="filled"
+            icon="save"
+            onClick={() => void save()}
+            disabled={busy || hidden !== null}
+          >
             {t("tsx.docs.upsert")}
           </Btn>
         )}

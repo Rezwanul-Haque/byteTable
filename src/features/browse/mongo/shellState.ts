@@ -13,7 +13,8 @@ import type { MongoDoc } from "./api";
 /** One rendered line of the mongosh transcript. */
 export type ShellLine =
   | { kind: "text"; cls: string; text: string }
-  | { kind: "json"; text: string }
+  /** `value` is the result itself, so it is drawn (and masked) at render. */
+  | { kind: "json"; text: string; value?: unknown }
   | { kind: "table"; rows: MongoDoc[]; cols: string[] };
 
 interface ShellSession {

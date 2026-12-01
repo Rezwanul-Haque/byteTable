@@ -6,7 +6,7 @@ import { Icon } from "../../../shared/ui/Icon";
 import type { CellValue } from "../../../shared/api/engine";
 import type { Change, Verdict } from "../api";
 import { MaskedText } from "../../masking/components/MaskedText";
-import { maskShow } from "../../masking/state";
+import { maskDoc, maskShow } from "../../masking/state";
 import { shown } from "../model";
 
 function Val({ v, col, strike }: { v: CellValue | undefined; col: string; strike?: boolean }) {
@@ -20,18 +20,19 @@ function Val({ v, col, strike }: { v: CellValue | undefined; col: string; strike
       </span>
     );
   }
+  // A document value (MongoDB / DynamoDB): its sensitive parts, at any depth.
+  const text = typeof v === "object" && v !== null ? shown(maskDoc(v, col).value) : shown(v);
   return (
-    <span
-      className={"ul-val" + (isNull ? " null" : "") + (strike ? " strike" : "")}
-      title={shown(v)}
-    >
-      {shown(v)}
+    <span className={"ul-val" + (isNull ? " null" : "") + (strike ? " strike" : "")} title={text}>
+      {text}
     </span>
   );
 }
 
 /** A value as text for a line of prose (masked when sensitive). */
-const said = (v: unknown, col: string) => maskShow(v, col)?.text ?? shown(v);
+const said = (v: unknown, col: string) =>
+  maskShow(v, col)?.text ??
+  (typeof v === "object" && v !== null ? shown(maskDoc(v, col).value) : shown(v));
 
 const ICON = { ok: "check_circle", conflict: "block", noop: "remove_done" } as const;
 

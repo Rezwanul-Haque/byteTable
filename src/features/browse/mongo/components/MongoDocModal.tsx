@@ -5,7 +5,7 @@
 // explicit action (production-env confirm). Ported from the prototype's
 // MongoDocModal.
 
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { appErrorMessage } from "../../../../shared/api/error";
 import { useT } from "../../../../shared/i18n/useT";
@@ -26,6 +26,8 @@ import { recordsChanges, workspaceForHandle } from "../../../change_history/reco
 import { HistoryRowLink } from "../../../change_history/components/HistoryRowLink";
 import type { CellValue } from "../../../../shared/api/engine";
 import { highlightMongoJson, mongoParse, mongoStringify, validateAgainstSchema } from "../helpers";
+import { MaskedNotice } from "../../../masking/components/MaskedNotice";
+import { maskDoc, useMask, useOnMaskChange } from "../../../masking/state";
 import "../../shared/styles/CellEditors.css"; // .jx-* token colours
 
 export function MongoDocModal({
@@ -56,6 +58,15 @@ export function MongoDocModal({
   const [dirty, setDirty] = useState(!!isNew);
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  // Masking: a document with hidden parts opens as a masked, read-only view
+  // until "Reveal to edit" shows THIS document in the clear (until the editor
+  // closes, or masking is switched on again). The real JSON never reaches the
+  // page while hidden — not even in a textarea's value.
+  useMask();
+  const [revealed, setRevealed] = useState(false);
+  useOnMaskChange(useCallback((on: boolean) => on && setRevealed(false), []));
+  const masked = isNew || revealed ? null : maskDoc(doc);
+  const hidden = masked?.masked ? masked.value : null;
   const taRef = useRef<HTMLTextAreaElement>(null);
   const hlRef = useRef<HTMLPreElement>(null);
 
@@ -159,32 +170,47 @@ export function MongoDocModal({
         {/* Transparent-text textarea over a <pre> highlight layer, their scroll
           positions kept in sync — the same shape as the shared JsonField, but
           with a Mongo tokenizer so ObjectId("…") / ISODate("…") colour too. */}
-        <div className="mg-doc-code">
-          <pre
-            className="mg-doc-hl"
-            ref={hlRef}
-            aria-hidden="true"
-            // `highlightMongoJson` escapes &, < and > itself, so the only markup
-            // here is its own token spans.
-            dangerouslySetInnerHTML={{ __html: highlightMongoJson(text) + "\n" }}
-          />
-          <textarea
-            ref={taRef}
-            className="mg-doc-editor"
-            spellCheck={false}
-            autoCapitalize="off"
-            autoComplete="off"
-            aria-label={isNew ? t("mongo.ariaNewDocJson") : t("mongo.ariaDocJson")}
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setDirty(true);
-            }}
-            onScroll={syncScroll}
-          />
-        </div>
+        {hidden !== null ? (
+          <div className="mg-doc-code">
+            <pre
+              className="mg-doc-hl mg-doc-masked"
+              aria-label={t("mongo.ariaDocJson")}
+              // Escaped by `highlightMongoJson`; the masked copy only.
+              dangerouslySetInnerHTML={{
+                __html: highlightMongoJson(mongoStringify(hidden as MongoDoc)) + "\n",
+              }}
+            />
+          </div>
+        ) : (
+          <div className="mg-doc-code">
+            <pre
+              className="mg-doc-hl"
+              ref={hlRef}
+              aria-hidden="true"
+              // `highlightMongoJson` escapes &, < and > itself, so the only markup
+              // here is its own token spans.
+              dangerouslySetInnerHTML={{ __html: highlightMongoJson(text) + "\n" }}
+            />
+            <textarea
+              ref={taRef}
+              className="mg-doc-editor"
+              spellCheck={false}
+              autoCapitalize="off"
+              autoComplete="off"
+              aria-label={isNew ? t("mongo.ariaNewDocJson") : t("mongo.ariaDocJson")}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setDirty(true);
+              }}
+              onScroll={syncScroll}
+            />
+          </div>
+        )}
         <div className="mg-doc-status">
-          {error ? (
+          {hidden !== null ? (
+            <MaskedNotice onReveal={() => setRevealed(true)} />
+          ) : error ? (
             <span className="mg-doc-err">
               <Icon name="error" size={13} /> {error}
             </span>
@@ -198,7 +224,7 @@ export function MongoDocModal({
               {validator ? t("mongo.validSchema") : t("mongo.validJson")}
             </span>
           )}
-          <span className="mg-doc-hint">{t("mongo.oidHint")}</span>
+          {hidden !== null ? null : <span className="mg-doc-hint">{t("mongo.oidHint")}</span>}
         </div>
         <div className="modal-actions ddb-item-actions">
           {!isNew && !readOnly ? (
@@ -223,7 +249,7 @@ export function MongoDocModal({
               icon="save"
               variant="filled"
               small
-              disabled={!dirty || !!error || !!validationErr || busy}
+              disabled={hidden !== null || !dirty || !!error || !!validationErr || busy}
               onClick={() => void save()}
             >
               {isNew ? t("mongo.insert") : t("mongo.saveChanges")}

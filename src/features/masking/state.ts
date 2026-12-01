@@ -11,7 +11,17 @@ import { create } from "zustand";
 
 import type { CellValue } from "../../shared/api/engine";
 import { useSettingsStore } from "../settings/state";
-import { baseName, kindOf, maskSqlText, render, type MaskConfig, type MaskKind } from "./mask";
+import {
+  baseName,
+  kindOf,
+  maskFreeText,
+  maskSqlText,
+  maskTree,
+  tagMasked,
+  render,
+  type MaskConfig,
+  type MaskKind,
+} from "./mask";
 
 interface MaskState {
   /** Column base names shown in the clear. Never saved. */
@@ -103,6 +113,25 @@ export function maskColumn(
     for (let i = 0; i < sample.length && i < 40 && !kind; i++) kind = kindOf(sample[i], col, cfg);
   }
   return kind ? { kind, revealed: isRevealed(col) } : null;
+}
+
+/**
+ * A document-store value as it may be drawn: a copy with every sensitive part
+ * masked (see `maskTree`), and whether anything was. The value itself when
+ * masking is off. `key` is the field it sits under, when it has one.
+ */
+export function maskDoc(
+  value: unknown,
+  key: string | null = null,
+  opts: { tagged?: boolean } = {},
+): { value: unknown; masked: boolean } {
+  if (!maskOn()) return { value, masked: false };
+  return maskTree(value, key, config(), isRevealed, opts.tagged ? tagMasked : undefined);
+}
+
+/** Free text (a shell reply) with its sensitive-looking words masked. */
+export function maskFree(text: string): string {
+  return maskOn() && text ? maskFreeText(text, config()) : text;
 }
 
 /** Mask string literals in a SQL text (see `maskSqlText`). */

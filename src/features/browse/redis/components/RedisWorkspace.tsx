@@ -46,6 +46,7 @@ import { RedisTabBar } from "./RedisTabBar";
 import { RedisTabContent } from "./RedisTabContent";
 import { AiAskTool } from "../../../assistant/components/AiAskTool";
 import { AiStatusChip } from "../../../assistant/components/AiStatusChip";
+import { MaskStatusChip } from "../../../masking/components/MaskSwitches";
 import { AiWorkspaceHost } from "../../../assistant/components/AiWorkspaceHost";
 import { NoSqlQueryDrawers } from "../../../query_history/components/NoSqlQueryDrawers";
 import { useHostedTabs } from "../../../workspaces/hooks/useHostedTabs";
@@ -473,9 +474,17 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
       </main>
       <RedisStatusBar
         extra={
-          <AiStatusChip
-            conn={{ id: workspace.saved.id, env: workspace.saved.env, name: workspace.saved.name }}
-          />
+          <>
+            <AiStatusChip
+              conn={{
+                id: workspace.saved.id,
+                env: workspace.saved.env,
+                name: workspace.saved.name,
+              }}
+            />
+            {/* Data masking: the switch, in every workspace (as in SQL). */}
+            <MaskStatusChip />
+          </>
         }
         workspaceColor={workspace.color}
         workspaceName={workspace.name}

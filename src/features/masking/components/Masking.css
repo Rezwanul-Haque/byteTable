@@ -171,3 +171,19 @@
   font-family: var(--ui);
   font-size: 11.5px;
 }
+
+/* An editor's "hidden by masking" strip (NoSQL editors). */
+.mask-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.mask-notice-text {
+  flex: 1;
+  min-width: 0;
+}

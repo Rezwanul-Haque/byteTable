@@ -11,6 +11,9 @@ import { Icon } from "../../../../shared/ui/Icon";
 import type { CassColumn } from "../api";
 import { cassIsComplex } from "../cqlTypes";
 import { CassValue, KeyBadge } from "./CassValue";
+import type { CellValue } from "../../../../shared/api/engine";
+import { MaskHeadBtn } from "../../../masking/components/MaskHeadBtn";
+import { maskDoc, useMask } from "../../../masking/state";
 // Shared column-resize handle styling (.dg-col-resize / body.dg-col-resizing).
 import "../../shared/styles/DataGrid.css";
 
@@ -74,6 +77,7 @@ export function CassRowGrid({
   onToggleAll,
 }: CassRowGridProps) {
   const t = useT();
+  useMask(); // re-draw when masking is switched or a column shown
   const [editing, setEditing] = useState<EditingState | null>(null);
   // Manual column-width overrides (px) by column name (session-only). A value
   // wins over the auto estimate; cleared per column by double-clicking its
@@ -208,6 +212,10 @@ export function CassRowGrid({
                 <span className="cass-th-name">{c.name}</span>
                 <KeyBadge kind={c.kind} />
                 <span className="cass-th-type">{c.type}</span>
+                <MaskHeadBtn
+                  col={c.name}
+                  sample={rows.slice(0, 40).map((r) => r[c.name] as CellValue)}
+                />
                 {/* Right-edge resize handle (shared .dg-col-resize styling). */}
                 <span
                   className={"dg-col-resize" + (draggingCol === c.name ? " active" : "")}
@@ -255,12 +263,15 @@ export function CassRowGrid({
                   (edited ? " cass-cell-edited" : "") +
                   (isEditing ? " cass-cell-editing" : "") +
                   (editable && isKey ? " cass-cell-locked" : "");
+                // Masked: no inline editor — it would put the real value in an
+                // input. Show the column (its header eye) to edit it.
+                const masked = maskDoc(r[c.name], c.name).masked;
                 const onDbl = () => {
                   if (!editable) {
                     onOpenRow?.(r);
                     return;
                   }
-                  if (isKey) return;
+                  if (isKey || masked) return;
                   if (complex) onComplexEdit?.(r);
                   else startEdit(i, c.name, r[c.name]);
                 };
@@ -271,11 +282,13 @@ export function CassRowGrid({
                     onDoubleClick={onDbl}
                     title={
                       editable
-                        ? isKey
-                          ? t("cass.grid.pkLocked")
-                          : complex
-                            ? t("cass.grid.dblClickRowEditor")
-                            : t("cass.grid.dblClickEdit")
+                        ? masked
+                          ? t("mask.editBlocked")
+                          : isKey
+                            ? t("cass.grid.pkLocked")
+                            : complex
+                              ? t("cass.grid.dblClickRowEditor")
+                              : t("cass.grid.dblClickEdit")
                         : ""
                     }
                   >
@@ -298,7 +311,7 @@ export function CassRowGrid({
                       />
                     ) : (
                       <>
-                        <CassValue v={r[c.name]} type={c.type} />
+                        <CassValue v={r[c.name]} type={c.type} col={c.name} />
                         {editable && !isKey && complex ? (
                           <button
                             className="cass-cell-expand"

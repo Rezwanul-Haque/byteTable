@@ -84,7 +84,41 @@ Shipped in `3735933` (2026-11-25).
   - SQL editor text and query history are not masked;
   - notebook notes are not masked;
   - values inside JSON in an unmasked column are not masked;
-  - non-SQL engine grids, the CSV viewer and the terminal are not masked
-    (`CellContent`'s `noMask` covers those grids).
+  - the CSV viewer and the SQL terminal are not masked (non-SQL workspaces are, since
+    the amendment below).
 - **Follow-ups:** per-connection rules and automatic screen-share detection are out
   of scope for now.
+
+## Amendment (2026-12-01): document and key-value workspaces
+
+The switch already applied app-wide, but MongoDB, DynamoDB, Cassandra, Redis and
+Typesense views drew real values while it was on. They now follow the same five rules.
+
+- **Fields at any depth.** `maskTree` (pure, in `mask.ts`) builds a display copy of a
+  document or item. A field whose name is sensitive is masked whole, whatever it holds.
+  Any other leaf is judged by its own key and its value. Array items are judged under
+  their parent's key. Tagged scalars (`{"$oid"}`, `{"$date"}`) are values, while tagged
+  lists (DynamoDB sets) are walked. `maskDoc` in `state.ts` is the entry point. With
+  `tagged`, masked parts come back as `{"$masked": text}` so typed views draw them as
+  `MaskedText`.
+- **Key-value entries** are judged by the last segment of their key (`leafName`:
+  `user:42:email` → `email`), and a hash value by its field. Shell replies have no names,
+  so `maskFree` judges each word by its value alone.
+- **Editors stay safe.** A document, item or row editor never puts a hidden value in an
+  input:
+  - per-field editors (DynamoDB drawer, Cassandra row editor) show the field masked,
+    with "Show column";
+  - whole-document editors (MongoDB, Typesense, a Redis string) open as a masked
+    read-only view with "Reveal to edit", which shows that one record until the editor
+    closes or masking is switched on again;
+  - grid cells refuse inline editing while masked, as in SQL.
+- **Covered views:**
+  - MongoDB document grid, tree, editor and mongosh output;
+  - DynamoDB item grid (with the header eye), drawer and PartiQL results;
+  - Cassandra row grid, CQL results, row editor and cqlsh;
+  - Redis key viewers, redis-cli replies and the clients list (client names, inspector
+    fields, the CLIENT INFO line, kill previews; kill-filter suggestions that would be
+    hidden are left out, since picking one fills an input);
+  - Typesense document table and drawer, search hits and their x-ray (the matched
+    terms, while the query's own tokens stay as typed), and the HTTP console;
+  - nested values in change-history rows.

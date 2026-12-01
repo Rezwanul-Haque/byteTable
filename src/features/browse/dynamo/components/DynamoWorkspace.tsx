@@ -21,10 +21,10 @@ import { useTabMenu } from "../../../../shared/hooks/useTabMenu";
 import { useWorkspacesStore } from "../../../workspaces/state";
 import { useAutoRefresh } from "../../../settings/hooks/useAutoRefresh";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
-import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { NoSqlQueryDrawers } from "../../../query_history/components/NoSqlQueryDrawers";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
 import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
-import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
+import { QueryPanelButton } from "../../../query_history/components/QueryPanelButton";
 import { dynamoQueryPayloadOf } from "../history";
 import {
   dynamoDescribeTable,
@@ -451,14 +451,15 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
           </div>
           <div className="ddb-tabbar-tools">
             <AiAskTool workspace={workspace} className="ddb-tabbar-tool" />
+            {/* Icon-only, like the SQL tab bar's Terminal; the tooltip names it. */}
             <button
               type="button"
               className="ddb-tabbar-tool"
               onClick={openPartiql}
               title={tr("dyn.ws.partiqlTitle")}
+              aria-label={tr("dyn.ws.partiqlTitle")}
             >
               <Icon name="terminal" size={15} />
-              <span>PartiQL</span>
             </button>
             {/* After the shell, as in the SQL tab bar. */}
             <button
@@ -470,7 +471,21 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
             >
               <Icon name="menu_book" size={14} />
             </button>
-            <HistoryToolButton workspaceId={workspace.id} className="ddb-tabbar-tool" />
+            <QueryPanelButton
+              workspaceId={workspace.id}
+              panel="saved"
+              className="ddb-tabbar-tool"
+            />
+            <QueryPanelButton
+              workspaceId={workspace.id}
+              panel="snippets"
+              className="ddb-tabbar-tool"
+            />
+            <QueryPanelButton
+              workspaceId={workspace.id}
+              panel="history"
+              className="ddb-tabbar-tool"
+            />
           </div>
           {tabMenu.element}
           {notebooks.modal}
@@ -478,7 +493,7 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
 
         <div className="ddb-tab-content">
           <AiWorkspaceHost workspace={workspace} scope={""} />
-          <NoSqlHistoryDrawer workspace={workspace} onLoadTab={loadHistoryTab} />
+          <NoSqlQueryDrawers workspace={workspace} onLoadTab={loadHistoryTab} />
           {notebooks.content}
           {tabs.map((t) => (
             <div key={t.id} style={{ display: t.id === activeId ? "contents" : "none" }}>

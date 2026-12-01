@@ -113,13 +113,26 @@ export function RedisCommandPalette(props: RedisCommandPaletteProps) {
       hint: "⌘T",
       run: () => openPanel(workspaceId, shellLabel("redis")),
     };
-    // The workspace run history (NoSqlHistoryDrawer claims the command).
+    // The workspace's drawers (NoSqlQueryDrawers claims the commands).
     const history: PaletteCommand = {
       id: "query-history",
       icon: "history",
       label: t("menu.query.history"),
       hint: t("ws.palette.historyHint"),
       run: () => emitCmd("query-history"),
+    };
+    const saved: PaletteCommand = {
+      id: "saved-queries",
+      icon: "bookmarks",
+      label: t("menu.query.saved"),
+      hint: t("ws.palette.savedListHint"),
+      run: () => emitCmd("saved-queries"),
+    };
+    const snippets: PaletteCommand = {
+      id: "snippets",
+      icon: "bolt",
+      label: t("menu.query.snippets"),
+      run: () => emitCmd("snippets"),
     };
     const sidebar: PaletteCommand = {
       id: "toggle-sidebar",
@@ -182,6 +195,8 @@ export function RedisCommandPalette(props: RedisCommandPaletteProps) {
     return [
       ...keyCmds,
       cli,
+      saved,
+      snippets,
       history,
       sidebar,
       dash,

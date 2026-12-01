@@ -24,6 +24,7 @@ import type { StringKey } from "../../../shared/i18n";
 import { sourceOf } from "../history";
 import { previewHtml, previewText } from "../sqlPreview";
 import type { HistoryEntry, HistorySource } from "../types";
+import type { CellLang } from "../../notebooks/format";
 import "./QueryDrawers.css";
 
 /** Esc closes an open drawer (matches the popovers these replaced). */
@@ -51,23 +52,32 @@ function useEscClose(open: boolean, onClose: () => void) {
 export function SavedQueriesDrawer({
   open,
   connectionId,
+  lang = "sql",
   onClose,
   onLoad,
   onSchedule,
+  onNew,
 }: {
   open: boolean;
   /** Saved connection of the host workspace — picks up its attached queries on
    *  top of the global ones. */
   connectionId: string;
+  /** The host workspace's language: only queries written in it are listed.
+   *  Default SQL. */
+  lang?: CellLang;
   onClose: () => void;
   onLoad: (q: SavedQuery) => void;
+  /** Write a new query from scratch (NoSQL workspaces, which have no editor
+   *  tab to save from). Shows a "New" button in the header when given. */
+  onNew?: () => void;
   /**
    * Open the M41 schedules manager with a new schedule prefilled from this
    * query. The host resolves the query's parameters before handing the SQL
    * over — a schedule stores a resolved snapshot, and the drawer does not know
-   * the workspace's engine, which parameter rendering depends on.
+   * the workspace's engine, which parameter rendering depends on. Absent where
+   * schedules cannot run the query (they run SQL), which hides the button.
    */
-  onSchedule: (q: SavedQuery) => void;
+  onSchedule?: (q: SavedQuery) => void;
 }) {
   const toast = useToast();
   const t = useT();
@@ -83,7 +93,7 @@ export function SavedQueriesDrawer({
     void loadSaved();
   }, [loadSaved]);
 
-  const queries = selectQueriesForConnection(savedQueries, connectionId);
+  const queries = selectQueriesForConnection(savedQueries, connectionId, lang);
   const ql = q.trim().toLowerCase();
   const list = ql
     ? queries.filter((x) => x.name.toLowerCase().includes(ql) || x.sql.toLowerCase().includes(ql))
@@ -98,6 +108,14 @@ export function SavedQueriesDrawer({
             <Icon name="bookmarks" size={16} style={{ color: "var(--accent)" }} />{" "}
             {t("ws.sql.savedQueries")}
           </span>
+          {onNew ? (
+            <IconBtn
+              icon="add"
+              onClick={onNew}
+              title={t("savedq.new")}
+              aria-label={t("savedq.new")}
+            />
+          ) : null}
           <IconBtn icon="close" onClick={onClose} title={t("common.close")} />
         </div>
         <div className="sq-drawer-sub">{t("ws.sql.noteGlobal")}</div>
@@ -134,18 +152,20 @@ export function SavedQueriesDrawer({
                     >
                       {scoped ? t("ws.sql.chipThis") : t("ws.sql.chipGlobal")}
                     </span>
-                    <button
-                      type="button"
-                      className="sq-item-del"
-                      title={t("sched.scheduleThis")}
-                      aria-label={t("sched.scheduleThisAria", { name: item.name })}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSchedule(item);
-                      }}
-                    >
-                      <Icon name="schedule" size={14} />
-                    </button>
+                    {onSchedule ? (
+                      <button
+                        type="button"
+                        className="sq-item-del"
+                        title={t("sched.scheduleThis")}
+                        aria-label={t("sched.scheduleThisAria", { name: item.name })}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSchedule(item);
+                        }}
+                      >
+                        <Icon name="schedule" size={14} />
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="sq-item-del"
@@ -161,10 +181,14 @@ export function SavedQueriesDrawer({
                       <Icon name="delete" size={14} />
                     </button>
                   </div>
-                  <pre
-                    className="sq-item-sql"
-                    dangerouslySetInnerHTML={{ __html: previewHtml(item.sql) }}
-                  />
+                  {lang === "sql" ? (
+                    <pre
+                      className="sq-item-sql"
+                      dangerouslySetInnerHTML={{ __html: previewHtml(item.sql) }}
+                    />
+                  ) : (
+                    <pre className="sq-item-sql">{previewText(item.sql)}</pre>
+                  )}
                 </div>
               );
             })
@@ -198,6 +222,7 @@ export function HistoryDrawer({
   onLoad,
   onOpenSaved,
   subtitle,
+  onSave,
 }: {
   open: boolean;
   history: HistoryEntry[];
@@ -206,6 +231,8 @@ export function HistoryDrawer({
   onOpenSaved?: () => void;
   /** Overrides the SQL subtitle (the NoSQL workspaces say what they record). */
   subtitle?: string;
+  /** Keep an entry as a saved query (NoSQL). Shows a save button on each row. */
+  onSave?: (h: HistoryEntry) => void;
 }) {
   const t = useT();
   useEscClose(open, onClose);
@@ -258,6 +285,20 @@ export function HistoryDrawer({
                     {h.target ? <span className="sq-item-target">{h.target}</span> : null}
                     {source !== "sql" ? (
                       <span className="sq-item-src">{t(SOURCE_CHIP[source])}</span>
+                    ) : null}
+                    {onSave ? (
+                      <button
+                        type="button"
+                        className="sq-item-del"
+                        title={t("savedq.saveEntry")}
+                        aria-label={t("savedq.saveEntry")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSave(h);
+                        }}
+                      >
+                        <Icon name="bookmark_add" size={14} />
+                      </button>
                     ) : null}
                   </div>
                   {source === "sql" ? (

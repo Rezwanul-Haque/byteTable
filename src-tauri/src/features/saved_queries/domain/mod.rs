@@ -86,6 +86,13 @@ pub struct SavedQuery {
     /// turns them into SQL literals.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub param_values: BTreeMap<String, String>,
+    /// The language the query is written in, for a NoSQL workspace: `cql`,
+    /// `partiql`, `mongodb`, `redis` or `http` (the notebook cell names).
+    /// `None` = SQL — every query saved before NoSQL workspaces had saved
+    /// queries — and omitted from the wire, so those keep their shape. Opaque
+    /// here: the renderer decides which workspaces list it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
 }
 
 impl SavedQuery {
@@ -127,6 +134,7 @@ mod tests {
 
     fn sample() -> SavedQuery {
         SavedQuery {
+            lang: None,
             id: "abc-123".into(),
             name: "Recent users".into(),
             sql: "SELECT * FROM users".into(),
@@ -161,6 +169,31 @@ mod tests {
         );
         // A global query must NOT carry the key at all.
         assert!(json.get("connectionId").is_none());
+    }
+
+    #[test]
+    fn wire_format_carries_lang_only_for_a_nosql_query() {
+        let redis = SavedQuery {
+            lang: Some("redis".into()),
+            sql: "HGETALL user:1".into(),
+            ..sample()
+        };
+        let json = serde_json::to_value(&redis).expect("serialize");
+        assert_eq!(json.get("lang"), Some(&serde_json::json!("redis")));
+        let back: SavedQuery = serde_json::from_value(json).expect("deserialize");
+        assert_eq!(back, redis);
+    }
+
+    #[test]
+    fn a_query_saved_before_lang_existed_reads_as_sql() {
+        let old = serde_json::json!({
+            "id": "abc-123",
+            "name": "Recent users",
+            "sql": "SELECT * FROM users",
+            "savedAt": 1_700_000_000_000u64,
+        });
+        let query: SavedQuery = serde_json::from_value(old).expect("deserialize");
+        assert_eq!(query.lang, None);
     }
 
     #[test]

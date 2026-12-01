@@ -19,6 +19,8 @@ import { invoke } from "@tauri-apps/api/core";
 // adds no runtime coupling and keeps `sqlParams.ts` a pure, Tauri-free module
 // its unit tests can import directly.
 import type { ParamDef } from "../workspaces/sqlParams";
+// The cell languages double as saved queries' languages (type-only, erased).
+import type { CellLang } from "../notebooks/format";
 
 /**
  * A named SQL snippet the user has saved. Mirrors Rust's `SavedQuery`:
@@ -50,6 +52,13 @@ export interface SavedQuery {
    * a report query reopens ready to run, and rewritten after each run.
    */
   paramValues?: Record<string, string>;
+  /**
+   * The language the query is written in: a NoSQL workspace's (`cql`,
+   * `partiql`, `mongodb`, `redis`, `http`). Absent = SQL, which is every query
+   * saved before NoSQL workspaces had saved queries. A workspace lists only the
+   * queries in its own language.
+   */
+  lang?: CellLang | null;
 }
 
 /**
@@ -74,6 +83,8 @@ export interface SavedQueryInput {
   params?: ParamDef[];
   /** Last-used parameter values to store. Omit to store none. */
   paramValues?: Record<string, string>;
+  /** The query's language; omit (or "sql") for SQL. */
+  lang?: CellLang | null;
 }
 
 export function savedQueryList(): Promise<SavedQuery[]> {
@@ -99,6 +110,8 @@ export function savedQuerySave(query: SavedQueryInput): Promise<SavedQuery> {
     // round-trips exactly as before the feature existed.
     params: query.params ?? [],
     paramValues: query.paramValues ?? {},
+    // SQL is stored as absent, exactly as before the field existed.
+    lang: query.lang && query.lang !== "sql" ? query.lang : null,
   };
   return invoke<SavedQuery>("saved_query_save", { query: payload });
 }

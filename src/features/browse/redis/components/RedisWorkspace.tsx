@@ -47,10 +47,10 @@ import { RedisTabContent } from "./RedisTabContent";
 import { AiAskTool } from "../../../assistant/components/AiAskTool";
 import { AiStatusChip } from "../../../assistant/components/AiStatusChip";
 import { AiWorkspaceHost } from "../../../assistant/components/AiWorkspaceHost";
-import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { NoSqlQueryDrawers } from "../../../query_history/components/NoSqlQueryDrawers";
 import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
-import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
+import { QueryPanelButton } from "../../../query_history/components/QueryPanelButton";
 import "./RedisTabContent.css";
 
 /** Empty per-db overview when a workspace somehow opened without a keyspace. */
@@ -386,7 +386,9 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
               >
                 <Icon name="menu_book" size={14} />
               </button>
-              <HistoryToolButton workspaceId={workspace.id} />
+              <QueryPanelButton workspaceId={workspace.id} panel="saved" />
+              <QueryPanelButton workspaceId={workspace.id} panel="snippets" />
+              <QueryPanelButton workspaceId={workspace.id} panel="history" />
             </>
           }
           extraTabs={notebooks.tabs.map((nb) => (
@@ -426,9 +428,9 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
         {notebooks.modal}
         <div className="redis-tab-content">
           <AiWorkspaceHost workspace={workspace} scope={String(rs.dbIndex)} />
-          {/* redis-cli is the only query surface here: every entry loads back
-              onto its prompt. */}
-          <NoSqlHistoryDrawer workspace={workspace} />
+          {/* redis-cli is the only query surface here: history and saved
+              queries load onto its prompt. */}
+          <NoSqlQueryDrawers workspace={workspace} />
           {notebooks.isNotebookActive ? (
             notebooks.content
           ) : activeTab?.kind === "board" ? (

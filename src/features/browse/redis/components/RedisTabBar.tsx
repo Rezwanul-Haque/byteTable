@@ -167,14 +167,14 @@ export function RedisTabBar({
         {extraTools}
         <button
           type="button"
-          className={"tabbar-tool" + (consoleOpen ? " active" : "")}
+          className={"tabbar-tool tabbar-tool-icon" + (consoleOpen ? " active" : "")}
           title={t("redis.toggleTerminal")}
           aria-label={t("redis.toggleTerminal")}
           aria-pressed={consoleOpen}
           onClick={onToggleConsole}
         >
+          {/* Icon-only, like the SQL tab bar's Terminal; the tooltip names it. */}
           <Icon name="terminal" size={15} />
-          <span>{t("redis.terminal")}</span>
         </button>
         {afterTerminal}
         {/* Icon-only, immediately after Terminal — the same slot the SQL,

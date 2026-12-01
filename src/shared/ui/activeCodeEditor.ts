@@ -61,8 +61,16 @@ export function runCodeEditorHistory(cmd: "undo" | "redo"): boolean {
  * stops (Tab / Shift-Tab between them, `#{0}` for the final caret) rather than
  * literal text the user has to clean up.
  */
-export function insertSnippetIntoActiveEditor(template: string): boolean {
+export function insertSnippetIntoActiveEditor(
+  template: string,
+  opts?: { visibleOnly?: boolean },
+): boolean {
   if (!active) return false;
+  // A workspace that keeps hidden tabs mounted (the NoSQL ones, under
+  // `display: none`) can leave the last-focused editor on a tab nobody can
+  // see; inserting there would be invisible. Such a caller asks for a visible
+  // editor and falls back to something else.
+  if (opts?.visibleOnly && active.dom.offsetParent === null) return false;
   const { from, to } = active.state.selection.main;
   // `snippet()` dispatches the change itself; the `completion` argument is only
   // used to annotate the transaction as a completion pick, which this is not.

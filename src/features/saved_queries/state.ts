@@ -11,6 +11,8 @@
 
 import { create } from "zustand";
 
+import type { CellLang } from "../notebooks/format";
+
 import { isAppErrorPayload } from "../../shared/api/error";
 import {
   savedQueryDelete,
@@ -98,10 +100,17 @@ export const useSavedQueriesStore = create<SavedQueriesFeatureState>((set, get) 
  * `connectionId`. A query is included when it is global OR its `connectionId`
  * matches. This is a pure selector over the full list — Task 2's renderer
  * calls it; the store itself keeps holding ALL queries.
+ *
+ * Only queries in `lang` (default SQL) are listed: a Redis workspace has
+ * nowhere to run a saved SELECT, nor a SQL workspace a saved HGETALL.
  */
 export function selectQueriesForConnection(
   queries: SavedQuery[],
   connectionId: string,
+  lang: CellLang = "sql",
 ): SavedQuery[] {
-  return queries.filter((q) => q.connectionId == null || q.connectionId === connectionId);
+  return queries.filter(
+    (q) =>
+      (q.lang ?? "sql") === lang && (q.connectionId == null || q.connectionId === connectionId),
+  );
 }

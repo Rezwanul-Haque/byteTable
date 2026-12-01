@@ -10,6 +10,7 @@ import { isAppErrorPayload } from "../../../../shared/api/error";
 import { useT } from "../../../../shared/i18n/useT";
 import { Btn } from "../../../../shared/ui/Btn";
 import { Icon } from "../../../../shared/ui/Icon";
+import { IconBtn } from "../../../../shared/ui/IconBtn";
 import { formatSql } from "../../../workspaces/formatSql";
 import {
   SqlCodeEditor,
@@ -43,6 +44,8 @@ interface CassandraQueryTabProps {
   tables: TableDescriptor[];
   /** CQL the tab opens with (a run-history entry loaded back); else empty. */
   initialText?: string;
+  /** Keep the editor's CQL as a saved query (the host shows the dialog). */
+  onSave?: (cql: string) => void;
 }
 
 export function CassandraQueryTab({
@@ -51,6 +54,7 @@ export function CassandraQueryTab({
   ks,
   tables,
   initialText,
+  onSave,
 }: CassandraQueryTabProps) {
   const t = useT();
   // Open with an empty editor unless the tab was opened from the run history.
@@ -184,6 +188,23 @@ export function CassandraQueryTab({
   const activeRun = runs.find((r) => r.id === activeRunId) ?? runs[0] ?? null;
   const resultsShown = runs.length > 0;
 
+  // ⌘S / Ctrl+S saves the editor's CQL, as in the SQL tab. Every tab stays
+  // mounted, so only the visible one answers.
+  const saveRef = useRef<() => void>(() => {});
+  saveRef.current = () => {
+    if (onSave && cqlText.trim()) onSave(cqlText);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== "s") return;
+      if (!tabRef.current || tabRef.current.offsetParent === null) return;
+      e.preventDefault();
+      saveRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <div className="table-tab" ref={tabRef}>
       <div className="table-toolbar ddb-toolbar">
@@ -202,6 +223,15 @@ export function CassandraQueryTab({
           </select>
         </label>
         <div style={{ flex: 1 }} />
+        {onSave ? (
+          <IconBtn
+            icon="bookmark_add"
+            title={t("ws.sql.saveTitle")}
+            aria-label={t("ws.sql.saveQuery")}
+            disabled={!cqlText.trim()}
+            onClick={() => saveRef.current()}
+          />
+        ) : null}
         <Btn
           icon="play_arrow"
           variant="filled"

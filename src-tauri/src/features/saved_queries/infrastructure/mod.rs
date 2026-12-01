@@ -115,6 +115,7 @@ mod tests {
 
     fn query(id: &str, name: &str) -> SavedQuery {
         SavedQuery {
+            lang: None,
             id: id.into(),
             name: name.into(),
             sql: format!("SELECT '{id}'"),

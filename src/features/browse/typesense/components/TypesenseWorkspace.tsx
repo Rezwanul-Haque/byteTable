@@ -34,10 +34,10 @@ import { shellLabel, usePanelStore } from "../../../console/state";
 import { useAutoRefresh } from "../../../settings/hooks/useAutoRefresh";
 import { useWorkspacesStore } from "../../../workspaces/state";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
-import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { NoSqlQueryDrawers } from "../../../query_history/components/NoSqlQueryDrawers";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
 import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
-import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
+import { QueryPanelButton } from "../../../query_history/components/QueryPanelButton";
 import { tsSearchPayloadOf } from "../history";
 import {
   typesenseAliases,
@@ -509,13 +509,15 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
           </button>
           <div className="tabbar-tools">
             <AiAskTool workspace={workspace} className="tabbar-tool" />
+            {/* Icon-only, like the SQL tab bar's Terminal; the tooltip names it. */}
             <button
-              className="tabbar-tool"
+              type="button"
+              className="tabbar-tool tabbar-tool-icon"
               onClick={toggleShell}
               title={t("tsx.ws.httpConsoleTitle")}
+              aria-label={t("tsx.ws.httpConsoleTitle")}
             >
               <Icon name="terminal" size={15} />
-              <span>{t("tsx.sidebar.httpConsole")}</span>
             </button>
             {/* After the shell, as in the SQL tab bar. `menu_book` draws wider
                 than `terminal`, so 14 matches the other 15px icons. */}
@@ -528,7 +530,9 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
             >
               <Icon name="menu_book" size={14} />
             </button>
-            <HistoryToolButton workspaceId={workspace.id} />
+            <QueryPanelButton workspaceId={workspace.id} panel="saved" />
+            <QueryPanelButton workspaceId={workspace.id} panel="snippets" />
+            <QueryPanelButton workspaceId={workspace.id} panel="history" />
           </div>
           {tabMenu.element}
           {notebooks.modal}
@@ -536,7 +540,7 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
 
         <div className="tab-content">
           <AiWorkspaceHost workspace={workspace} scope={""} />
-          <NoSqlHistoryDrawer workspace={workspace} onLoadTab={loadHistoryTab} />
+          <NoSqlQueryDrawers workspace={workspace} onLoadTab={loadHistoryTab} />
           {notebooks.content}
           {error ? (
             <div className="ts-empty">

@@ -13,7 +13,8 @@
 // is worse than no skeleton: ClickHouse mutates with `ALTER TABLE … UPDATE`,
 // SQL Server pages with `TOP`, MySQL upserts with `ON DUPLICATE KEY`, and
 // Cassandra has no joins, CTEs or `GROUP BY` worth offering. An engine simply
-// omits what it cannot do.
+// omits what it cannot do. The NoSQL engines get starters in their own shell
+// syntax — mongosh, redis-cli, PartiQL, the Typesense HTTP console.
 
 import { t, type StringKey } from "../../shared/i18n";
 import type { Engine } from "../../shared/types";
@@ -294,10 +295,116 @@ function specsFor(engine: Engine): BuiltinSpec[] {
         ),
       ];
 
+    // The NoSQL engines insert into a notebook cell, Cassandra's CQL tab, or a
+    // shell's single-line prompt — so their starters are ONE line each (a
+    // prompt drops newlines), and each is written in that shell's own syntax.
+    case "mongodb":
+      return [
+        nosql(
+          "find",
+          "find",
+          "ws.snip.b.find",
+          "db.#{1:collection}.find({ #{2:field}: #{3:value} }).limit(#{4:20})",
+        ),
+        nosql(
+          "findOne",
+          "fo",
+          "ws.snip.b.findOne",
+          "db.#{1:collection}.findOne({ #{2:field}: #{3:value} })",
+        ),
+        nosql(
+          "count",
+          "cnt",
+          "ws.snip.b.count",
+          "db.#{1:collection}.countDocuments({ #{2:field}: #{3:value} })",
+        ),
+        nosql(
+          "groupBy",
+          "grp",
+          "ws.snip.b.groupBy",
+          'db.#{1:collection}.aggregate([{ $group: { _id: "$#{2:field}", count: { $sum: 1 } } }, { $sort: { count: -1 } }])',
+        ),
+        nosql("indexes", "idx", "ws.snip.b.indexes", "db.#{1:collection}.getIndexes()"),
+      ];
+
+    case "redis":
+      return [
+        nosql("scan", "scan", "ws.snip.b.scan", "SCAN #{1:0} MATCH #{2:prefix:*} COUNT #{3:100}"),
+        nosql("get", "get", "ws.snip.b.get", "GET #{1:key}"),
+        nosql("hgetall", "hga", "ws.snip.b.hgetall", "HGETALL #{1:key}"),
+        nosql("zrange", "zr", "ws.snip.b.zrange", "ZRANGE #{1:key} 0 #{2:9} REV WITHSCORES"),
+        nosql("ttl", "ttl", "ws.snip.b.ttl", "TTL #{1:key}"),
+        nosql("setEx", "set", "ws.snip.b.setEx", "SET #{1:key} #{2:value} EX #{3:3600}"),
+      ];
+
+    case "dynamodb":
+      // PartiQL reads by key: a SELECT that does not pin the partition key is a
+      // full table scan, so both reads here name it.
+      return [
+        nosql(
+          "select",
+          "sel",
+          "ws.snip.b.select",
+          `SELECT * FROM "#{1:Table}" WHERE #{2:PK} = '#{3:value}'`,
+        ),
+        nosql(
+          "beginsWith",
+          "bw",
+          "ws.snip.b.beginsWith",
+          `SELECT * FROM "#{1:Table}" WHERE #{2:PK} = '#{3:value}' AND begins_with(#{4:SK}, '#{5:prefix}')`,
+        ),
+        nosql(
+          "insert",
+          "ins",
+          "ws.snip.b.insert",
+          `INSERT INTO "#{1:Table}" VALUE {'#{2:PK}': '#{3:value}', '#{4:attribute}': '#{5:value}'}`,
+        ),
+        nosql(
+          "update",
+          "upd",
+          "ws.snip.b.update",
+          `UPDATE "#{1:Table}" SET #{2:attribute} = '#{3:value}' WHERE #{4:PK} = '#{5:value}'`,
+        ),
+        nosql(
+          "delete",
+          "del",
+          "ws.snip.b.delete",
+          `DELETE FROM "#{1:Table}" WHERE #{2:PK} = '#{3:value}'`,
+        ),
+      ];
+
+    case "typesense":
+      return [
+        nosql(
+          "search",
+          "srch",
+          "ws.snip.b.search",
+          "GET /collections/#{1:collection}/documents/search?q=#{2:*}&query_by=#{3:name}",
+        ),
+        nosql(
+          "getDoc",
+          "doc",
+          "ws.snip.b.getDoc",
+          "GET /collections/#{1:collection}/documents/#{2:id}",
+        ),
+        nosql("collections", "cols", "ws.snip.b.collections", "GET /collections"),
+        nosql("schema", "sch", "ws.snip.b.schema", "GET /collections/#{1:collection}"),
+        nosql(
+          "upsert",
+          "ups",
+          "ws.snip.b.upsert",
+          'POST /collections/#{1:collection}/documents?action=upsert {"id": "#{2:id}", "#{3:field}": "#{4:value}"}',
+        ),
+      ];
+
     default:
-      // A non-SQL engine has no SQL editor to insert into, so it gets none.
       return [];
   }
+}
+
+/** A NoSQL starter: a one-line body in the engine's own syntax. */
+function nosql(key: string, abbreviation: string, labelKey: StringKey, body: string): BuiltinSpec {
+  return { key, abbreviation, labelKey, body };
 }
 
 /**

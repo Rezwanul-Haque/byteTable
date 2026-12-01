@@ -405,7 +405,9 @@ export function buildMenus(m: MenuCtx): Menu[] {
           // the drawer), so this follows the workspace, not the active tab.
           id: "saved-queries",
           label: t("menu.query.saved"),
-          enabled: isSql,
+          // Every workspace with a query surface: SQL, and each NoSQL engine's
+          // own language (they all dock a terminal; the data-file viewer not).
+          enabled: isSql || hasTerminal,
           run: () => emitCmd("saved-queries"),
         },
         {
@@ -423,7 +425,7 @@ export function buildMenus(m: MenuCtx): Menu[] {
           // the drawer says so when there is no editor to insert into.
           id: "snippets",
           label: t("menu.query.snippets"),
-          enabled: isSql,
+          enabled: isSql || hasTerminal,
           run: () => emitCmd("snippets"),
         },
         "—",

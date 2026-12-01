@@ -29,10 +29,9 @@ import { selectSnippetsForEngine, useSnippetsStore } from "../state";
 import "./SnippetsDrawer.css";
 
 /**
- * Engines a snippet can be restricted to: the ones with a SQL editor to insert
- * it into. The NoSQL engines (Redis, DynamoDB, MongoDB, Typesense) have their
- * own query shells rather than the SQL tab, so offering them here would promise
- * something that cannot happen.
+ * Engines a snippet can be restricted to: every engine with somewhere to insert
+ * it — the SQL editor, Cassandra's CQL tab, and the NoSQL engines' notebook
+ * cells and shell prompts (MongoDB, Redis, DynamoDB, Typesense).
  */
 const SNIPPET_ENGINES: Engine[] = [
   "postgres",
@@ -41,6 +40,10 @@ const SNIPPET_ENGINES: Engine[] = [
   "mssql",
   "clickhouse",
   "cassandra",
+  "mongodb",
+  "redis",
+  "dynamodb",
+  "typesense",
 ];
 
 /** The form's working copy of a snippet. `id` empty = creating a new one. */

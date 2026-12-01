@@ -24,10 +24,11 @@ import { shellLabel, usePanelStore } from "../../../console/state";
 import { useWorkspacesStore } from "../../../workspaces/state";
 import { useScopeWorkspaces } from "../../../workspaces/scopes";
 import type { HistoryEntry, Workspace } from "../../../workspaces/types";
-import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { NoSqlQueryDrawers } from "../../../query_history/components/NoSqlQueryDrawers";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
 import { useNoSqlNotebooks } from "../../../notebooks/hooks/useNoSqlNotebooks";
-import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
+import { SaveQueryModal } from "../../../saved_queries/components/SaveQueryModal";
+import { QueryPanelButton } from "../../../query_history/components/QueryPanelButton";
 import { cqlKeyspaceOf } from "../history";
 import {
   cassClusterStatus,
@@ -134,6 +135,9 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
 
   // Notebooks (CQL cells), hosted in the workspace's `ui.tabs` and shown after
   // this workspace's own tabs. They run in the keyspace they were opened on.
+  // The CQL tab's ⌘S / Save: the dialog, with the CQL it starts from.
+  const [savingCql, setSavingCql] = useState<string | null>(null);
+
   const notebooks = useNoSqlNotebooks({
     workspace,
     schema: ks,
@@ -495,9 +499,15 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
           </button>
           <div className="tabbar-tools">
             <AiAskTool workspace={workspace} className="tabbar-tool" />
-            <button className="tabbar-tool" onClick={toggleShell} title={t("cass.ws.cqlsh")}>
+            {/* Icon-only, like the SQL tab bar's Terminal; the tooltip names it. */}
+            <button
+              type="button"
+              className="tabbar-tool tabbar-tool-icon"
+              onClick={toggleShell}
+              title={t("cass.ws.cqlsh")}
+              aria-label={t("cass.ws.cqlsh")}
+            >
               <Icon name="terminal" size={15} />
-              <span>cqlsh</span>
             </button>
             {/* After the shell, as in the SQL tab bar. `menu_book` draws wider
                 than `terminal`, so 14 matches the other 15px icons. */}
@@ -510,15 +520,29 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
             >
               <Icon name="menu_book" size={14} />
             </button>
-            <HistoryToolButton workspaceId={workspace.id} />
+            <QueryPanelButton workspaceId={workspace.id} panel="saved" />
+            <QueryPanelButton workspaceId={workspace.id} panel="snippets" />
+            <QueryPanelButton workspaceId={workspace.id} panel="history" />
           </div>
           {tabMenu.element}
           {notebooks.modal}
+          {savingCql !== null ? (
+            <SaveQueryModal
+              workspace={workspace}
+              lang="cql"
+              initialText={savingCql}
+              onClose={() => setSavingCql(null)}
+            />
+          ) : null}
         </div>
 
         <div className="tab-content">
           <AiWorkspaceHost workspace={workspace} scope={ks} />
-          <NoSqlHistoryDrawer workspace={workspace} onLoadTab={loadHistoryTab} />
+          <NoSqlQueryDrawers
+            workspace={workspace}
+            onLoadTab={loadHistoryTab}
+            onLoadText={(text) => openQuery(text)}
+          />
           {notebooks.content}
           {tabs.map((tab) => (
             <div key={tab.id} style={{ display: tab.id === activeId ? "contents" : "none" }}>
@@ -575,6 +599,7 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
               ) : tab.kind === "cql" ? (
                 <CassandraQueryTab
                   workspaceId={workspace.id}
+                  onSave={(cql) => setSavingCql(cql)}
                   handleId={handleId}
                   ks={ks}
                   tables={tables}

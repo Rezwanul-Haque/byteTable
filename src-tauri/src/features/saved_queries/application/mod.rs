@@ -91,6 +91,7 @@ mod tests {
 
     fn new_query(name: &str, sql: &str) -> SavedQuery {
         SavedQuery {
+            lang: None,
             id: String::new(),
             name: name.into(),
             sql: sql.into(),

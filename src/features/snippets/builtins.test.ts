@@ -25,11 +25,25 @@ describe("builtinSnippets", () => {
     }
   });
 
-  it("gives a non-SQL engine none, since it has no SQL editor to insert into", () => {
-    expect(builtinSnippets("redis")).toEqual([]);
-    expect(builtinSnippets("mongodb")).toEqual([]);
-    expect(builtinSnippets("dynamodb")).toEqual([]);
-    expect(builtinSnippets("typesense")).toEqual([]);
+  it("gives each NoSQL engine starters in its own shell's syntax", () => {
+    const bodies = (e: Parameters<typeof builtinSnippets>[0]) =>
+      builtinSnippets(e).map((s) => s.body);
+    expect(bodies("mongodb").every((b) => b.startsWith("db."))).toBe(true);
+    expect(bodies("redis")).toContain("HGETALL #{1:key}");
+    expect(bodies("typesense").every((b) => /^(GET|POST) \//.test(b))).toBe(true);
+    expect(bodies("dynamodb").some((b) => b.startsWith("SELECT * FROM"))).toBe(true);
+  });
+
+  it("keeps NoSQL starters on one line, since a shell prompt drops newlines", () => {
+    for (const e of ["mongodb", "redis", "dynamodb", "typesense"] as const) {
+      for (const s of builtinSnippets(e)) expect(s.body).not.toContain("\n");
+    }
+  });
+
+  it("names the partition key in every DynamoDB read, so none is a full scan", () => {
+    for (const s of builtinSnippets("dynamodb").filter((x) => x.body.startsWith("SELECT"))) {
+      expect(s.body).toMatch(/WHERE #\{\d+:PK\} = /);
+    }
   });
 
   it("marks every entry as built-in and restricts it to its engine", () => {
@@ -150,7 +164,7 @@ describe("libraryForEngine", () => {
     expect(isBuiltinSnippet(sel[0]!)).toBe(false);
   });
 
-  it("is just the user's list for an engine with no built-ins", () => {
-    expect(libraryForEngine([mine], "redis")).toEqual([mine]);
+  it("puts the user's snippets ahead of a NoSQL engine's starters too", () => {
+    expect(libraryForEngine([mine], "redis")[0]).toEqual(mine);
   });
 });

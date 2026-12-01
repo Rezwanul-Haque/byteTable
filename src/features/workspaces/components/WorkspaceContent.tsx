@@ -41,6 +41,8 @@ import { SnippetsDrawer } from "../../snippets/components/SnippetsDrawer";
 import { insertSnippetIntoActiveEditor } from "../../../shared/ui/activeCodeEditor";
 import { appErrorMessage } from "../../../shared/api/error";
 import { NotebookTab } from "../../notebooks/components/NotebookTab";
+import { AiSqlAskTool } from "../../assistant/components/AiSqlAskTool";
+import { isAssistantEngine } from "../../assistant/logic";
 import { ChangeHistoryTab } from "../../change_history/components/ChangeHistoryTab";
 import { LineageTab } from "../../lineage/components/LineageTab";
 import { UnsavedNotebooksModal } from "../../notebooks/components/UnsavedNotebooksModal";
@@ -432,6 +434,15 @@ export function WorkspaceContent({ workspace }: { workspace: Workspace }) {
     <>
       {noTabs ? null : (
         <TabBar
+          askTool={
+            isAssistantEngine(workspace.info.engine) ? (
+              <AiSqlAskTool
+                workspace={workspace}
+                activeSqlTabId={activeTab?.kind === "sql" ? activeTab.id : null}
+                onOpenSqlTab={() => openSqlTab()}
+              />
+            ) : undefined
+          }
           tabs={tabs}
           activeTabId={activeTabId}
           currentSchema={currentSchema}

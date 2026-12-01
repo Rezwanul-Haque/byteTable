@@ -14,6 +14,7 @@ import {
   useRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from "react";
 
 import { useT } from "../../../shared/i18n/useT";
@@ -95,6 +96,9 @@ interface TabBarProps {
    * the batch you cannot see from here.
    */
   onDiscardAll?: () => void;
+  /** The assistant's Ask button (M44), first of the tools as in the NoSQL tab
+   *  bars. Absent for an engine without the assistant. */
+  askTool?: ReactNode;
 }
 
 export function TabBar({
@@ -116,6 +120,7 @@ export function TabBar({
   onOpenHistory,
   onOpenProcesses,
   onDiscardAll,
+  askTool,
 }: TabBarProps) {
   const menu = useTabMenu({
     ids: tabs.map((t) => t.id),
@@ -198,6 +203,7 @@ export function TabBar({
         <Icon name="add" size={16} />
       </button>
       <div className="tabbar-tools">
+        {askTool}
         {/* Sits before Terminal so the tools read left-to-right as
             "undo the mess" → "open a shell". */}
         {onDiscardAll ? (

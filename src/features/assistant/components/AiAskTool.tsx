@@ -8,6 +8,7 @@ import type { Workspace } from "../../workspaces/types";
 import { useAssistant } from "../hooks/useAssistant";
 import { openAiSettings } from "../openSettings";
 import { hostKey, useAssistantStore } from "../state";
+import "./Assistant.css";
 
 export function AiAskTool({ workspace, className }: { workspace: Workspace; className: string }) {
   const t = useT();

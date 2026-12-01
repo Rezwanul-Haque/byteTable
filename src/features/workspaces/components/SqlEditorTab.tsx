@@ -1176,30 +1176,8 @@ export function SqlEditorTab({ workspace, tab }: { workspace: Workspace; tab: Sq
         </div>
         <div style={{ flex: 1 }} />
 
-        {/* The assistant sits with the right-hand actions, as in the prototype:
-            after the spacer, before the file / save icons. */}
-        {aiEnabledHere ? (
-          // The same pill as Run: filled while the assistant is on, tonal when
-          // it is off or locked (the lock also turns it red). The shortcut is
-          // in the tooltip, as Run's is beside it.
-          <Btn
-            icon={aiState === "locked" ? "lock" : "auto_awesome"}
-            variant={aiState === "on" ? "filled" : "tonal"}
-            small
-            className={aiState === "locked" ? "ai-ask-locked" : undefined}
-            aria-pressed={aiPanel}
-            onClick={toggleAsk}
-            title={
-              aiState === "on"
-                ? t("ai.ask.btnTitle")
-                : aiState === "locked"
-                  ? t("ai.ask.btnLocked")
-                  : t("ai.ask.btnOff")
-            }
-          >
-            {t("ai.ask.btn")}
-          </Btn>
-        ) : null}
+        {/* Ask (the assistant) is on the workspace's tab bar, first of its
+            tools as in the NoSQL tab bars; ⌘I here still toggles it. */}
         {/* open a .sql/.txt file into the editor */}
         <IconBtn icon="folder_open" title={t("menu.file.openSqlFile")} onClick={openFile} />
 

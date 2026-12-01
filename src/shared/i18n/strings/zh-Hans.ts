@@ -4065,6 +4065,7 @@ export const zhHans: StringTable = {
   "board.tool.sketch": "实体草图",
   "board.tool.snippet": "示例数据",
   "board.tool.table": "草稿表",
+  "board.tool.model": "模型卡片",
   "board.ink.colour": "笔迹颜色",
   "board.ink.colourNamed": "笔迹颜色 {colour}",
   "board.ph.sticky": "写点什么",
@@ -4118,6 +4119,8 @@ export const zhHans: StringTable = {
   "board.empty.title": "板面还是空的",
   "board.empty.body":
     "在左侧选择工具并点击画布 — {domain}图层放置笔记与草图，{flow}图层描述数据流转，{schema}图层放置草稿表。草图可以变成真实的表，板面也会与 {target} 进行对比。",
+  "board.empty.bodySketch":
+    "在左侧选择工具并点击画布 — {domain}图层放置笔记与草图，{flow}图层描述数据流转，{schema}图层放置模型卡片。草图可以变成使用该引擎自身类型的模型卡片。",
   "board.empty.loadExample": "载入示例板面",
   "board.empty.exampleHint": "一个贯穿三个图层的菜单服务示例。⌘Z 可撤销。",
   "board.sec.colour": "颜色",
@@ -4170,6 +4173,7 @@ export const zhHans: StringTable = {
   "board.insp.sketchSub": '先写标题，然后每行一个字段。"x -> y" 表示引用关系。',
   "board.insp.willBecome": "将生成",
   "board.insp.promote": "提升为草稿表",
+  "board.insp.promoteModel": "提升为模型卡片",
   "board.insp.promotedHint": "编辑草图不会改动已生成的表。草图将作为思考过程的记录保留。",
   "board.insp.inOut": "入 {in} · 出 {out}",
   "board.insp.noEdges": "使用连接工具（C）绘制流程连线",
@@ -4191,6 +4195,8 @@ export const zhHans: StringTable = {
   "board.toast.fkAdded": "已添加 {from}.{column} → {to}",
   "board.toast.promoted":
     "已将“{title}”提升为草稿表 {name}（{count, plural, other {# 个字段}}）。请在检查器中确认字段类型",
+  "board.toast.promotedModel":
+    "已将“{title}”提升为模型卡片 {name}（{count, plural, other {# 个字段}}）。请在检查器中确认字段类型",
   "board.toast.edgeRemoved": "已删除连线 · ⌘Z 可撤销",
   "board.toast.groupRemoved": "已删除“{name}”及其{count, plural, other {# 个对象}} · ⌘Z 可撤销",
   "board.toast.removed": "已删除{what} · ⌘Z 可撤销",

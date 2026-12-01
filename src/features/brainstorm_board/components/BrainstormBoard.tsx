@@ -17,6 +17,7 @@ import { Icon } from "../../../shared/ui/Icon";
 import { centreOn, clampZoom, fitView, visibleWorld, zoomAt } from "../../../shared/ui/canvasView";
 import { Minimap, type MinimapItem } from "../../../shared/ui/Minimap";
 import { useToast } from "../../../shared/ui/toastContext";
+import type { StringKey } from "../../../shared/i18n";
 import { useT } from "../../../shared/i18n/useT";
 import { boardDdl, diffBoard, diffInfoOf, EMPTY_DIFF, EMPTY_DIFF_INFO } from "../diff";
 import {
@@ -229,6 +230,9 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
   const sql = useMemo(() => (liveSource === "none" ? "" : boardDdl(diff)), [diff, liveSource]);
 
   // --- tools -----------------------------------------------------------
+  // A sketch-only board's Schema layer holds model cards, not draft tables.
+  const toolLabel = (item: ToolSpec): StringKey =>
+    sketchOnly && item.id === "table" ? "board.tool.model" : item.labelKey;
   // Picking a layer-bound tool while a layer is isolated switches to that
   // tool's layer: creating a flow node you then cannot see is never intended.
   const setTool = useCallback((next: ToolId) => {
@@ -416,7 +420,7 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
       if (activeLayer !== "all") setActiveLayer("schema");
       setSelection({ ids: [id], edge: null });
       toast(
-        t("board.toast.promoted", {
+        t(sketchOnly ? "board.toast.promotedModel" : "board.toast.promoted", {
           title: sketch.title,
           name,
           count: preview.columns.length,
@@ -424,7 +428,7 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
         "ok",
       );
     },
-    [activeLayer, apply, dialect, docRef, live, sizes, toast, t],
+    [activeLayer, apply, dialect, docRef, live, sizes, sketchOnly, toast, t],
   );
 
   /**
@@ -1076,8 +1080,8 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
                   type="button"
                   key={item.id}
                   className={"bb-tool" + (tool === item.id ? " on" : "")}
-                  title={t(item.labelKey) + (item.key ? " (" + item.key + ")" : "")}
-                  aria-label={t(item.labelKey)}
+                  title={t(toolLabel(item)) + (item.key ? " (" + item.key + ")" : "")}
+                  aria-label={t(toolLabel(item))}
                   aria-pressed={tool === item.id}
                   onClick={() => setTool(item.id)}
                 >
@@ -1144,12 +1148,18 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
               <Icon name="draw" size={24} />
               <h2>{t("board.empty.title")}</h2>
               <p>
-                {t("board.empty.body", {
-                  domain: t("board.layer.domain"),
-                  flow: t("board.layer.flow"),
-                  schema: t("board.layer.schema"),
-                  target: schemaName,
-                })}
+                {sketchOnly
+                  ? t("board.empty.bodySketch", {
+                      domain: t("board.layer.domain"),
+                      flow: t("board.layer.flow"),
+                      schema: t("board.layer.schema"),
+                    })
+                  : t("board.empty.body", {
+                      domain: t("board.layer.domain"),
+                      flow: t("board.layer.flow"),
+                      schema: t("board.layer.schema"),
+                      target: schemaName,
+                    })}
               </p>
               <button type="button" className="bb-btn pri" onClick={onLoadSample}>
                 <Icon name="auto_awesome" size={14} />

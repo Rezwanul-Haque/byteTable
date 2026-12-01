@@ -4257,6 +4257,7 @@ export const en = {
   "board.tool.sketch": "Entity sketch",
   "board.tool.snippet": "Sample data",
   "board.tool.table": "Draft table",
+  "board.tool.model": "Model card",
   "board.ink.colour": "Ink colour",
   "board.ink.colourNamed": "Ink colour {colour}",
   "board.ph.sticky": "Write a note",
@@ -4311,6 +4312,8 @@ export const en = {
   "board.empty.title": "Nothing on the board yet",
   "board.empty.body":
     "Pick a tool on the left and click the canvas — notes and sketches on {domain}, data movement on {flow}, draft tables on {schema}. A sketch becomes a real table, and the board diffs against {target}.",
+  "board.empty.bodySketch":
+    "Pick a tool on the left and click the canvas — notes and sketches on {domain}, data movement on {flow}, model cards on {schema}. A sketch becomes a model card in this engine's own types.",
   "board.empty.loadExample": "Load the example board",
   "board.empty.exampleHint": "A worked menu service across all three layers. ⌘Z undoes it.",
   "board.sec.colour": "Colour",
@@ -4365,6 +4368,7 @@ export const en = {
   "board.insp.sketchSub": 'Write a title, then one field per line. "x -> y" means a reference.',
   "board.insp.willBecome": "Will become",
   "board.insp.promote": "Promote to draft table",
+  "board.insp.promoteModel": "Promote to model card",
   "board.insp.promotedHint":
     "Editing the sketch doesn’t change the table. The sketch stays as the record of your thinking.",
   "board.insp.inOut": "{in} in · {out} out",
@@ -4388,6 +4392,8 @@ export const en = {
   "board.toast.fkAdded": "Added {from}.{column} → {to}",
   "board.toast.promoted":
     "Promoted “{title}” to draft table {name} ({count, plural, one {# column} other {# columns}}). Check the types in the inspector",
+  "board.toast.promotedModel":
+    "Promoted “{title}” to model card {name} ({count, plural, one {# field} other {# fields}}). Check the types in the inspector",
   "board.toast.edgeRemoved": "Edge removed · ⌘Z to undo",
   "board.toast.groupRemoved":
     "Removed “{name}” and its {count, plural, one {# object} other {# objects}} · ⌘Z to undo",

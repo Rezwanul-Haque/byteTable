@@ -446,7 +446,7 @@ export function BoardInspector(props: BoardInspectorProps) {
             </div>
             <button type="button" className="bb-btn pri" onClick={() => onPromote(object.id)}>
               <Icon name="upgrade" size={14} />
-              {t("board.insp.promote")}
+              {t(sketchOnly ? "board.insp.promoteModel" : "board.insp.promote")}
             </button>
           </>
         )}

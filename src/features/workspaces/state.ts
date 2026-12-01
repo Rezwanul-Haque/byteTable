@@ -21,9 +21,9 @@ import type { ParamDef } from "./sqlParams";
 import { t } from "../../shared/i18n";
 import type {
   DataFileRef,
+  HistoryEntry,
   HistoryFilter,
   LineageStop,
-  SqlHistoryEntry,
   SqlRun,
   Tab,
   TableOverviewView,
@@ -36,6 +36,7 @@ import type {
   WorkspaceUiState,
 } from "./types";
 import { schemaWorkspaceId } from "./types";
+import { historyKey, normalizeHistoryEntry, withBoundedPayload } from "./history";
 
 /**
  * SQL run-history cap, PER WORKSPACE. The history answers "what have I been
@@ -59,16 +60,20 @@ function sqlHistoryCap(): number {
 }
 
 /**
- * Prepend `entry` to a workspace's history: newest first, deduplicated by SQL
- * (re-running a statement MOVES it to the top rather than adding a second
- * copy — at workspace scope the same `SELECT` gets run from several tabs), and
- * trimmed to the cap, which drops the oldest.
+ * Prepend `entry` to a workspace's history: newest first, deduplicated by
+ * source + text (re-running a statement MOVES it to the top rather than adding
+ * a second copy — at workspace scope the same `SELECT` gets run from several
+ * tabs; the same text run from a shell and from a tab stays two entries, since
+ * each loads back somewhere different), and trimmed to the cap, which drops the
+ * oldest. An oversized payload is dropped here, before it can be persisted.
  */
 export function withHistoryEntry(
-  history: SqlHistoryEntry[] | undefined,
-  entry: SqlHistoryEntry,
-): SqlHistoryEntry[] {
-  return [entry, ...(history ?? []).filter((h) => h.sql !== entry.sql)].slice(0, sqlHistoryCap());
+  history: HistoryEntry[] | undefined,
+  entry: HistoryEntry,
+): HistoryEntry[] {
+  const next = withBoundedPayload(entry);
+  const key = historyKey(next);
+  return [next, ...(history ?? []).filter((h) => historyKey(h) !== key)].slice(0, sqlHistoryCap());
 }
 
 /**
@@ -440,11 +445,12 @@ interface WorkspacesFeatureState {
   setSqlResultView: (tabId: string, view: "table" | "chart") => void;
   /**
    * Push a run onto the WORKSPACE's history (see {@link withHistoryEntry}).
-   * Takes the workspace id rather than reading the active one: a long query
-   * can finish after the user has switched away, and the run belongs to the
-   * workspace it was issued in.
+   * Every engine's query surfaces record here — the SQL editor and the NoSQL
+   * shells and query tabs alike. Takes the workspace id rather than reading the
+   * active one: a long query can finish after the user has switched away, and
+   * the run belongs to the workspace it was issued in.
    */
-  pushSqlHistory: (workspaceId: string, entry: SqlHistoryEntry) => void;
+  pushHistory: (workspaceId: string, entry: HistoryEntry) => void;
 }
 
 /**
@@ -456,18 +462,30 @@ interface WorkspacesFeatureState {
  */
 const sqlCounters = new Map<string, number>();
 /**
- * Fold a restored session's LEGACY per-tab histories (see `SqlTab.history`)
- * into the workspace list, so moving the history up a level does not throw
- * away what a user already had. Merged newest-first, deduped by SQL like a
- * live push, capped, and the tab copies dropped so this runs once.
+ * Bring a restored session's history up to the current shape:
+ *
+ * - entries saved before NoSQL history named their statement `sql`; they are
+ *   renamed to `text` (see {@link normalizeHistoryEntry});
+ * - LEGACY per-tab histories (see `SqlTab.history`) are folded into the
+ *   workspace list, so moving the history up a level does not throw away what
+ *   a user already had. Merged newest-first, deduped like a live push, capped,
+ *   and the tab copies dropped so this runs once.
+ *
+ * A session already in the current shape comes back as the same object.
  */
 export function liftLegacyHistory(ui: WorkspaceUiState): WorkspaceUiState {
   const legacy = (ui.tabs ?? []).flatMap((tab) => (tab.kind === "sql" ? (tab.history ?? []) : []));
-  if (legacy.length === 0) return ui;
+  if (legacy.length === 0) {
+    const current = ui.history;
+    if (!current) return ui;
+    const upgraded = current.map(normalizeHistoryEntry);
+    return upgraded.every((h, i) => h === current[i]) ? ui : { ...ui, history: upgraded };
+  }
   const seen = new Set<string>();
   const history = [...(ui.history ?? []), ...legacy]
+    .map(normalizeHistoryEntry)
     .sort((a, b) => b.ranAt - a.ranAt)
-    .filter((h) => !seen.has(h.sql) && seen.add(h.sql))
+    .filter((h) => !seen.has(historyKey(h)) && seen.add(historyKey(h)))
     .slice(0, sqlHistoryCap());
   return {
     ...ui,
@@ -1464,7 +1482,7 @@ export const useWorkspacesStore = create<WorkspacesFeatureState>((set, get) => (
       workspaces: patchSqlTab(state, tabId, () => ({ resultView: view })),
     })),
 
-  pushSqlHistory: (workspaceId, entry) =>
+  pushHistory: (workspaceId, entry) =>
     set((state) => ({
       workspaces: state.workspaces.map((ws) =>
         ws.id === workspaceId

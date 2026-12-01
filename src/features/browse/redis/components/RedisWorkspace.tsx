@@ -46,6 +46,8 @@ import { RedisTabContent } from "./RedisTabContent";
 import { AiAskTool } from "../../../assistant/components/AiAskTool";
 import { AiStatusChip } from "../../../assistant/components/AiStatusChip";
 import { AiWorkspaceHost } from "../../../assistant/components/AiWorkspaceHost";
+import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
 import "./RedisTabContent.css";
 
 /** Empty per-db overview when a workspace somehow opened without a keyspace. */
@@ -342,9 +344,13 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
           onToggleConsole={() => togglePanel(wsId, termLabel)}
           onOpenClients={onOpenClients}
           extraTools={<AiAskTool workspace={workspace} className="tabbar-tool" />}
+          afterTerminal={<HistoryToolButton workspaceId={workspace.id} />}
         />
         <div className="redis-tab-content">
           <AiWorkspaceHost workspace={workspace} scope={String(rs.dbIndex)} />
+          {/* redis-cli is the only query surface here: every entry loads back
+              onto its prompt. */}
+          <NoSqlHistoryDrawer workspace={workspace} />
           {activeTab ? (
             <RedisTabContent
               tab={activeTab}

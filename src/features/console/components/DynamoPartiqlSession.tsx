@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 
 import { dynamoListTables, type TableDescriptor } from "../../browse/dynamo/api";
 import { DynamoPartiqlTab } from "../../browse/dynamo/components/DynamoPartiqlTab";
+import { recordRun } from "../../query_history/record";
 import type { Workspace } from "../../workspaces/types";
 import { usePanelStore, usePendingInput, type TermSession } from "../state";
 
@@ -47,6 +48,9 @@ export function DynamoPartiqlSession({
       tables={tables}
       sql={session.buffer}
       history={session.history}
+      onRan={(statement, outcome) =>
+        recordRun(workspace.id, { text: statement, source: "shell", ...outcome })
+      }
       onChange={(patch) =>
         patchSession(workspace.id, session.id, {
           ...(patch.sql !== undefined ? { buffer: patch.sql } : {}),

@@ -23,7 +23,10 @@ import { TerminalPanel } from "../../../console/components/TerminalPanel";
 import { shellLabel, usePanelStore } from "../../../console/state";
 import { useWorkspacesStore } from "../../../workspaces/state";
 import { useScopeWorkspaces } from "../../../workspaces/scopes";
-import type { Workspace } from "../../../workspaces/types";
+import type { HistoryEntry, Workspace } from "../../../workspaces/types";
+import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
+import { cqlKeyspaceOf } from "../history";
 import {
   cassClusterStatus,
   cassListKeyspaces,
@@ -87,6 +90,8 @@ export interface CassTab {
   title: string;
   table?: string;
   mode?: "query" | "structure";
+  /** A CQL tab opened from the run history starts with this text. */
+  seedText?: string;
 }
 
 // Unique per tab, not per module load — see the note in DynamoWorkspace: a
@@ -267,9 +272,14 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
     setTabs((ts) => [...ts, tab]);
     setActiveId(tab.id);
   };
-  const openQuery = () => {
-    const n = tabs.filter((t) => t.kind === "cql").length + 1;
-    const tab: CassTab = { id: nextId("cql"), kind: "cql", title: t("cass.ws.queryTab", { n }) };
+  const openQuery = (seedText?: string) => {
+    const n = peekTabs().filter((t) => t.kind === "cql").length + 1;
+    const tab: CassTab = {
+      id: nextId("cql"),
+      kind: "cql",
+      title: t("cass.ws.queryTab", { n }),
+      ...(seedText !== undefined ? { seedText } : {}),
+    };
     setTabs((ts) => [...ts, tab]);
     setActiveId(tab.id);
   };
@@ -283,6 +293,16 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
       if (id === activeId && fallback) setActiveId(fallback.id);
       return next;
     });
+
+  // A CQL-tab entry from the run history reopens in a new CQL tab, in the
+  // keyspace it ran in (switching first, which resets the tabs like any
+  // keyspace switch). Loading never runs it.
+  const loadHistoryTab = (entry: HistoryEntry): boolean => {
+    const target = cqlKeyspaceOf(entry);
+    if (target && target !== ks && keyspaces.some((k) => k.name === target)) switchKs(target);
+    openQuery(entry.text);
+    return true;
+  };
 
   const switchKs = (d: string) => {
     setKs(d);
@@ -425,7 +445,7 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
               </div>
             ))}
           </div>
-          <button className="tab-new" onClick={openQuery} title={t("cass.ws.newQuery")}>
+          <button className="tab-new" onClick={() => openQuery()} title={t("cass.ws.newQuery")}>
             <Icon name="add" size={16} />
           </button>
           <div className="tabbar-tools">
@@ -434,12 +454,14 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
               <Icon name="terminal" size={15} />
               <span>cqlsh</span>
             </button>
+            <HistoryToolButton workspaceId={workspace.id} />
           </div>
           {tabMenu.element}
         </div>
 
         <div className="tab-content">
           <AiWorkspaceHost workspace={workspace} scope={ks} />
+          <NoSqlHistoryDrawer workspace={workspace} onLoadTab={loadHistoryTab} />
           {tabs.map((tab) => (
             <div key={tab.id} style={{ display: tab.id === activeId ? "contents" : "none" }}>
               {tab.kind === "dashboard" ? (
@@ -480,7 +502,13 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
                   );
                 })()
               ) : tab.kind === "cql" ? (
-                <CassandraQueryTab handleId={handleId} ks={ks} tables={tables} />
+                <CassandraQueryTab
+                  workspaceId={workspace.id}
+                  handleId={handleId}
+                  ks={ks}
+                  tables={tables}
+                  initialText={tab.seedText}
+                />
               ) : (
                 <CassandraSchemaMap ks={ks} tables={tables} onOpenTable={openTable} />
               )}

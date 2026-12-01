@@ -8,7 +8,7 @@
 // statement) live on the tab object in the workspace's `ui` (store actions
 // setSqlText / setSqlRuns / setActiveRun) so they survive workspace switches
 // per the WorkspaceUiState rule. The run HISTORY is not a tab's: every run is
-// pushed to the workspace's list (`pushSqlHistory`, keyed by workspace id) and
+// pushed to the workspace's list (`pushHistory`, keyed by workspace id) and
 // browsed from a drawer WorkspaceContent hosts. A multi-statement
 // run produces one result tab per statement; the first is focused. `running`
 // is transient local state
@@ -231,7 +231,7 @@ export function SqlEditorTab({ workspace, tab }: { workspace: Workspace; tab: Sq
   const setActiveRun = useWorkspacesStore((s) => s.setActiveRun);
   const closeRun = useWorkspacesStore((s) => s.closeRun);
   const closeRuns = useWorkspacesStore((s) => s.closeRuns);
-  const pushSqlHistory = useWorkspacesStore((s) => s.pushSqlHistory);
+  const pushHistory = useWorkspacesStore((s) => s.pushHistory);
 
   const clearSqlRuns = useWorkspacesStore((s) => s.clearSqlRuns);
   const setSqlEditorHeight = useWorkspacesStore((s) => s.setSqlEditorHeight);
@@ -688,14 +688,14 @@ export function SqlEditorTab({ workspace, tab }: { workspace: Workspace; tab: Sq
         if (error === null) {
           if (OBJECT_DDL_RE.test(stmt)) touchedObjects = true;
           if (TABLE_DDL_RE.test(stmt)) touchedTables = true;
-          pushSqlHistory(workspace.id, {
-            sql: stmt,
+          pushHistory(workspace.id, {
+            text: stmt,
             ok: true,
             rowCount: result?.rowCount,
             ranAt: Date.now(),
           });
         } else {
-          pushSqlHistory(workspace.id, { sql: stmt, ok: false, error, ranAt: Date.now() });
+          pushHistory(workspace.id, { text: stmt, ok: false, error, ranAt: Date.now() });
         }
       };
 

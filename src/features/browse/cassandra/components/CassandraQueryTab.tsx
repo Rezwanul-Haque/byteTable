@@ -19,6 +19,8 @@ import { splitStatements, statementRanges } from "../../../workspaces/sqlStateme
 import { libraryForEngine } from "../../../snippets/builtins";
 import { selectSnippetsForEngine, useSnippetsStore } from "../../../snippets/state";
 import { cassRunCql, type CassColumn, type CassCqlResult, type TableDescriptor } from "../api";
+import { cqlRowCount } from "../history";
+import { recordRun } from "../../../query_history/record";
 import { csvOf, download } from "../cassIo";
 import { CassRowGrid } from "./CassRowGrid";
 
@@ -34,15 +36,25 @@ interface CassRun {
 }
 
 interface CassandraQueryTabProps {
+  /** The workspace whose run history records this tab's statements. */
+  workspaceId: string;
   handleId: string;
   ks: string;
   tables: TableDescriptor[];
+  /** CQL the tab opens with (a run-history entry loaded back); else empty. */
+  initialText?: string;
 }
 
-export function CassandraQueryTab({ handleId, ks, tables }: CassandraQueryTabProps) {
+export function CassandraQueryTab({
+  workspaceId,
+  handleId,
+  ks,
+  tables,
+  initialText,
+}: CassandraQueryTabProps) {
   const t = useT();
-  // Open with an empty editor — no pre-seeded query.
-  const [cqlText, setCqlText] = useState("");
+  // Open with an empty editor unless the tab was opened from the run history.
+  const [cqlText, setCqlText] = useState(initialText ?? "");
   const [runs, setRuns] = useState<CassRun[]>([]);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -97,16 +109,21 @@ export function CassandraQueryTab({ handleId, ks, tables }: CassandraQueryTabPro
       const out: CassRun[] = [];
       for (let i = 0; i < statements.length; i++) {
         const stmt = statements[i]!;
+        // Each statement is its own history entry, like the SQL editor's.
+        const run = {
+          text: stmt,
+          source: "cql-tab" as const,
+          target: ks,
+          payload: { keyspace: ks },
+        };
         try {
           const result = await cassRunCql(handleId, ks, stmt, consistency);
           out.push({ id: `r${i}`, cql: stmt, result, error: null });
+          recordRun(workspaceId, { ...run, rowCount: cqlRowCount(result) });
         } catch (e) {
-          out.push({
-            id: `r${i}`,
-            cql: stmt,
-            result: null,
-            error: isAppErrorPayload(e) ? e.message : t("cass.query.failedDesktop"),
-          });
+          const error = isAppErrorPayload(e) ? e.message : t("cass.query.failedDesktop");
+          out.push({ id: `r${i}`, cql: stmt, result: null, error });
+          recordRun(workspaceId, { ...run, error });
         }
       }
       setRuns(out);

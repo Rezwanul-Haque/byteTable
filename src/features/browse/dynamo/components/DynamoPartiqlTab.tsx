@@ -23,6 +23,8 @@ interface DynamoPartiqlTabProps {
   sql: string;
   history: string[];
   onChange: (patch: { sql?: string; history?: string[] }) => void;
+  /** Called once a statement has run (or failed), for the run history. */
+  onRan?: (statement: string, outcome: { rowCount: number } | { error: string }) => void;
 }
 
 export function DynamoPartiqlTab({
@@ -31,6 +33,7 @@ export function DynamoPartiqlTab({
   sql,
   history,
   onChange,
+  onRan,
 }: DynamoPartiqlTabProps) {
   const [result, setResult] = useState<StatementResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,9 +59,12 @@ export function DynamoPartiqlTab({
       // Newest-first, deduped, capped.
       const next = [statement, ...history.filter((h) => h !== statement)].slice(0, HISTORY_MAX);
       onChange({ history: next });
+      onRan?.(statement, { rowCount: res.items.length });
     } catch (e) {
-      setError(isAppErrorPayload(e) ? e.message : t("dyn.pq.needApp"));
+      const message = isAppErrorPayload(e) ? e.message : t("dyn.pq.needApp");
+      setError(message);
       setResult(null);
+      onRan?.(statement, { error: message });
     } finally {
       setRunning(false);
     }

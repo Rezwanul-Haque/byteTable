@@ -20,8 +20,10 @@ import { IconBtn } from "../../../shared/ui/IconBtn";
 import { useToast } from "../../../shared/ui/toastContext";
 import { type SavedQuery } from "../../saved_queries/api";
 import { selectQueriesForConnection, useSavedQueriesStore } from "../../saved_queries/state";
-import { previewHtml } from "../sqlPreview";
-import type { SqlHistoryEntry } from "../types";
+import type { StringKey } from "../../../shared/i18n";
+import { sourceOf } from "../history";
+import { previewHtml, previewText } from "../sqlPreview";
+import type { HistoryEntry, HistorySource } from "../types";
 import "./QueryDrawers.css";
 
 /** Esc closes an open drawer (matches the popovers these replaced). */
@@ -179,18 +181,31 @@ export function SavedQueriesDrawer({
 // SQL preview. `onOpenSaved` adds a saved-queries opener above the list, so the
 // query tab still reaches that drawer now the toolbar icon lives on the tab
 // strip.
+/** The chip an entry's source shows in the drawer; SQL entries show none, so
+ *  the SQL workspace's drawer reads exactly as it did before NoSQL history. */
+const SOURCE_CHIP: Record<Exclude<HistorySource, "sql">, StringKey> = {
+  shell: "qhist.src.shell",
+  "mongo-pipeline": "qhist.src.pipeline",
+  "dynamo-query": "qhist.src.query",
+  "cql-tab": "qhist.src.cql",
+  "ts-search": "qhist.src.search",
+};
+
 export function HistoryDrawer({
   open,
   history,
   onClose,
   onLoad,
   onOpenSaved,
+  subtitle,
 }: {
   open: boolean;
-  history: SqlHistoryEntry[];
+  history: HistoryEntry[];
   onClose: () => void;
-  onLoad: (h: SqlHistoryEntry) => void;
+  onLoad: (h: HistoryEntry) => void;
   onOpenSaved?: () => void;
+  /** Overrides the SQL subtitle (the NoSQL workspaces say what they record). */
+  subtitle?: string;
 }) {
   const t = useT();
   useEscClose(open, onClose);
@@ -206,7 +221,7 @@ export function HistoryDrawer({
           </span>
           <IconBtn icon="close" onClick={onClose} title={t("common.close")} />
         </div>
-        <div className="sq-drawer-sub">{t("ws.sql.historySub")}</div>
+        <div className="sq-drawer-sub">{subtitle ?? t("ws.sql.historySub")}</div>
         {onOpenSaved ? (
           <button type="button" className="sq-drawer-link" onClick={onOpenSaved}>
             <Icon name="bookmarks" size={15} style={{ color: "var(--accent)" }} />
@@ -218,28 +233,44 @@ export function HistoryDrawer({
           {history.length === 0 ? (
             <div className="sq-empty">{t("ws.sql.emptyHistory")}</div>
           ) : (
-            history.map((h, i) => (
-              <div key={i} className="sq-item" onClick={() => onLoad(h)}>
-                <div className="sq-item-head">
-                  <Icon
-                    name={h.ok ? "check_circle" : "error"}
-                    size={14}
-                    style={{ color: h.ok ? "var(--accent)" : "#e06c75" }}
-                  />
-                  <span className="sq-item-name">
-                    {h.ok
-                      ? h.rowCount !== undefined
-                        ? t("ws.rows.count", { count: h.rowCount })
-                        : t("ws.sql.queryOk")
-                      : t("ws.sql.failed")}
-                  </span>
+            history.map((h, i) => {
+              const source = sourceOf(h);
+              return (
+                <div
+                  key={i}
+                  className="sq-item"
+                  onClick={() => onLoad(h)}
+                  title={h.error ?? undefined}
+                >
+                  <div className="sq-item-head">
+                    <Icon
+                      name={h.ok ? "check_circle" : "error"}
+                      size={14}
+                      style={{ color: h.ok ? "var(--accent)" : "#e06c75" }}
+                    />
+                    <span className="sq-item-name">
+                      {h.ok
+                        ? h.rowCount !== undefined
+                          ? t("ws.rows.count", { count: h.rowCount })
+                          : t("ws.sql.queryOk")
+                        : t("ws.sql.failed")}
+                    </span>
+                    {h.target ? <span className="sq-item-target">{h.target}</span> : null}
+                    {source !== "sql" ? (
+                      <span className="sq-item-src">{t(SOURCE_CHIP[source])}</span>
+                    ) : null}
+                  </div>
+                  {source === "sql" ? (
+                    <pre
+                      className="sq-item-sql"
+                      dangerouslySetInnerHTML={{ __html: previewHtml(h.text) }}
+                    />
+                  ) : (
+                    <pre className="sq-item-sql">{previewText(h.text)}</pre>
+                  )}
                 </div>
-                <pre
-                  className="sq-item-sql"
-                  dangerouslySetInnerHTML={{ __html: previewHtml(h.sql) }}
-                />
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </aside>

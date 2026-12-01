@@ -23,7 +23,10 @@ import { TerminalPanel } from "../../../console/components/TerminalPanel";
 import { shellLabel, usePanelStore } from "../../../console/state";
 import { useWorkspacesStore } from "../../../workspaces/state";
 import { useScopeWorkspaces } from "../../../workspaces/scopes";
-import type { Workspace } from "../../../workspaces/types";
+import type { HistoryEntry, Workspace } from "../../../workspaces/types";
+import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
+import { pipelinePayloadOf } from "../history";
 import { mongoListCollections, mongoListDatabases, type CollectionDescriptor } from "../api";
 import { MongoCollectionTab, type MongoTab } from "./MongoCollectionTab";
 import { MongoDashboard } from "./MongoDashboard";
@@ -289,6 +292,25 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
       setAiOpen(hostKey(workspace.id), false);
     },
   };
+  // A pipeline from the run history reopens as a new Aggregation tab, on its
+  // own database (switching to it first, which resets the tabs like any db
+  // switch). Without a usable payload the drawer falls back to mongosh, whose
+  // syntax the entry's text already is.
+  const loadHistoryTab = (entry: HistoryEntry): boolean => {
+    const p = pipelinePayloadOf(entry);
+    if (!p) return false;
+    if (p.db && p.db !== db) switchDb(p.db);
+    const tab: MongoPipelineTabState = {
+      id: nextId("pipeline"),
+      kind: "pipeline",
+      title: "Aggregation · " + p.coll,
+      coll: p.coll,
+      stages: p.stages,
+    };
+    setTabs((ts) => [...ts, tab]);
+    setActiveId(tab.id);
+    return true;
+  };
   const toggleShell = () => togglePanel(workspace.id, termLabel);
   const updateTab = (id: string, patch: Partial<Tab>) =>
     setTabs((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Tab) : t)));
@@ -444,6 +466,7 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
               <Icon name="terminal" size={15} />
               <span>mongosh</span>
             </button>
+            <HistoryToolButton workspaceId={workspace.id} />
             {/* Icon-only, immediately after mongosh — the slot the SQL, Redis
                 and Cassandra tab bars give their processes toggle. */}
             <button
@@ -461,6 +484,7 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
 
         <div className="tab-content">
           <AiWorkspaceHost workspace={workspace} scope={db} altAction={aggregateAction} />
+          <NoSqlHistoryDrawer workspace={workspace} onLoadTab={loadHistoryTab} />
           {tabs.map((tab) => (
             <div key={tab.id} style={{ display: tab.id === activeId ? "contents" : "none" }}>
               {tab.kind === "dashboard" ? (
@@ -488,6 +512,7 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
                 />
               ) : tab.kind === "pipeline" ? (
                 <MongoPipelineTab
+                  workspaceId={workspace.id}
                   tab={tab as MongoPipelineTabState}
                   db={db}
                   handleId={handleId}

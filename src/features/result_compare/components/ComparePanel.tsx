@@ -23,7 +23,8 @@ import { Icon } from "../../../shared/ui/Icon";
 import { highlightSql } from "../../browse/shared/highlightSql";
 import { CellContent } from "../../browse/shared/components/GridCell";
 import { maskSql, useMask } from "../../masking/state";
-import type { SqlHistoryEntry } from "../../workspaces/types";
+import { sourceOf } from "../../workspaces/history";
+import type { HistoryEntry } from "../../workspaces/types";
 import { compareCancel, compareRun, type Refusal, type SideOutcome } from "../api";
 import {
   MAX_ROWS,
@@ -169,7 +170,7 @@ export function ComparePanel({
   handleId: string;
   schemaName: string;
   /** The workspace's run history, newest first. */
-  history: SqlHistoryEntry[];
+  history: HistoryEntry[];
   /** The results area's minimise button, shared with the other views. */
   minBtn: ReactNode;
   resultsMin: boolean;
@@ -183,11 +184,16 @@ export function ComparePanel({
   const [cands] = useState(() =>
     history
       .filter(
-        (h) => h.ok && stmtOf(h.sql) !== "" && stmtOf(h.sql) !== stmtA && refusalOf(h.sql) === null,
+        (h) =>
+          sourceOf(h) === "sql" &&
+          h.ok &&
+          stmtOf(h.text) !== "" &&
+          stmtOf(h.text) !== stmtA &&
+          refusalOf(h.text) === null,
       )
       .slice(0, MAX_SOURCES),
   );
-  const [sqlB, setSqlB] = useState(cands[0]?.sql ?? "");
+  const [sqlB, setSqlB] = useState(cands[0]?.text ?? "");
   const [src, setSrc] = useState(cands[0] ? "0" : "write");
   const [run, setRun] = useState<Run | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
@@ -314,7 +320,7 @@ export function ComparePanel({
   const stale = run !== null && (run.sqlA !== stmtOf(stmtA) || run.sqlB !== stmtOf(sqlB));
   const pick = (v: string) => {
     setSrc(v);
-    if (v !== "write") setSqlB(cands[+v]?.sql ?? "");
+    if (v !== "write") setSqlB(cands[+v]?.text ?? "");
   };
   const toggleKey = (c: string) =>
     setKey((k) => (k.includes(c) ? k.filter((x) => x !== c) : [...k, c]));
@@ -422,7 +428,7 @@ export function ComparePanel({
                     <option key={i} value={String(i)}>
                       {(i === 0 ? t("compare.b.previous") : t("compare.b.history")) +
                         " · " +
-                        h.sql.replace(/\s+/g, " ").slice(0, SOURCE_CHARS)}
+                        h.text.replace(/\s+/g, " ").slice(0, SOURCE_CHARS)}
                     </option>
                   ))}
                   <option value="write">{t("compare.b.write")}</option>

@@ -31,7 +31,7 @@ import { ObjectExplorer } from "../../db_objects/components/ObjectExplorer";
 import { TableOverview } from "../../browse/sql/components/TableOverview";
 import { useWorkspacesStore } from "../state";
 import { useTabMetaStore } from "../tabMeta";
-import type { SqlHistoryEntry, Tab, Workspace } from "../types";
+import type { HistoryEntry, Tab, Workspace } from "../types";
 import { selectedSchema, unsavedSummary, unsavedTabIds } from "../types";
 import { tabLabels } from "../tabLabels";
 import { applyParams } from "../sqlParams";
@@ -386,13 +386,13 @@ export function WorkspaceContent({ workspace }: { workspace: Workspace }) {
   // A history entry's SQL is already RESOLVED (parameters were substituted
   // before the run), so it carries no declarations and no values — any the
   // target tab had described a different buffer and are cleared with it.
-  const loadHistoryEntry = (entry: SqlHistoryEntry) => {
+  const loadHistoryEntry = (entry: HistoryEntry) => {
     if (activeTab?.kind === "sql") {
-      setSqlText(activeTab.id, entry.sql);
+      setSqlText(activeTab.id, entry.text);
       setSqlSavedLink(activeTab.id, null);
       setSqlParams(activeTab.id, {});
       setSqlParamDefs(activeTab.id, []);
-    } else openSqlTabWith(entry.sql);
+    } else openSqlTabWith(entry.text);
     setHistoryOpen(false);
   };
 

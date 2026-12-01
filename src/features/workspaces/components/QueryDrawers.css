@@ -213,6 +213,29 @@
   background: #e06c7518;
 }
 
+/* History rows: where the run happened (a db / table / keyspace) and, outside
+   SQL, which surface ran it. Both stay small so the status keeps the eye. */
+.sq-item-target {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+
+.sq-item-src {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+}
+
 .sq-item-sql {
   margin: 7px 0 0;
   font-family: var(--mono);

@@ -26,6 +26,8 @@ import {
   type TableDescriptor,
 } from "../api";
 import { attributeUnion, itemKeyOf } from "../helpers";
+import { dynamoQueryText, type DynamoQueryPayload, type DynamoQuerySeed } from "../history";
+import { recordRun } from "../../../query_history/record";
 import { DynamoDeleteModal } from "./DynamoDeleteModal";
 import { DynamoItemGrid } from "./DynamoItemGrid";
 import { DynamoItemDrawer } from "./DynamoItemDrawer";
@@ -36,8 +38,12 @@ const PAGE_SIZES = [25, 50, 100, 200, 500];
 type Mode = "scan" | "query" | "structure";
 
 interface DynamoTableTabProps {
+  /** The workspace whose run history records this tab's Query runs. */
+  workspaceId: string;
   table: TableDescriptor;
   handleId: string;
+  /** Query-bar inputs the tab opens with (a run-history entry loaded back). */
+  seed?: DynamoQuerySeed;
   isProduction: boolean;
   mode: Mode;
   onModeChange: (mode: Mode) => void;
@@ -58,8 +64,10 @@ interface DynamoTableTabProps {
 }
 
 export function DynamoTableTab({
+  workspaceId,
   table,
   handleId,
+  seed,
   isProduction,
   mode,
   onModeChange,
@@ -81,11 +89,12 @@ export function DynamoTableTab({
   const [projOpen, setProjOpen] = useState(false);
   const [knownCols, setKnownCols] = useState<string[]>([]);
   const projectionRef = useRef("");
-  const [pkVal, setPkVal] = useState("");
-  const [skVal, setSkVal] = useState("");
-  const [skVal2, setSkVal2] = useState("");
-  const [skOp, setSkOp] = useState<SortKeyOp>("begins_with");
-  const [useIndex, setUseIndex] = useState("");
+  // Seeded once, at mount, when the tab was opened from the run history.
+  const [pkVal, setPkVal] = useState(seed?.pk ?? "");
+  const [skVal, setSkVal] = useState(seed?.sk ?? "");
+  const [skVal2, setSkVal2] = useState(seed?.sk2 ?? "");
+  const [skOp, setSkOp] = useState<SortKeyOp>(seed?.skOp ?? "begins_with");
+  const [useIndex, setUseIndex] = useState(seed?.index ?? "");
   const [result, setResult] = useState<ItemPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -239,12 +248,14 @@ export function DynamoTableTab({
   }, [actionsOpen]);
 
   // Fetch one page at `idx` starting from `startToken`, for the given source.
+  // Resolves with what happened — the item count, or the error shown — so a
+  // fresh Query can be recorded in the run history (paging is not recorded).
   const fetchAt = useCallback(
     async (
       idx: number,
       startToken: string | undefined,
       src: { kind: "scan" | "query"; query: QueryRequest | null },
-    ) => {
+    ): Promise<{ count: number } | { error: string }> => {
       setLoading(true);
       setError(null);
       setSelected(new Set());
@@ -274,13 +285,14 @@ export function DynamoTableTab({
           for (const it of page.items) for (const k of Object.keys(it)) s.add(k);
           return s.size === prev.length ? prev : [...s];
         });
+        return { count: page.items.length };
       } catch (e) {
-        setError(
-          isAppErrorPayload(e)
-            ? e.message
-            : tr(src.kind === "scan" ? "dyn.tt.scanNeedApp" : "dyn.tt.queryNeedApp"),
-        );
+        const message = isAppErrorPayload(e)
+          ? e.message
+          : tr(src.kind === "scan" ? "dyn.tt.scanNeedApp" : "dyn.tt.queryNeedApp");
+        setError(message);
         setResult(null);
+        return { error: message };
       } finally {
         setLoading(false);
       }
@@ -331,7 +343,30 @@ export function DynamoTableTab({
       : t.keySchema.pk;
     setShownQuery(keyName + " = " + JSON.stringify(pkVal.trim()));
     setTokens([undefined]);
-    void fetchAt(0, undefined, sourceRef.current);
+    // The run history keeps the bar's inputs as typed, so loading the entry
+    // back refills the bar rather than the frozen request.
+    const index = useIndex ? t.gsis.concat(t.lsis).find((i) => i.name === useIndex) : undefined;
+    const runSeed: DynamoQuerySeed = {
+      pk: query.pkValue,
+      ...(query.skValue ? { sk: query.skValue, skOp } : {}),
+      ...(query.skValue2 ? { sk2: query.skValue2 } : {}),
+      ...(useIndex ? { index: useIndex } : {}),
+    };
+    const payload: DynamoQueryPayload = { table: t.name, seed: runSeed };
+    const text = dynamoQueryText(
+      t.name,
+      index ? { pk: index.pk, sk: index.sk } : t.keySchema,
+      runSeed,
+    );
+    void fetchAt(0, undefined, sourceRef.current).then((outcome) =>
+      recordRun(workspaceId, {
+        text,
+        source: "dynamo-query",
+        target: t.name,
+        payload,
+        ...("error" in outcome ? { error: outcome.error } : { rowCount: outcome.count }),
+      }),
+    );
   };
 
   // Change the page size and re-run the current source from page 0 (the old

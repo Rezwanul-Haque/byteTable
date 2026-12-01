@@ -113,6 +113,14 @@ export function RedisCommandPalette(props: RedisCommandPaletteProps) {
       hint: "⌘T",
       run: () => openPanel(workspaceId, shellLabel("redis")),
     };
+    // The workspace run history (NoSqlHistoryDrawer claims the command).
+    const history: PaletteCommand = {
+      id: "query-history",
+      icon: "history",
+      label: t("menu.query.history"),
+      hint: t("ws.palette.historyHint"),
+      run: () => emitCmd("query-history"),
+    };
     const sidebar: PaletteCommand = {
       id: "toggle-sidebar",
       icon: "left_panel_close",
@@ -171,7 +179,18 @@ export function RedisCommandPalette(props: RedisCommandPaletteProps) {
       hint: workspaceName,
       run: onCloseWorkspace,
     };
-    return [...keyCmds, cli, sidebar, dash, clients, kickIdle, ...dbCmds, newConnection, close];
+    return [
+      ...keyCmds,
+      cli,
+      history,
+      sidebar,
+      dash,
+      clients,
+      kickIdle,
+      ...dbCmds,
+      newConnection,
+      close,
+    ];
   }, [
     sampleKeys,
     cluster,

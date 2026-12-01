@@ -20,7 +20,10 @@ import { Icon } from "../../../../shared/ui/Icon";
 import { useTabMenu } from "../../../../shared/hooks/useTabMenu";
 import { useWorkspacesStore } from "../../../workspaces/state";
 import { useAutoRefresh } from "../../../settings/hooks/useAutoRefresh";
-import type { Workspace } from "../../../workspaces/types";
+import type { HistoryEntry, Workspace } from "../../../workspaces/types";
+import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
+import { dynamoQueryPayloadOf } from "../history";
 import {
   dynamoDescribeTable,
   dynamoListTableNames,
@@ -232,6 +235,25 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
     // for the tab the user just asked for.
     setPickTableFor(tab.id);
   };
+  // A Query from the run history reopens as a new Query tab on its table with
+  // the bar refilled — not run: a Query is billed, so running stays the
+  // user's call. A table that is gone shows the tab's usual empty state.
+  const loadHistoryTab = (entry: HistoryEntry): boolean => {
+    const p = dynamoQueryPayloadOf(entry);
+    if (!p) return false;
+    const n = peekTabs().filter((t) => t.kind === "query").length + 1;
+    const tab: Tab = {
+      id: nextId(),
+      kind: "query",
+      title: `Query ${n}`,
+      mode: "query",
+      table: p.table,
+      seed: p,
+    };
+    setTabs((ts) => [...ts, tab]);
+    setActiveId(tab.id);
+    return true;
+  };
   const openSingleton = (kind: "dashboard" | "map", title: string) => {
     // Fresh store state, like the other openers: `tabs` is this render's copy,
     // so two opens in the same tick would both miss the existing tab and stack
@@ -391,12 +413,14 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
               <Icon name="terminal" size={15} />
               <span>PartiQL</span>
             </button>
+            <HistoryToolButton workspaceId={workspace.id} className="ddb-tabbar-tool" />
           </div>
           {tabMenu.element}
         </div>
 
         <div className="ddb-tab-content">
           <AiWorkspaceHost workspace={workspace} scope={""} />
+          <NoSqlHistoryDrawer workspace={workspace} onLoadTab={loadHistoryTab} />
           {tabs.map((t) => (
             <div key={t.id} style={{ display: t.id === activeId ? "contents" : "none" }}>
               {t.kind === "dashboard" ? (
@@ -410,6 +434,8 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
                 <DynamoSchemaMap handleId={handleId} tables={tables} onOpenTable={openTable} />
               ) : t.kind === "query" ? (
                 <DynamoQueryTab
+                  workspaceId={workspace.id}
+                  seed={t.seed && t.seed.table === t.table ? t.seed.seed : undefined}
                   tables={tables}
                   handleId={handleId}
                   isProduction={isProduction}
@@ -430,6 +456,7 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
                 />
               ) : t.table && descOf(t.table) ? (
                 <DynamoTableTab
+                  workspaceId={workspace.id}
                   table={descOf(t.table) as TableDescriptor}
                   handleId={handleId}
                   isProduction={isProduction}

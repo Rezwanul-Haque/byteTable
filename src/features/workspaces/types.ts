@@ -163,14 +163,35 @@ export interface WorkspaceConnection {
 export type TableTabMode = "data" | "structure";
 
 /**
- * One entry in a workspace's run history (M6, spec §3.7): the executed SQL,
- * whether it succeeded, and outcome details. Newest-first, deduplicated by
- * `sql`, capped by the `sqlHistoryMax` setting. Clicking an entry reloads its
- * SQL into the editor.
+ * Where a history entry was run from. `sql` is the SQL editor (and the meaning
+ * of an absent `source`, so sessions saved before NoSQL history load as SQL);
+ * `shell` is any docked console (mongosh, cqlsh, redis-cli, PartiQL, the
+ * Typesense HTTP shell); the rest are the NoSQL workspaces' query tabs.
  */
-export interface SqlHistoryEntry {
-  /** The executed SQL (trimmed), the dedup key. */
-  sql: string;
+export type HistorySource =
+  | "sql"
+  | "shell"
+  | "mongo-pipeline"
+  | "dynamo-query"
+  | "cql-tab"
+  | "ts-search";
+
+/**
+ * One entry in a workspace's run history (M6, spec §3.7): what was run, where
+ * from, whether it succeeded, and outcome details. Newest-first, deduplicated
+ * by `source` + `text`, capped by the `sqlHistoryMax` setting. Clicking an
+ * entry puts it back where it came from (never runs it).
+ */
+export interface HistoryEntry {
+  /** What was run (trimmed): the statement or command as typed, or a readable
+   *  one-liner for a structured tab. Shown, searched, and half the dedup key. */
+  text: string;
+  /** Where it ran; absent = `"sql"`. */
+  source?: HistorySource;
+  /** Short context label — `shop.orders`, `db0`, a keyspace. Display only. */
+  target?: string;
+  /** What the source needs to restore the entry; opaque to the drawer. */
+  payload?: unknown;
   /** True when the run succeeded. */
   ok: boolean;
   /** Row count on success (absent for write statements / failures). */
@@ -221,7 +242,7 @@ export interface SqlTabState {
    * session saved by an earlier build is restored, which folds it into the
    * workspace list; nothing writes it.
    */
-  history?: SqlHistoryEntry[];
+  history?: HistoryEntry[];
   /** Editor-pane height (px) from the editor/results splitter; null = CSS
    *  default (38%). Per-tab so each query keeps its own split. */
   editorHeight: number | null;
@@ -428,11 +449,11 @@ export interface WorkspaceUiState {
   tabs?: Tab[];
   /**
    * Run history for the whole workspace: every statement executed against this
-   * connection, newest-first, deduped by SQL, capped by `sqlHistoryMax` (see
+   * connection, newest-first, deduped by source + text, capped by `sqlHistoryMax` (see
    * `SQL_HISTORY_DEFAULT`). Workspace-scoped on purpose — it answers "what have
    * I been running here", which outlives any single tab.
    */
-  history?: SqlHistoryEntry[];
+  history?: HistoryEntry[];
   /**
    * The focused tab's id, or null when no tab is open. Always references a
    * tab in `tabs` (or null) — the store maintains this invariant on close.

@@ -33,7 +33,10 @@ import { TerminalPanel } from "../../../console/components/TerminalPanel";
 import { shellLabel, usePanelStore } from "../../../console/state";
 import { useAutoRefresh } from "../../../settings/hooks/useAutoRefresh";
 import { useWorkspacesStore } from "../../../workspaces/state";
-import type { Workspace } from "../../../workspaces/types";
+import type { HistoryEntry, Workspace } from "../../../workspaces/types";
+import { NoSqlHistoryDrawer } from "../../../query_history/components/NoSqlHistoryDrawer";
+import { HistoryToolButton } from "../../../query_history/components/HistoryToolButton";
+import { tsSearchPayloadOf } from "../history";
 import {
   typesenseAliases,
   typesenseAnalytics,
@@ -258,6 +261,16 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
     setActiveId(tab.id);
   };
 
+  // A search from the run history reopens its collection's search tab with
+  // the query refilled (filters and sort are in the entry's text, not
+  // restored). The playground searches as soon as the query lands.
+  const loadHistoryTab = (entry: HistoryEntry): boolean => {
+    const p = tsSearchPayloadOf(entry);
+    if (!p) return false;
+    openSearch(p.coll, p.q);
+    return true;
+  };
+
   const openSection = (kind: TsSectionKind, target?: string) => {
     if (target && target !== coll) setColl(target);
     const existing = peekTabs().find((t) => t.kind === kind);
@@ -437,12 +450,14 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
               <Icon name="terminal" size={15} />
               <span>{t("tsx.sidebar.httpConsole")}</span>
             </button>
+            <HistoryToolButton workspaceId={workspace.id} />
           </div>
           {tabMenu.element}
         </div>
 
         <div className="tab-content">
           <AiWorkspaceHost workspace={workspace} scope={""} />
+          <NoSqlHistoryDrawer workspace={workspace} onLoadTab={loadHistoryTab} />
           {error ? (
             <div className="ts-empty">
               <Icon name="error" size={26} style={{ color: "var(--danger)" }} />
@@ -485,6 +500,7 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
                   <TsKeysTab handleId={handleId} adminKey={adminKey} aliases={aliases} />
                 ) : (
                   <TsSearchTab
+                    workspaceId={workspace.id}
                     handleId={handleId}
                     collection={collections.find((c) => c.name === t.coll) ?? null}
                     seedQuery={t.seedQuery}

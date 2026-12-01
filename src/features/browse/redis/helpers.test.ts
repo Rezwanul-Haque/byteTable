@@ -6,7 +6,14 @@
 
 import { describe, expect, it } from "vitest";
 
-import { buildNamespaceTree, countLeaves, humanTTL, mergeKeys } from "./helpers";
+import {
+  buildNamespaceTree,
+  carriesSecret,
+  countLeaves,
+  humanTTL,
+  mergeKeys,
+  tokenizeCommand,
+} from "./helpers";
 import type { KeyEntry } from "./api";
 
 const key = (name: string, ttl = -1): KeyEntry => ({ name, keyType: "string", ttl });
@@ -63,5 +70,29 @@ describe("humanTTL", () => {
     expect(humanTTL(120)).toBe("2m");
     expect(humanTTL(7200)).toBe("2h");
     expect(humanTTL(172800)).toBe("2d");
+  });
+});
+
+describe("carriesSecret", () => {
+  const secret = (line: string) => carriesSecret(tokenizeCommand(line));
+
+  it("flags commands that carry a credential", () => {
+    expect(secret("AUTH hunter2")).toBe(true);
+    expect(secret("auth default hunter2")).toBe(true);
+    expect(secret("HELLO 3 AUTH default hunter2")).toBe(true);
+    expect(secret("MIGRATE host 6379 k 0 5000 AUTH hunter2")).toBe(true);
+    expect(secret("ACL SETUSER alice on >hunter2")).toBe(true);
+    expect(secret("CONFIG SET requirepass hunter2")).toBe(true);
+    expect(secret("config set maxmemory 1gb masterauth hunter2")).toBe(true);
+  });
+
+  it("leaves ordinary commands alone", () => {
+    expect(secret("GET user:1")).toBe(false);
+    expect(secret("HELLO 3")).toBe(false);
+    expect(secret("CONFIG GET requirepass")).toBe(false);
+    expect(secret("CONFIG SET maxmemory 1gb")).toBe(false);
+    // A VALUE that happens to spell a parameter name is not the parameter.
+    expect(secret("CONFIG SET appendonly requirepass")).toBe(false);
+    expect(secret("SET auth hunter2")).toBe(false);
   });
 });

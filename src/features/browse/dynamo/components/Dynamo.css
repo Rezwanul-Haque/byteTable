@@ -299,6 +299,12 @@
   background: var(--bg1);
   color: var(--text);
 }
+/* A toggle whose panel is open (the run-history drawer) — the accent tint the
+   shared `.tabbar-tool.active` gives the other engines' bars. */
+.ddb-tabbar-tool.active {
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 12%, var(--bg2));
+}
 .ddb-tab-content {
   flex: 1;
   min-height: 0;

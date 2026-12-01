@@ -405,9 +405,12 @@ export function buildMenus(m: MenuCtx): Menu[] {
           run: () => emitCmd("saved-queries"),
         },
         {
+          // Every workspace with a query surface keeps a run history: the SQL
+          // editor, and the NoSQL shells + query tabs (which all dock a
+          // terminal). The data-file viewer has neither.
           id: "query-history",
           label: t("menu.query.history"),
-          enabled: isSql,
+          enabled: isSql || hasTerminal,
           run: () => emitCmd("query-history"),
         },
         {

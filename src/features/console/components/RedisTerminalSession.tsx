@@ -32,12 +32,14 @@ import { appErrorMessage } from "../../../shared/api/error";
 import { useT } from "../../../shared/i18n/useT";
 import { kvCommand } from "../../browse/redis/api";
 import {
+  carriesSecret,
   formatReply,
   isDestructiveCommand,
   isMutatingCommand,
   tokenizeCommand,
 } from "../../browse/redis/helpers";
 import { useRedisBrowseStore } from "../../browse/redis/state";
+import { recordRun } from "../../query_history/record";
 import type { Workspace } from "../../workspaces/types";
 import { usePendingInput, usePanelStore, type TermLine, type TermSession } from "../state";
 import { focusPromptUnlessSelecting } from "../terminalBody";
@@ -149,10 +151,23 @@ export function RedisTerminalSession({ workspace, session, embedded }: RedisTerm
   // the caller. Pushes the formatted reply when the awaited call resolves, bumps
   // the version after a non-error mutating command, and updates the shared
   // dbIndex on a successful SELECT.
-  const exec = (tokens: string[], db: number) => {
+  const exec = (tokens: string[], db: number, raw: string) => {
     setRunning(true);
+    // For the workspace run history, once the reply is in. A command carrying
+    // a credential is never recorded — the history is persisted.
+    const record = (error?: string) => {
+      if (carriesSecret(tokens)) return;
+      recordRun(wsId, {
+        text: raw,
+        source: "shell",
+        target: "db" + db,
+        payload: { db },
+        ...(error !== undefined ? { error } : {}),
+      });
+    };
     kvCommand(handleId, db, tokens)
       .then((rep) => {
+        record(rep.kind === "error" ? rep.value : undefined);
         appendLines(formatReply(rep));
         if (rep.kind !== "error") {
           const cmd = (tokens[0] ?? "").toUpperCase();
@@ -167,12 +182,9 @@ export function RedisTerminalSession({ workspace, session, embedded }: RedisTerm
         }
       })
       .catch((e: unknown) => {
-        appendLines([
-          {
-            cls: "cli-error",
-            text: "(error) " + appErrorMessage(e, t("term.redis.commandFailed")),
-          },
-        ]);
+        const message = appErrorMessage(e, t("term.redis.commandFailed"));
+        record(message);
+        appendLines([{ cls: "cli-error", text: "(error) " + message }]);
       })
       .finally(() => {
         setRunning(false);
@@ -202,7 +214,7 @@ export function RedisTerminalSession({ workspace, session, embedded }: RedisTerm
       return;
     }
 
-    exec(tokens, dbIndex);
+    exec(tokens, dbIndex, cmd);
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -234,9 +246,9 @@ export function RedisTerminalSession({ workspace, session, embedded }: RedisTerm
 
   const confirmRun = () => {
     if (!confirm) return;
-    const { tokens } = confirm;
+    const { raw, tokens } = confirm;
     setConfirm(null);
-    exec(tokens, dbIndex);
+    exec(tokens, dbIndex, raw);
   };
 
   return (

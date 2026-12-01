@@ -19,6 +19,7 @@ import { typesenseRawHttp } from "../../browse/typesense/api";
 import { TsJson } from "../../browse/typesense/components/TsJson";
 import { helpText, parseConsoleCommand } from "../../browse/typesense/httpConsole";
 import { useTsTabsStore } from "../../browse/typesense/workspaceTabs";
+import { recordRun } from "../../query_history/record";
 import type { Workspace } from "../../workspaces/types";
 import type { TermSession } from "../state";
 import { recordHistory, usePendingInput } from "../state";
@@ -99,8 +100,16 @@ export function TypesenseHttpSession({
       return;
     }
 
+    const record = (error?: string) =>
+      recordRun(workspace.id, {
+        text: cmd,
+        source: "shell",
+        ...(error !== undefined ? { error } : {}),
+      });
+
     const parsed = parseConsoleCommand(cmd, collection);
     if (!parsed.ok) {
+      record(parsed.message);
       out([{ kind: "text", cls: "term-err", text: parsed.message }]);
       return;
     }
@@ -108,6 +117,7 @@ export function TypesenseHttpSession({
     setBusy(true);
     try {
       const response = await typesenseRawHttp(handleId, parsed.request);
+      record(response.status >= 400 ? "HTTP " + response.status : undefined);
       out([
         {
           kind: "text",
@@ -120,13 +130,9 @@ export function TypesenseHttpSession({
     } catch (e) {
       // A transport failure never reached the server, so there is no status to
       // print — say that rather than inventing one.
-      out([
-        {
-          kind: "text",
-          cls: "term-err",
-          text: isAppErrorPayload(e) ? e.message : "The request could not be sent.",
-        },
-      ]);
+      const message = isAppErrorPayload(e) ? e.message : "The request could not be sent.";
+      record(message);
+      out([{ kind: "text", cls: "term-err", text: message }]);
     } finally {
       setBusy(false);
     }

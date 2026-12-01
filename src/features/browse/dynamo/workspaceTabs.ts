@@ -7,12 +7,17 @@
 
 import { create } from "zustand";
 
+import type { DynamoQueryPayload } from "./history";
+
 export interface DynamoWorkspaceTab {
   id: string;
   kind: "dashboard" | "table" | "map" | "query";
   title: string;
   table?: string;
   mode?: "scan" | "query" | "structure";
+  /** A Query tab opened from the run history: the table it ran on and the bar
+   *  inputs to refill. Applied only while `table` is still that table. */
+  seed?: DynamoQueryPayload;
 }
 
 /**

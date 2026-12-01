@@ -10,7 +10,9 @@ import { Btn } from "../../../../shared/ui/Btn";
 import { Icon } from "../../../../shared/ui/Icon";
 import { Select } from "../../../../shared/ui/Select";
 import { useToast } from "../../../../shared/ui/toastContext";
+import { recordRun } from "../../../query_history/record";
 import { mongoAggregate, type AggregateResult, type MongoDoc } from "../api";
+import { pipelineHistoryText, type MongoPipelinePayload } from "../history";
 import { MongoDocGrid, MongoDocTree } from "./MongoValue";
 import { MongoDocModal } from "./MongoDocModal";
 import { MongoExplainPanel } from "./MongoExplainPanel";
@@ -33,6 +35,7 @@ export interface MongoPipelineTabState {
 }
 
 export function MongoPipelineTab({
+  workspaceId,
   tab,
   db,
   handleId,
@@ -40,6 +43,8 @@ export function MongoPipelineTab({
   isProduction,
   onUpdateTab,
 }: {
+  /** The workspace whose run history records this tab's runs. */
+  workspaceId: string;
   tab: MongoPipelineTabState;
   db: string;
   handleId: string;
@@ -74,13 +79,21 @@ export function MongoPipelineTab({
       setResult(null);
       return;
     }
+    // Recorded once the server has answered — a stage that does not parse never
+    // ran, so it is reported above and not recorded.
+    const payload: MongoPipelinePayload = { db, coll, stages };
+    const run = { text: pipelineHistoryText(coll, pipeline), source: "mongo-pipeline" as const };
+    const target = db + "." + coll;
     try {
       const r = await mongoAggregate(handleId, db, coll, pipeline);
       setResult(r);
       setError(null);
+      recordRun(workspaceId, { ...run, target, payload, rowCount: r.returned });
     } catch (e) {
-      setError(appErrorMessage(e, t("mongo.aggFailed")));
+      const message = appErrorMessage(e, t("mongo.aggFailed"));
+      setError(message);
       setResult(null);
+      recordRun(workspaceId, { ...run, target, payload, error: message });
     }
   };
 

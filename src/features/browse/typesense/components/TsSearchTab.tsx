@@ -34,6 +34,13 @@ import {
   type SearchHit,
   type SearchResponse,
 } from "../api";
+import {
+  isRecordableSearch,
+  SEARCH_SETTLE_MS,
+  tsSearchText,
+  type TsSearchPayload,
+} from "../history";
+import { recordRun } from "../../../query_history/record";
 import { tsCount, tsFmt } from "../format";
 import {
   buildFilterBy,
@@ -493,6 +500,8 @@ function TsWhyEmpty({
 // ---------------------------------------------------------------------------
 
 interface TsSearchTabProps {
+  /** The workspace whose run history records this tab's settled searches. */
+  workspaceId: string;
   handleId: string;
   collection: CollectionDescriptor | null;
   /** A query seeded from elsewhere (a curation rule, a popular query). */
@@ -506,6 +515,7 @@ interface TsSearchTabProps {
 }
 
 export function TsSearchTab({
+  workspaceId,
   handleId,
   collection,
   seedQuery,
@@ -704,6 +714,28 @@ export function TsSearchTab({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handleId, paramKey, page, hasCuration]);
+
+  // Record a SETTLED search in the run history: this one answered, and nothing
+  // has changed for SEARCH_SETTLE_MS. Any new result (typing, a page turn)
+  // restarts the wait, so one query's keystrokes are not each an entry, and a
+  // search re-run later moves to the top rather than repeating (deduped).
+  useEffect(() => {
+    if (!result || loading || !name || !isRecordableSearch(q, error !== null)) return;
+    const timer = window.setTimeout(() => {
+      const payload: TsSearchPayload = { coll: name, q: q.trim() };
+      recordRun(workspaceId, {
+        text: tsSearchText(name, { q: q.trim(), filterBy, sortBy }),
+        source: "ts-search",
+        target: name,
+        payload,
+        rowCount: result.found,
+      });
+    }, SEARCH_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+    // `paramKey` too: a change cancels the wait at once, before the debounced
+    // search for it even starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result, loading, error, paramKey]);
 
   // The empty-state diagnosis — only when there is a query AND nothing matched.
   useEffect(() => {

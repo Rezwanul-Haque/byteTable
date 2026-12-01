@@ -278,6 +278,30 @@ export function isDestructiveCommand(tokens: string[]): boolean {
   return false;
 }
 
+/** `CONFIG SET` parameters whose value is a credential. */
+const SECRET_CONFIG_PARAMS = new Set<string>(["REQUIREPASS", "MASTERAUTH", "MASTERUSER"]);
+
+/**
+ * Whether a tokenized command carries a credential, so it must never be
+ * written to the run history (which is persisted with the session): `AUTH`,
+ * `HELLO … AUTH`, `MIGRATE … AUTH|AUTH2`, `ACL SETUSER` (its `>password`
+ * rules), and `CONFIG SET` of a password parameter.
+ */
+export function carriesSecret(tokens: string[]): boolean {
+  const upper = tokens.map((t) => t.toUpperCase());
+  const cmd = upper[0] ?? "";
+  if (cmd === "AUTH") return true;
+  if (cmd === "HELLO" || cmd === "MIGRATE") {
+    return upper.slice(1).some((t) => t === "AUTH" || t === "AUTH2");
+  }
+  if (cmd === "ACL") return upper[1] === "SETUSER";
+  if (cmd === "CONFIG" && upper[1] === "SET") {
+    // CONFIG SET takes parameter/value pairs.
+    return upper.slice(2).some((t, i) => i % 2 === 0 && SECRET_CONFIG_PARAMS.has(t));
+  }
+  return false;
+}
+
 /**
  * Format a typed `RespReply` into colored log lines, mirroring redis-cli output
  * exactly (REDIS_SPEC §7 — ported from the prototype `formatReply`):

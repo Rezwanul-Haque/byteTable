@@ -14,6 +14,8 @@ import {
   type CassColumn,
   type NodeStatus,
 } from "../../browse/cassandra/api";
+import { cqlRowCount } from "../../browse/cassandra/history";
+import { recordRun } from "../../query_history/record";
 import type { Workspace } from "../../workspaces/types";
 import type { TermSession } from "../state";
 import { recordHistory, usePendingInput } from "../state";
@@ -94,9 +96,19 @@ export function CassandraShellSession({
       setLines([]);
       return;
     }
+    const ranIn = curKs;
+    const record = (outcome: { error?: string; rowCount?: number }) =>
+      recordRun(workspace.id, {
+        text: cmd,
+        source: "shell",
+        target: ranIn,
+        payload: { keyspace: ranIn },
+        ...outcome,
+      });
     if (low === "nodetool status") {
       try {
         const s = await cassClusterStatus(handleId);
+        record({});
         out([
           {
             cls: "term-meta",
@@ -105,12 +117,15 @@ export function CassandraShellSession({
           { kind: "nodes", nodes: s.nodes },
         ]);
       } catch (e) {
-        out([{ cls: "term-err", text: isAppErrorPayload(e) ? e.message : "nodetool failed" }]);
+        const error = isAppErrorPayload(e) ? e.message : "nodetool failed";
+        record({ error });
+        out([{ cls: "term-err", text: error }]);
       }
       return;
     }
     try {
       const r = await cassRunCql(handleId, curKs, cmd);
+      record({ rowCount: cqlRowCount(r) });
       if (r.kind === "use") {
         setCurKs(r.keyspace);
         out([{ cls: "term-meta", text: "now using " + r.keyspace }]);
@@ -128,12 +143,9 @@ export function CassandraShellSession({
         ]);
       }
     } catch (e) {
-      out([
-        {
-          cls: "term-err",
-          text: "InvalidRequest: " + (isAppErrorPayload(e) ? e.message : String(e)),
-        },
-      ]);
+      const error = isAppErrorPayload(e) ? e.message : String(e);
+      record({ error });
+      out([{ cls: "term-err", text: "InvalidRequest: " + error }]);
     }
   };
 

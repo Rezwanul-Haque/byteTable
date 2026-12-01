@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { appErrorMessage } from "../../../../shared/api/error";
 import { useT } from "../../../../shared/i18n/useT";
+import { recordRun } from "../../../query_history/record";
 import {
   mongoAggregate,
   mongoCount,
@@ -180,8 +181,21 @@ export function MongoShellTab({
     recordHistory(workspaceId, sessionId, cmd);
     setHi(-1);
     const low = cmd.toLowerCase();
+    // The run, for the workspace history (recorded in `finally`, once the
+    // outcome is known). Shell housekeeping — help, clearing — is not a run.
+    // `ranIn` is the db the command ran against: `use` changes `curDb`, so it
+    // is captured first.
+    const ranIn = curDb;
+    let record = true;
+    let failed: string | undefined;
+    let rowCount: number | undefined;
+    const fail = (text: string) => {
+      failed = text;
+      out([{ kind: "text", cls: "term-err", text }]);
+    };
     try {
       if (low === "help") {
+        record = false;
         out([
           {
             kind: "text",
@@ -192,6 +206,7 @@ export function MongoShellTab({
         return;
       }
       if (low === "cls" || low === "clear") {
+        record = false;
         patch(sessionId, { lines: [] });
         return;
       }
@@ -209,7 +224,7 @@ export function MongoShellTab({
           onUseDb(target);
           out([{ kind: "text", cls: "term-meta", text: "switched to db " + target }]);
         } else {
-          out([{ kind: "text", cls: "term-err", text: "database " + target + " not found" }]);
+          fail("database " + target + " not found");
         }
         return;
       }
@@ -254,6 +269,7 @@ export function MongoShellTab({
           }
           const shown = req.limit ?? 20;
           const r = await mongoFind(handleId, curDb, collName, req);
+          rowCount = r.returned;
           out([
             docsTable(r.docs),
             {
@@ -279,6 +295,7 @@ export function MongoShellTab({
         } else if (op === "aggregate") {
           const pipeline = (arg(0) as unknown[]) ?? [];
           const r = await mongoAggregate(handleId, curDb, collName, pipeline);
+          rowCount = r.returned;
           out([
             docsTable(r.docs),
             {
@@ -291,21 +308,25 @@ export function MongoShellTab({
           const idx = await mongoListIndexes(handleId, curDb, collName);
           out([{ kind: "json", text: mongoStringify(idx) }]);
         } else {
-          out([{ kind: "text", cls: "term-err", text: t("mongo.shell.unsupported", { op }) }]);
+          fail(t("mongo.shell.unsupported", { op }));
         }
         return;
       }
-      out([
-        {
-          kind: "text",
-          cls: "term-err",
-          text: "SyntaxError: try db.<collection>.find({…}) or 'help'",
-        },
-      ]);
+      fail("SyntaxError: try db.<collection>.find({…}) or 'help'");
     } catch (e) {
       // A local parse error says what's wrong; a backend one comes as an AppError.
-      const msg = e instanceof Error ? e.message : appErrorMessage(e, t("mongo.shell.cmdFail"));
-      out([{ kind: "text", cls: "term-err", text: msg }]);
+      fail(e instanceof Error ? e.message : appErrorMessage(e, t("mongo.shell.cmdFail")));
+    } finally {
+      if (record) {
+        recordRun(workspaceId, {
+          text: cmd,
+          source: "shell",
+          target: ranIn,
+          payload: { db: ranIn },
+          ...(failed !== undefined ? { error: failed } : {}),
+          ...(rowCount !== undefined ? { rowCount } : {}),
+        });
+      }
     }
   }
 

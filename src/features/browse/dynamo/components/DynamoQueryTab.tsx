@@ -8,9 +8,14 @@ import { useT } from "../../../../shared/i18n/useT";
 import { Icon } from "../../../../shared/ui/Icon";
 import { Select } from "../../../../shared/ui/Select";
 import type { TableDescriptor } from "../api";
+import type { DynamoQuerySeed } from "../history";
 import { DynamoTableTab } from "./DynamoTableTab";
 
 interface DynamoQueryTabProps {
+  /** The workspace whose run history records this tab's Query runs. */
+  workspaceId: string;
+  /** Query-bar inputs to open with (a run-history entry loaded back). */
+  seed?: DynamoQuerySeed;
   tables: TableDescriptor[];
   handleId: string;
   isProduction: boolean;
@@ -32,6 +37,8 @@ interface DynamoQueryTabProps {
 }
 
 export function DynamoQueryTab({
+  workspaceId,
+  seed,
   tables,
   handleId,
   isProduction,
@@ -80,6 +87,8 @@ export function DynamoQueryTab({
       {desc ? (
         <DynamoTableTab
           key={desc.name}
+          workspaceId={workspaceId}
+          seed={seed}
           table={desc}
           handleId={handleId}
           isProduction={isProduction}

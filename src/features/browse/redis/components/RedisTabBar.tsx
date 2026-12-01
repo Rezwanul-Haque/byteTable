@@ -55,6 +55,8 @@ interface RedisTabBarProps {
   onOpenClients: () => void;
   /** More tools, first in the right-hand group (the assistant's Ask). */
   extraTools?: ReactNode;
+  /** Tools placed right after Terminal (the run-history button). */
+  afterTerminal?: ReactNode;
 }
 
 export function RedisTabBar({
@@ -67,6 +69,7 @@ export function RedisTabBar({
   onToggleConsole,
   onOpenClients,
   extraTools,
+  afterTerminal,
 }: RedisTabBarProps) {
   const t = useT();
   const menu = useTabMenu({
@@ -158,6 +161,7 @@ export function RedisTabBar({
           <Icon name="terminal" size={15} />
           <span>{t("redis.terminal")}</span>
         </button>
+        {afterTerminal}
         {/* Icon-only, immediately after Terminal — the same slot the SQL,
             Mongo and Cassandra tab bars put their processes toggle in, so the
             shortcut and the muscle memory carry across engines. */}

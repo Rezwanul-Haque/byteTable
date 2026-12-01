@@ -866,7 +866,7 @@ export function SettingsModal({ tab: initialTab, onClose }: SettingsModalProps) 
                   app's ceiling (SQL_HISTORY_HARD_MAX). */}
               <SetRow
                 label="Query history size"
-                hint="Statements a workspace remembers — the oldest drops off"
+                hint="Statements and commands a workspace remembers — the oldest drops off"
               >
                 <SetSeg<number>
                   value={settings.sqlHistoryMax}

@@ -25,6 +25,14 @@ import {
   type TableDescriptor,
 } from "../api";
 import { baseType, cqlIsNumeric } from "../cqlTypes";
+import {
+  cassDeleteIfOn,
+  cassInsertIfOn,
+  cassUpdateIfOn,
+} from "../../../change_history/documentWrites";
+import { HistoryRowLink } from "../../../change_history/components/HistoryRowLink";
+import { recordsChanges, workspaceForHandle } from "../../../change_history/recording";
+import type { CellValue } from "../../../../shared/api/engine";
 
 type Row = Record<string, unknown>;
 
@@ -85,6 +93,9 @@ export function CassRowModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [busy, confirming, onClose]);
+
+  const historyWs = workspaceForHandle(handleId);
+  const historyConn = historyWs && recordsChanges(historyWs) ? historyWs.saved.id : null;
 
   const setField = (name: string, val: unknown) => {
     setDraft((d) => ({ ...d, [name]: val }));
@@ -194,14 +205,19 @@ export function CassRowModal({
         table.columns.forEach((c) => {
           out[c.name] = draft[c.name];
         });
-        await cassInsertRow(handleId, ks, table.name, out);
+        if (!(await cassInsertIfOn(handleId, ks, table.name, [out], "grid"))) {
+          await cassInsertRow(handleId, ks, table.name, out);
+        }
         toast(t("cass.row.insertApplied", { target: ks + "." + table.name }), "ok");
       } else {
         const set: Row = {};
         table.columns.forEach((c) => {
           if (!keyCols.has(c.name)) set[c.name] = draft[c.name];
         });
-        await cassUpdateRow(handleId, ks, table.name, keyMap(table, row), set);
+        const key = keyMap(table, row);
+        if (!(await cassUpdateIfOn(handleId, ks, table.name, [{ key, set }], "grid"))) {
+          await cassUpdateRow(handleId, ks, table.name, key, set);
+        }
         toast(t("cass.row.updateApplied", { target: ks + "." + table.name }), "ok");
       }
       onSaved();
@@ -220,7 +236,10 @@ export function CassRowModal({
     }
     setBusy(true);
     try {
-      await cassDeleteRow(handleId, ks, table.name, keyMap(table, row));
+      const key = keyMap(table, row);
+      if (!(await cassDeleteIfOn(handleId, ks, table.name, [key], "grid"))) {
+        await cassDeleteRow(handleId, ks, table.name, key);
+      }
       toast(t("cass.row.deleteApplied", { target: ks + "." + table.name }), "ok");
       onSaved();
       onClose();
@@ -244,7 +263,18 @@ export function CassRowModal({
             </span>
             {dirty ? <span className="ddb-edit-dot" title={t("cass.row.unsaved")} /> : null}
           </span>
-          <IconBtn icon="close" onClick={onClose} title={t("cass.row.close")} />
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {/* This row's entries in the Change history, when recording. */}
+            {historyConn && !isNew ? (
+              <HistoryRowLink
+                connectionId={historyConn}
+                table={table.name}
+                pk={[...keyCols]}
+                keyVal={[...keyCols].map((k) => row[k] as CellValue)}
+              />
+            ) : null}
+            <IconBtn icon="close" onClick={onClose} title={t("cass.row.close")} />
+          </span>
         </div>
         <div className="cass-row-form">
           {table.columns.map((c) => (

@@ -82,6 +82,8 @@ import "../../cassandra/components/Cassandra.css"; // .cass-dash-num / .cass-das
 import "../../../console/components/SqlTerminalTab.css"; // .rcli-* terminal chrome
 import "../../../console/components/TerminalPanel.css";
 import "./Typesense.css";
+import { HistoryStatusChip } from "../../../change_history/components/HistoryStatusChip";
+import { useHistoryStore } from "../../../change_history/state";
 
 const TAB_ICON: Record<string, string> = {
   search: "search",
@@ -161,6 +163,13 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
   const [error, setError] = useState<string | null>(null);
   // Bumped after a write so the document tab and the counts reload.
   const [reloadKey, setReloadKey] = useState(0);
+  // An undo / redo on this connection wrote documents back: reload them.
+  const applied = useHistoryStore((s) => s.applied);
+  useEffect(() => {
+    if (applied?.connectionId === workspace.saved.id) setReloadKey((k) => k + 1);
+    // Keyed on the nonce: each apply refreshes once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applied?.nonce]);
 
   /**
    * Load the collection list, honouring key scope.
@@ -656,6 +665,9 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
         <AiStatusChip
           conn={{ id: workspace.saved.id, env: workspace.saved.env, name: workspace.saved.name }}
         />
+        {/* Undoable changes on this connection, or "history paused" — opens
+            the Change history tab, as in the SQL status bar. */}
+        <HistoryStatusChip connectionId={workspace.saved.id} />
         {/* Data masking: the switch, in every workspace (as in SQL). */}
         <MaskStatusChip />
         <ResourceMeter />

@@ -369,3 +369,199 @@ pub fn history_recording(
 ) -> Result<bool, AppError> {
     history.store.is_recording(&connection_id)
 }
+
+/// Any engine: list a write typed in a shell or query tab (CQL, redis-cli, the
+/// Typesense HTTP console) that already ran — its text, and that it cannot be
+/// undone.
+#[tauri::command]
+pub fn history_note(
+    history: State<'_, HistoryState>,
+    connection_id: String,
+    statement: String,
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    super::dynamo::note_statement(&history.store, &connection_id, &statement, limits)
+}
+
+/// Cassandra: insert whole rows and record what each did.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn history_cassandra_insert(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    keyspace: String,
+    table: String,
+    rows: Vec<serde_json::Map<String, Value>>,
+    source: Source,
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "insert rows")
+        .await?;
+    super::cassandra::record_insert(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        &keyspace,
+        &table,
+        rows,
+        source,
+        limits,
+    )
+    .await
+}
+
+/// Cassandra: update one row's columns and record what it changed.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn history_cassandra_update(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    keyspace: String,
+    table: String,
+    updates: Vec<super::cassandra::RowUpdate>,
+    source: Source,
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "update rows")
+        .await?;
+    super::cassandra::record_update(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        &keyspace,
+        &table,
+        updates,
+        source,
+        limits,
+    )
+    .await
+}
+
+/// Cassandra: delete rows by full primary key and record each one removed.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn history_cassandra_delete(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    keyspace: String,
+    table: String,
+    keys: Vec<serde_json::Map<String, Value>>,
+    source: Source,
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "delete rows")
+        .await?;
+    super::cassandra::record_delete(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        &keyspace,
+        &table,
+        keys,
+        source,
+        limits,
+    )
+    .await
+}
+
+/// Redis: run one key-viewer edit and record what it did to each key.
+#[tauri::command]
+pub async fn history_redis_edit(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    db: u8,
+    edit: super::redis::KvEdit,
+    limits: Limits,
+) -> Result<super::redis::KvEditOutcome, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "edit keys")
+        .await?;
+    super::redis::record_edit(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        db,
+        edit,
+        limits,
+    )
+    .await
+}
+
+/// Typesense: upsert documents and record what each replaced.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn history_typesense_upsert(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    collection: String,
+    docs: Vec<Value>,
+    source: Source,
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "write documents")
+        .await?;
+    super::typesense::record_upsert(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        &collection,
+        docs,
+        source,
+        limits,
+    )
+    .await
+}
+
+/// Typesense: delete documents by id and record each one removed.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn history_typesense_delete(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    collection: String,
+    ids: Vec<String>,
+    source: Source,
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "delete documents")
+        .await?;
+    super::typesense::record_delete(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        &collection,
+        ids,
+        source,
+        limits,
+    )
+    .await
+}

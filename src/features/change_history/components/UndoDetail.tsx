@@ -5,6 +5,7 @@
 import { maskShow, maskSql, useMask } from "../../masking/state";
 import { useEffect, useState } from "react";
 
+import { isAppErrorPayload } from "../../../shared/api/error";
 import { fmtNumber } from "../../../shared/i18n";
 import { useT } from "../../../shared/i18n/useT";
 import { normalizeEnv } from "../../../shared/types";
@@ -32,6 +33,11 @@ const summaryOf = (e: Entry) => ({
   undone: e.undone.length,
   tables: [...new Set([...e.changes.map((c) => c.table), ...e.tables])],
 });
+
+/** An error as a sentence: a backend error is an object with a message, which
+ *  `String()` would print as "[object Object]". */
+const errText = (err: unknown): string =>
+  isAppErrorPayload(err) ? err.message : err instanceof Error ? err.message : String(err);
 
 export function UndoDetail({ workspace, id }: { workspace: Workspace; id: string }) {
   const t = useT();
@@ -65,7 +71,7 @@ export function UndoDetail({ workspace, id }: { workspace: Workspace; id: string
         const v = e && !e.cant ? await historyCheck(workspace.handleId, id) : null;
         if (live) setView(v);
       } catch (err) {
-        if (live) setError(String(err));
+        if (live) setError(errText(err));
       }
     })();
     return () => {
@@ -125,7 +131,7 @@ export function UndoDetail({ workspace, id }: { workspace: Workspace; id: string
       }
       bump();
     } catch (err) {
-      toast(String(err), "err");
+      toast(errText(err), "err");
     } finally {
       setBusy(false);
     }
@@ -169,7 +175,16 @@ export function UndoDetail({ workspace, id }: { workspace: Workspace; id: string
 
       {view && !view.atomic && view.statements.length ? (
         <div className="ul-note" role="note">
-          <Icon name="info" size={15} /> {t("history.detail.notAtomic")}
+          <Icon name="info" size={15} />{" "}
+          {t(
+            workspace.info.engine === "cassandra"
+              ? "history.detail.notAtomic.cassandra"
+              : workspace.info.engine === "redis"
+                ? "history.detail.notAtomic.redis"
+                : workspace.info.engine === "typesense"
+                  ? "history.detail.notAtomic.typesense"
+                  : "history.detail.notAtomic",
+          )}
         </div>
       ) : null}
 

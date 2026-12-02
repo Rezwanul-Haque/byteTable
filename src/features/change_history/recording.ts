@@ -16,13 +16,17 @@ import {
 } from "./api";
 import { useHistoryStore } from "./state";
 
+/** The non-SQL engines whose editor writes the change history records. */
+const RECORDING_ENGINES = new Set(["dynamodb", "mongodb", "cassandra", "redis", "typesense"]);
+
 /**
  * Whether a workspace's changes CAN be recorded: a SQL workspace (not a CSV
- * file's scratch database), DynamoDB, or MongoDB.
+ * file's scratch database), or one of the document / key-value / search
+ * engines above.
  */
 export function recordsChanges(ws: Workspace): boolean {
   if (ws.kind === "sql") return !isDataFileWorkspace(ws);
-  return ws.info.engine === "dynamodb" || ws.info.engine === "mongodb";
+  return RECORDING_ENGINES.has(ws.info.engine);
 }
 
 /**

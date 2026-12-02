@@ -17,6 +17,7 @@ import { baseType } from "./cqlTypes";
 // Non-render module: pull in the module-level translator. Aliased as `tr`
 // because several functions here name a `TableDescriptor` parameter `t`.
 import { t as tr } from "../../../shared/i18n";
+import { cassInsertIfOn } from "../../change_history/documentWrites";
 
 export type ExportFormat = "cql" | "json" | "csv";
 export type ExportMode = "both" | "schema" | "data";
@@ -357,6 +358,12 @@ export async function applyImport(
   rows: Row[],
   onProg: ProgressFn,
 ): Promise<number> {
+  // Recording: one entry for the whole import, written in one go (the
+  // progress bar jumps), like the DynamoDB and MongoDB imports.
+  if (await cassInsertIfOn(handleId, ks, table, rows, "grid")) {
+    onProg(1, rows.length, rows.length, table);
+    return rows.length;
+  }
   let done = 0;
   for (const row of rows) {
     await cassInsertRow(handleId, ks, table, row);

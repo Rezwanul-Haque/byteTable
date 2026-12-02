@@ -213,6 +213,154 @@ export function historyMongoDelete(
   return invoke("history_mongo_delete", { handleId, connectionId, db, coll, ids, source, limits });
 }
 
+/** List a write typed in a shell or query tab that already ran (any engine;
+ *  not undoable). */
+export function historyNote(
+  connectionId: string,
+  statement: string,
+  limits: Limits,
+): Promise<string | null> {
+  return invoke("history_note", { connectionId, statement, limits });
+}
+
+/** Cassandra: a row, column → value (a full primary key, or a whole row). */
+export type CassRowMap = Record<string, unknown>;
+
+export function historyCassandraInsert(
+  handleId: string,
+  connectionId: string,
+  keyspace: string,
+  table: string,
+  rows: CassRowMap[],
+  source: Source,
+  limits: Limits,
+): Promise<string | null> {
+  return invoke("history_cassandra_insert", {
+    handleId,
+    connectionId,
+    keyspace,
+    table,
+    rows,
+    source,
+    limits,
+  });
+}
+
+/** One row's update: its full primary key and the columns to set. */
+export interface CassRowUpdate {
+  key: CassRowMap;
+  set: CassRowMap;
+}
+
+export function historyCassandraUpdate(
+  handleId: string,
+  connectionId: string,
+  keyspace: string,
+  table: string,
+  updates: CassRowUpdate[],
+  source: Source,
+  limits: Limits,
+): Promise<string | null> {
+  return invoke("history_cassandra_update", {
+    handleId,
+    connectionId,
+    keyspace,
+    table,
+    updates,
+    source,
+    limits,
+  });
+}
+
+export function historyCassandraDelete(
+  handleId: string,
+  connectionId: string,
+  keyspace: string,
+  table: string,
+  keys: CassRowMap[],
+  source: Source,
+  limits: Limits,
+): Promise<string | null> {
+  return invoke("history_cassandra_delete", {
+    handleId,
+    connectionId,
+    keyspace,
+    table,
+    keys,
+    source,
+    limits,
+  });
+}
+
+/** One Redis key-viewer edit, as the change history records it. */
+export type KvEdit =
+  | { op: "setString"; key: string; value: string }
+  | { op: "hashSet"; key: string; field: string; value: string }
+  | { op: "hashDel"; key: string; field: string }
+  | { op: "listSet"; key: string; index: number; value: string }
+  | { op: "setAdd"; key: string; member: string }
+  | { op: "setRemove"; key: string; member: string }
+  | { op: "zsetAdd"; key: string; member: string; score: number }
+  | { op: "zsetRemove"; key: string; member: string }
+  | { op: "deleteKey"; key: string }
+  | { op: "deleteKeys"; keys: string[] }
+  | { op: "rename"; key: string; newKey: string }
+  | { op: "expire"; key: string; seconds: number }
+  | { op: "persist"; key: string }
+  | { op: "createKey"; key: string; keyType: string; initial: string | null };
+
+/** The entry (when one was recorded) and the command's own reply. */
+export interface KvEditOutcome {
+  entry: string | null;
+  result: unknown;
+}
+
+export function historyRedisEdit(
+  handleId: string,
+  connectionId: string,
+  db: number,
+  edit: KvEdit,
+  limits: Limits,
+): Promise<KvEditOutcome> {
+  return invoke("history_redis_edit", { handleId, connectionId, db, edit, limits });
+}
+
+export function historyTypesenseUpsert(
+  handleId: string,
+  connectionId: string,
+  collection: string,
+  docs: unknown[],
+  source: Source,
+  limits: Limits,
+): Promise<string | null> {
+  return invoke("history_typesense_upsert", {
+    handleId,
+    connectionId,
+    collection,
+    docs,
+    source,
+    limits,
+  });
+}
+
+export function historyTypesenseDelete(
+  handleId: string,
+  connectionId: string,
+  collection: string,
+  ids: string[],
+  source: Source,
+  limits: Limits,
+): Promise<string | null> {
+  return invoke("history_typesense_delete", {
+    handleId,
+    connectionId,
+    collection,
+    ids,
+    source,
+    limits,
+  });
+}
+
 /** Truncate a table, recording its rows first. */
 export function historyTruncate(
   handleId: string,

@@ -80,6 +80,8 @@ import "../../../import/components/ImportModal.css"; // import modal chrome
 import "../../shared/styles/dynamoShared.css"; // ddb grid family + io-seg labels shared with Dynamo
 import "../../shared/styles/mongoShared.css"; // mg-* + IO-modal bits shared with Mongo
 import "./Cassandra.css";
+import { HistoryStatusChip } from "../../../change_history/components/HistoryStatusChip";
+import { useHistoryStore } from "../../../change_history/state";
 
 const TAB_ICON: Record<string, string> = {
   dashboard: "monitoring",
@@ -164,6 +166,14 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
   // mount, so remounting it (via the key below) is what makes the grid show
   // the now-empty table instead of the rows it read before.
   const [reloaded, setReloaded] = useState<Record<string, number>>({});
+  // An undo / redo on this connection wrote rows back: open table tabs re-run.
+  const [dataVersion, setDataVersion] = useState(0);
+  const applied = useHistoryStore((s) => s.applied);
+  useEffect(() => {
+    if (applied?.connectionId === workspace.saved.id) setDataVersion((v) => v + 1);
+    // Keyed on the nonce: each apply refreshes once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applied?.nonce]);
   const [dropTblName, setDropTblName] = useState<string | null>(null);
   const [dropKsOpen, setDropKsOpen] = useState(false);
   const [emptyKsOpen, setEmptyKsOpen] = useState(false);
@@ -597,6 +607,7 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
                       onExport={(tb) => setExportJob({ scope: "table", table: tb })}
                       onImport={(tb) => setImportTarget({ table: tb })}
                       onSchemaChanged={() => ks && void loadTables(ks)}
+                      dataVersion={dataVersion}
                     />
                   ) : (
                     <div className="empty-state">
@@ -644,6 +655,9 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
         <AiStatusChip
           conn={{ id: workspace.saved.id, env: workspace.saved.env, name: workspace.saved.name }}
         />
+        {/* Undoable changes on this connection, or "history paused" — opens
+            the Change history tab, as in the SQL status bar. */}
+        <HistoryStatusChip connectionId={workspace.saved.id} />
         {/* Data masking: the switch, in every workspace (as in SQL). */}
         <MaskStatusChip />
         <ResourceMeter />

@@ -65,6 +65,22 @@ export interface RedisWorkspaceState {
    * pattern), so any component can request a reload declaratively.
    */
   version: number;
+  /**
+   * Bumped whenever one of this store's own tabs is asked to show (opened,
+   * re-focused, picked) — even the one already active, which leaves
+   * `activeTabId` as it was. The workspace watches it to step off a hosted
+   * tab (a notebook, the Change history) it shows over this store's tabs.
+   */
+  focused?: number;
+}
+
+/** `ws` with `id` focused (and `tabs`, when a tab was added). */
+function focusTab(
+  ws: RedisWorkspaceState,
+  id: string,
+  tabs: RedisTab[] = ws.tabs,
+): RedisWorkspaceState {
+  return { ...ws, tabs, activeTabId: id, focused: (ws.focused ?? 0) + 1 };
 }
 
 interface RedisBrowseState {
@@ -167,39 +183,39 @@ export const useRedisBrowseStore = create<RedisBrowseState>((set, get) => {
       const ws = current(workspaceId, initialDb);
       const existing = ws.tabs.find((t) => t.kind === "key" && t.db === db && t.key === key);
       if (existing) {
-        put(workspaceId, { ...ws, activeTabId: existing.id });
+        put(workspaceId, focusTab(ws, existing.id));
         return;
       }
       const tab: RedisTab = { id: newTabId("key"), kind: "key", db, key, keyType };
-      put(workspaceId, { ...ws, tabs: [...ws.tabs, tab], activeTabId: tab.id });
+      put(workspaceId, focusTab(ws, tab.id, [...ws.tabs, tab]));
     },
 
     openDashboardTab: (workspaceId, initialDb) => {
       const ws = current(workspaceId, initialDb);
       const dash = ws.tabs.find((t) => t.kind === "dashboard");
-      if (dash) put(workspaceId, { ...ws, activeTabId: dash.id });
+      if (dash) put(workspaceId, focusTab(ws, dash.id));
     },
 
     openProcessesTab: (workspaceId, initialDb) => {
       const ws = current(workspaceId, initialDb);
       const existing = ws.tabs.find((t) => t.kind === "processes");
       if (existing) {
-        put(workspaceId, { ...ws, activeTabId: existing.id });
+        put(workspaceId, focusTab(ws, existing.id));
         return;
       }
       const tab: RedisTab = { id: newTabId("processes"), kind: "processes" };
-      put(workspaceId, { ...ws, tabs: [...ws.tabs, tab], activeTabId: tab.id });
+      put(workspaceId, focusTab(ws, tab.id, [...ws.tabs, tab]));
     },
 
     openBoardTab: (workspaceId, initialDb) => {
       const ws = current(workspaceId, initialDb);
       const existing = ws.tabs.find((t) => t.kind === "board");
       if (existing) {
-        put(workspaceId, { ...ws, activeTabId: existing.id });
+        put(workspaceId, focusTab(ws, existing.id));
         return;
       }
       const tab: RedisTab = { id: newTabId("board"), kind: "board" };
-      put(workspaceId, { ...ws, tabs: [...ws.tabs, tab], activeTabId: tab.id });
+      put(workspaceId, focusTab(ws, tab.id, [...ws.tabs, tab]));
     },
 
     setBoardName: (workspaceId, initialDb, tabId, name) => {
@@ -224,7 +240,7 @@ export const useRedisBrowseStore = create<RedisBrowseState>((set, get) => {
 
     setActiveTab: (workspaceId, initialDb, tabId) => {
       const ws = current(workspaceId, initialDb);
-      if (ws.tabs.some((t) => t.id === tabId)) put(workspaceId, { ...ws, activeTabId: tabId });
+      if (ws.tabs.some((t) => t.id === tabId)) put(workspaceId, focusTab(ws, tabId));
     },
 
     closeTab: (workspaceId, initialDb, tabId) => {

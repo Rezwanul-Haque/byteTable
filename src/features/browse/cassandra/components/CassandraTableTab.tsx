@@ -34,6 +34,7 @@ import { csvOf, download } from "../cassIo";
 import { CassRowGrid } from "./CassRowGrid";
 import { CassRowModal } from "./CassRowModal";
 import { CassStructure } from "./CassStructure";
+import { cassDeleteIfOn, cassUpdateIfOn } from "../../../change_history/documentWrites";
 
 const CONSISTENCY_LEVELS = ["ONE", "QUORUM", "LOCAL_ONE", "LOCAL_QUORUM", "ALL"];
 const CQL_OPS = ["=", "<", "<=", ">", ">=", "IN", "CONTAINS"];
@@ -80,6 +81,9 @@ interface CassandraTableTabProps {
   onExport: (table: string) => void;
   onImport: (table: string) => void;
   onSchemaChanged: () => void;
+  /** Moves when this connection's data was written back by an undo / redo:
+   *  the grid re-runs its query (filters kept). */
+  dataVersion?: number;
 }
 
 export function CassandraTableTab({
@@ -93,6 +97,7 @@ export function CassandraTableTab({
   onExport,
   onImport,
   onSchemaChanged,
+  dataVersion = 0,
 }: CassandraTableTabProps) {
   // `tr`, not `t`: `t` is this tab's table descriptor throughout.
   const tr = useT();
@@ -200,6 +205,15 @@ export function CassandraTableTab({
   );
 
   const runBuilder = () => runFresh(pkVals, clusterConds, filterConds, limit, allowFiltering);
+  // An undo / redo wrote rows back: re-run the query as it stands.
+  const seenVersion = useRef(dataVersion);
+  useEffect(() => {
+    if (seenVersion.current === dataVersion) return;
+    seenVersion.current = dataVersion;
+    runBuilder();
+    // Keyed on the version: each apply re-runs once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataVersion]);
   const nextPage = () => {
     const token = pageTokens[pageIdx + 1];
     if (token) void fetchPage(token, pageIdx + 1);
@@ -234,6 +248,8 @@ export function CassandraTableTab({
 
   const bulkDelete = async () => {
     const keys = selectedRows().map((r) => keyMap(t, r));
+    // Through the change history when this connection records.
+    if (await cassDeleteIfOn(handleId, ks, tableName, keys, "grid")) return keys.length;
     const n = await cassDeleteRows(handleId, ks, tableName, keys);
     return n;
   };
@@ -279,11 +295,14 @@ export function CassandraTableTab({
     }
     let n = 0;
     try {
-      for (const [k, cols] of entries) {
+      const updates = entries.flatMap(([k, cols]) => {
         const row = baseRows.find((x) => keyOf(t, x) === k);
-        if (!row) continue;
-        await cassUpdateRow(handleId, ks, tableName, keyMap(t, row), cols);
-        n += Object.keys(cols).length;
+        return row ? [{ key: keyMap(t, row), set: cols }] : [];
+      });
+      n = updates.reduce((sum, u) => sum + Object.keys(u.set).length, 0);
+      // One change-history entry for the whole Save, when recording.
+      if (!(await cassUpdateIfOn(handleId, ks, tableName, updates, "grid"))) {
+        for (const u of updates) await cassUpdateRow(handleId, ks, tableName, u.key, u.set);
       }
       setEdits({});
       runBuilder();

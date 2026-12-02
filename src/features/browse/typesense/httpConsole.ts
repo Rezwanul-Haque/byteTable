@@ -127,3 +127,18 @@ export function helpText(collection: string): string {
     routes: KNOWN_ROUTES.map((r) => "  " + r.replace("{name}", name)).join("\n"),
   });
 }
+
+/**
+ * The change-history note for a request that writes (anything but a GET /
+ * HEAD, or a search sent as a POST): `METHOD /path` and its body, cut short.
+ * Null for a read. Such a request is listed, not undoable.
+ */
+export function httpWriteNote(req: { method: string; path: string; body?: string }): string | null {
+  const method = req.method.toUpperCase();
+  if (method === "GET" || method === "HEAD") return null;
+  const path = req.path.split("?")[0] ?? "";
+  if (/\/(multi_)?search$/.test(path)) return null;
+  const body = (req.body ?? "").trim();
+  const shown = body.length > 400 ? body.slice(0, 400) + "…" : body;
+  return (method + " " + req.path + (shown ? " " + shown : "")).trim();
+}

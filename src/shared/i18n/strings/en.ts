@@ -5385,6 +5385,12 @@ export const en = {
   "history.detail.writes": "The exact writes that will run",
   "history.detail.notAtomic":
     "This MongoDB server is standalone, so it has no transactions: each document is put back on its own, and one that changes in the meantime is skipped rather than undoing the rest.",
+  "history.detail.notAtomic.cassandra":
+    "Cassandra can only make writes conditional one row at a time: each row is put back on its own, and one that changes in the meantime is skipped rather than undoing the rest.",
+  "history.detail.notAtomic.redis":
+    "Each key is put back on its own: a key that changes in the meantime is skipped rather than undoing the rest.",
+  "history.detail.notAtomic.typesense":
+    "Typesense has no transactions or conditional writes: each document is checked and then put back on its own. A document that changes in the moment between the check and the write is not caught.",
   "history.detail.statementCount":
     "{count, plural, one {# statement} other {# statements}}, one transaction",
   "history.detail.copy": "Copy",

@@ -13,11 +13,17 @@
 //!   call, undo / redo as one conditional transaction.
 //! - `mongo` — the same for MongoDB: one transaction on a replica set, each
 //!   document on its own on a standalone server.
+//! - `cassandra`, `redis`, `typesense` — the same for those engines, undone
+//!   row (key, document) by row with each engine's own guard (`nosql`).
 //! - `commands` — Tauri handlers.
 
 pub mod application;
+pub mod cassandra;
 pub mod commands;
 pub mod domain;
 pub mod dynamo;
 pub mod mongo;
+mod nosql;
+pub mod redis;
 pub mod store;
+pub mod typesense;

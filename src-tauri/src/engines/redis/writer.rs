@@ -3,6 +3,7 @@
 
 use async_trait::async_trait;
 use redis::Value;
+use serde_json::Value as Json;
 
 use crate::shared::error::AppError;
 use crate::shared::keyvalue::*;
@@ -16,6 +17,101 @@ use super::RedisKvConnection;
 
 #[async_trait]
 impl KeyspaceWriter for RedisKvConnection {
+    async fn dump_key(&self, db: u8, key: &str) -> Result<Option<KeyDump>, AppError> {
+        let mut conn = self.conn_for(db).await?;
+        let dumped: Option<Vec<u8>> = redis::cmd("DUMP")
+            .arg(key)
+            .query_async(&mut conn)
+            .await
+            .map_err(refused_or)?;
+        let Some(bytes) = dumped else { return Ok(None) };
+        Ok(Some(KeyDump {
+            bytes,
+            expires_at_ms: self.expires_at(db, key).await?,
+        }))
+    }
+
+    async fn expires_at(&self, db: u8, key: &str) -> Result<Option<i64>, AppError> {
+        let mut conn = self.conn_for(db).await?;
+        // Redis 7+: the absolute expiry itself, exact.
+        let exact: redis::RedisResult<i64> = redis::cmd("PEXPIRETIME")
+            .arg(key)
+            .query_async(&mut conn)
+            .await;
+        let at = match exact {
+            Ok(at) => at,
+            // Older servers: now + the time left, which can drift by a few ms
+            // between two reads — `key_doc` rounds to whole seconds.
+            Err(_) => {
+                let left: i64 = redis::cmd("PTTL")
+                    .arg(key)
+                    .query_async(&mut conn)
+                    .await
+                    .map_err(map_query_error)?;
+                if left < 0 {
+                    left
+                } else {
+                    now_ms() + left
+                }
+            }
+        };
+        Ok((at >= 0).then_some(at))
+    }
+
+    async fn restore_watched(
+        &self,
+        db: u8,
+        key: &str,
+        expected: Option<Json>,
+        target: Option<KeyDump>,
+    ) -> Result<bool, AppError> {
+        // WATCH belongs to the connection that runs MULTI, so this undo gets
+        // its own — the cached one is shared by every other request.
+        let mut tx = self
+            .client
+            .get_multiplexed_async_connection()
+            .await
+            .map_err(map_query_error)?;
+        redis::cmd("SELECT")
+            .arg(db)
+            .query_async::<()>(&mut tx)
+            .await
+            .map_err(map_query_error)?;
+        redis::cmd("WATCH")
+            .arg(key)
+            .query_async::<()>(&mut tx)
+            .await
+            .map_err(map_query_error)?;
+        // Read after WATCH: any write from here to EXEC aborts the MULTI.
+        let view = self.get_key(db, key).await?;
+        let now = key_doc(key, &view, self.expires_at(db, key).await?);
+        if now != expected {
+            let _ = redis::cmd("UNWATCH").query_async::<()>(&mut tx).await;
+            return Ok(false);
+        }
+        let mut pipe = redis::pipe();
+        pipe.atomic();
+        match target {
+            Some(d) => {
+                pipe.cmd("RESTORE")
+                    .arg(key)
+                    .arg(d.expires_at_ms.unwrap_or(0))
+                    .arg(d.bytes)
+                    .arg("REPLACE");
+                if d.expires_at_ms.is_some() {
+                    pipe.arg("ABSTTL");
+                }
+                pipe.ignore();
+            }
+            None => {
+                pipe.cmd("DEL").arg(key).ignore();
+            }
+        }
+        // EXEC answers nil when a watched key changed: nothing ran.
+        let done: Value = pipe.query_async(&mut tx).await.map_err(map_query_error)?;
+        Ok(!matches!(done, Value::Nil))
+    }
+
     async fn set_string(&self, db: u8, key: &str, value: &str) -> Result<(), AppError> {
         let mut conn = self.conn_for(db).await?;
         redis::cmd("SET")
@@ -202,5 +298,27 @@ impl KeyspaceWriter for RedisKvConnection {
             .await
             .map(|_| ())
             .map_err(map_query_error)
+    }
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// A refused `DUMP` (an ACL without it, a managed service that disables it,
+/// an unknown command) is `Unsupported` — the edit is listed, not undoable.
+fn refused_or(err: redis::RedisError) -> AppError {
+    let code = err.code().unwrap_or("");
+    let text = err.to_string();
+    if code == "NOPERM" || text.contains("unknown command") || text.contains("NOPERM") {
+        AppError::Unsupported(format!(
+            "This server does not allow DUMP, so the edit cannot be undone: {}",
+            super::error::short_reason(&err)
+        ))
+    } else {
+        map_query_error(err)
     }
 }

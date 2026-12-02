@@ -18,3 +18,13 @@ export function cqlKeyspaceOf(entry: HistoryEntry): string | null {
 export function cqlRowCount(result: CassCqlResult): number | undefined {
   return result.kind === "rows" ? result.returned : undefined;
 }
+
+/**
+ * Whether a CQL statement writes data (INSERT / UPDATE / DELETE / BATCH /
+ * TRUNCATE) — such a statement typed in the CQL tab, cqlsh or a notebook is
+ * listed in the change history, as one that cannot be undone.
+ */
+export function isCqlWrite(cql: string): boolean {
+  const body = cql.replace(/^(\s|--[^\n]*\n|\/\*[\s\S]*?\*\/)*/, "");
+  return /^(insert|update|delete|begin\s+(unlogged\s+|counter\s+)?batch|truncate)\b/i.test(body);
+}

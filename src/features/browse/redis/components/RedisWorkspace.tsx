@@ -6,7 +6,7 @@
 // in the redis_browse store (keyed by workspace id, survives switches); the
 // shared workspaces store carries no Redis state.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   connectionDetail,
@@ -53,6 +53,8 @@ import { useHostedTabs } from "../../../workspaces/hooks/useHostedTabs";
 import { SketchBoardTab } from "../../../brainstorm_board/components/SketchBoardTab";
 import { QueryPanelButton } from "../../../query_history/components/QueryPanelButton";
 import "./RedisTabContent.css";
+import { HistoryStatusChip } from "../../../change_history/components/HistoryStatusChip";
+import { useHistoryStore } from "../../../change_history/state";
 
 /** Empty per-db overview when a workspace somehow opened without a keyspace. */
 const NO_DATABASES: KvDbInfo[] = [];
@@ -108,6 +110,9 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
   const ensure = useRedisBrowseStore((state) => state.ensure);
   const setDbIndex = useRedisBrowseStore((state) => state.setDbIndex);
   const bumpVersion = useRedisBrowseStore((state) => state.bumpVersion);
+  // An undo / redo on this connection wrote keys back: the sidebar and open
+  // key tabs re-read.
+  const applied = useHistoryStore((s) => s.applied);
   const openKeyTab = useRedisBrowseStore((state) => state.openKeyTab);
   const openDashboardTab = useRedisBrowseStore((state) => state.openDashboardTab);
   const openProcessesTab = useRedisBrowseStore((state) => state.openProcessesTab);
@@ -125,20 +130,31 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
   const slice = useRedisBrowseStore((state) => state.byWorkspace[wsId]);
   const rs = slice ?? ensure(wsId, initialDb);
 
-  // Notebooks (redis-cli cells), hosted in the workspace's `ui.tabs`. The Redis
-  // tab store only activates its own tabs, so which notebook is on screen is
-  // held here, over the store's active tab (restored from `ui.activeTabId`
-  // when the workspace remounts).
-  const [notebookId, setNotebookId] = useState<string | null>(null);
-  const isNotebookTab = (id: string) =>
-    (workspace.ui.tabs ?? []).some((tb) => tb.id === id && tb.kind === "notebook");
-  const shownId = notebookId ?? rs.activeTabId;
+  // Hosted tabs — notebooks (redis-cli cells) and the Change history — live in
+  // the workspace's `ui.tabs`. The Redis tab store only activates its own
+  // tabs, so which hosted tab is on screen is held here, over the store's
+  // active tab (restored from `ui.activeTabId` when the workspace remounts).
+  const [hostedId, setHostedId] = useState<string | null>(null);
+  const isHostedTab = (id: string) =>
+    (workspace.ui.tabs ?? []).some(
+      (tb) => tb.id === id && (tb.kind === "notebook" || tb.kind === "history"),
+    );
+  const shownId = hostedId ?? rs.activeTabId;
+  // One of the store's own tabs was asked to show (a key picked in the
+  // sidebar, the palette, the dashboard / clients buttons): it replaces the
+  // hosted tab on screen, even when it was already the store's active one.
+  const seenFocus = useRef(rs.focused ?? 0);
+  useEffect(() => {
+    if ((rs.focused ?? 0) === seenFocus.current) return;
+    seenFocus.current = rs.focused ?? 0;
+    setHostedId(null);
+  }, [rs.focused]);
   const showTab = (id: string) => {
-    if (isNotebookTab(id)) {
-      setNotebookId(id);
+    if (isHostedTab(id)) {
+      setHostedId(id);
       return;
     }
-    setNotebookId(null);
+    setHostedId(null);
     setActiveTab(wsId, initialDb, id);
   };
   const hosted = useHostedTabs({
@@ -146,7 +162,7 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
     schema: String(rs.dbIndex),
     activeId: shownId,
     setActiveId: showTab,
-    onClosed: () => setNotebookId(null),
+    onClosed: () => setHostedId(null),
   });
 
   // M33: db sub-workspaces, the Redis counterpart of the SQL schema split.
@@ -236,6 +252,11 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
   // Settings-driven auto-refresh of the keyspace (TTL-expired keys leave the
   // tree; counts + dashboard update) — controlled by the shared toggle/interval.
   useAutoRefresh(() => bumpVersion(wsId, initialDb));
+  useEffect(() => {
+    if (applied?.connectionId === workspace.saved.id) bumpVersion(wsId, initialDb);
+    // Keyed on the nonce: each apply refreshes once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applied?.nonce]);
 
   // -- cluster node switching ------------------------------------------------
   //
@@ -482,6 +503,8 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
                 name: workspace.saved.name,
               }}
             />
+            {/* Undoable changes on this connection, or "history paused". */}
+            <HistoryStatusChip connectionId={workspace.saved.id} />
             {/* Data masking: the switch, in every workspace (as in SQL). */}
             <MaskStatusChip />
           </>

@@ -32,6 +32,9 @@ import {
 } from "../api";
 import { isTimestampColumn, tsCount, tsDate, tsFmt } from "../format";
 import { TsError, TsLoading } from "./TsBits";
+import { tsDeleteIfOn, tsUpsertIfOn } from "../../../change_history/documentWrites";
+import { HistoryRowLink } from "../../../change_history/components/HistoryRowLink";
+import { recordsChanges, workspaceForHandle } from "../../../change_history/recording";
 
 /** Max columns rendered in the table (prototype: `id` + fields, sliced to 8). */
 const MAX_COLUMNS = 8;
@@ -288,6 +291,8 @@ function TsDocDrawer({
   const hidden = masked?.masked ? JSON.stringify(masked.value, null, 2) : null;
   const [busy, setBusy] = useState(false);
   const id = typeof doc.id === "string" ? doc.id : "";
+  const historyWs = workspaceForHandle(handleId);
+  const historyConn = historyWs && recordsChanges(historyWs) ? historyWs.saved.id : null;
 
   // Re-seed when a different row is picked while the drawer is open.
   useEffect(() => {
@@ -307,7 +312,10 @@ function TsDocDrawer({
     }
     setBusy(true);
     try {
-      await typesenseUpsertDocument(handleId, collection, parsed);
+      // Through the change history when this connection records.
+      if (!(await tsUpsertIfOn(handleId, collection, [parsed], "grid"))) {
+        await typesenseUpsertDocument(handleId, collection, parsed);
+      }
       const savedId = typeof (parsed as Doc)?.id === "string" ? ((parsed as Doc).id as string) : id;
       toast(t("tsx.docs.upserted", { id: savedId }), "ok");
       setError(null);
@@ -323,7 +331,9 @@ function TsDocDrawer({
   const remove = async () => {
     setBusy(true);
     try {
-      await typesenseDeleteDocument(handleId, collection, id);
+      if (!(await tsDeleteIfOn(handleId, collection, [id], "grid"))) {
+        await typesenseDeleteDocument(handleId, collection, id);
+      }
       toast(t("tsx.docs.deleted", { id }), "ok");
       onChanged();
       onClose();
@@ -342,6 +352,10 @@ function TsDocDrawer({
           {collection} / {id || t("tsx.docs.noId")}
         </span>
         <div style={{ flex: 1 }} />
+        {/* This document's entries in the Change history, when recording. */}
+        {historyConn && id ? (
+          <HistoryRowLink connectionId={historyConn} table={collection} pk={["id"]} keyVal={[id]} />
+        ) : null}
         <IconBtn icon="close" title={t("tsx.docs.drawerClose")} onClick={onClose} size={15} />
       </div>
       {hidden !== null ? (

@@ -23,6 +23,8 @@ export type {
   KvDbInfo,
   KvServerInfo,
 } from "../../connections/api";
+import { redisEditIfOn } from "../../change_history/documentWrites";
+import type { KvEdit } from "../../change_history/api";
 
 /**
  * The Redis value type of a key, exactly as `TYPE` reports it. Lowercase on the
@@ -165,6 +167,22 @@ export function kvGetKey(handleId: string, db: number, key: string): Promise<Key
   return invoke<KeyView>("kv_get_key", { handleId, db, key });
 }
 
+/**
+ * A key edit, through the change history when this connection records it
+ * (the key snapshotted before and after, so it can be undone); else `plain`.
+ * Every typed write below goes through here, so each editor that calls one is
+ * recorded without knowing it.
+ */
+async function viaHistory<T>(
+  handleId: string,
+  db: number,
+  edit: KvEdit,
+  plain: () => Promise<T>,
+): Promise<T> {
+  const rec = await redisEditIfOn(handleId, db, edit);
+  return rec ? (rec.result as T) : plain();
+}
+
 /** `SET key value`. */
 export function kvSetString(
   handleId: string,
@@ -172,7 +190,9 @@ export function kvSetString(
   key: string,
   value: string,
 ): Promise<void> {
-  return invoke("kv_set_string", { handleId, db, key, value });
+  return viaHistory(handleId, db, { op: "setString", key, value }, () =>
+    invoke("kv_set_string", { handleId, db, key, value }),
+  );
 }
 
 /** `HSET key field value`. */
@@ -183,7 +203,9 @@ export function kvHashSet(
   field: string,
   value: string,
 ): Promise<void> {
-  return invoke("kv_hash_set", { handleId, db, key, field, value });
+  return viaHistory(handleId, db, { op: "hashSet", key, field, value }, () =>
+    invoke("kv_hash_set", { handleId, db, key, field, value }),
+  );
 }
 
 /** `HDEL key field` — resolves to whether a field was removed. */
@@ -193,7 +215,9 @@ export function kvHashDel(
   key: string,
   field: string,
 ): Promise<boolean> {
-  return invoke<boolean>("kv_hash_del", { handleId, db, key, field });
+  return viaHistory(handleId, db, { op: "hashDel", key, field }, () =>
+    invoke<boolean>("kv_hash_del", { handleId, db, key, field }),
+  );
 }
 
 /** `LSET key index value`. */
@@ -204,7 +228,9 @@ export function kvListSet(
   index: number,
   value: string,
 ): Promise<void> {
-  return invoke("kv_list_set", { handleId, db, key, index, value });
+  return viaHistory(handleId, db, { op: "listSet", key, index, value }, () =>
+    invoke("kv_list_set", { handleId, db, key, index, value }),
+  );
 }
 
 /** `SADD key member` — resolves to whether the member was newly added. */
@@ -214,7 +240,9 @@ export function kvSetAdd(
   key: string,
   member: string,
 ): Promise<boolean> {
-  return invoke<boolean>("kv_set_add", { handleId, db, key, member });
+  return viaHistory(handleId, db, { op: "setAdd", key, member }, () =>
+    invoke<boolean>("kv_set_add", { handleId, db, key, member }),
+  );
 }
 
 /** `SREM key member` — resolves to whether the member was removed. */
@@ -224,7 +252,9 @@ export function kvSetRemove(
   key: string,
   member: string,
 ): Promise<boolean> {
-  return invoke<boolean>("kv_set_remove", { handleId, db, key, member });
+  return viaHistory(handleId, db, { op: "setRemove", key, member }, () =>
+    invoke<boolean>("kv_set_remove", { handleId, db, key, member }),
+  );
 }
 
 /** `ZADD key score member`. */
@@ -235,7 +265,9 @@ export function kvZsetAdd(
   member: string,
   score: number,
 ): Promise<void> {
-  return invoke("kv_zset_add", { handleId, db, key, member, score });
+  return viaHistory(handleId, db, { op: "zsetAdd", key, member, score }, () =>
+    invoke("kv_zset_add", { handleId, db, key, member, score }),
+  );
 }
 
 /** `ZREM key member` — resolves to whether the member was removed. */
@@ -245,12 +277,16 @@ export function kvZsetRemove(
   key: string,
   member: string,
 ): Promise<boolean> {
-  return invoke<boolean>("kv_zset_remove", { handleId, db, key, member });
+  return viaHistory(handleId, db, { op: "zsetRemove", key, member }, () =>
+    invoke<boolean>("kv_zset_remove", { handleId, db, key, member }),
+  );
 }
 
 /** `DEL key` — resolves to whether the key existed. */
 export function kvDeleteKey(handleId: string, db: number, key: string): Promise<boolean> {
-  return invoke<boolean>("kv_delete_key", { handleId, db, key });
+  return viaHistory(handleId, db, { op: "deleteKey", key }, () =>
+    invoke<boolean>("kv_delete_key", { handleId, db, key }),
+  );
 }
 
 /** `RENAME key newKey`. A missing source key is a not-found error. */
@@ -260,7 +296,9 @@ export function kvRenameKey(
   key: string,
   newKey: string,
 ): Promise<void> {
-  return invoke("kv_rename_key", { handleId, db, key, newKey });
+  return viaHistory(handleId, db, { op: "rename", key, newKey }, () =>
+    invoke("kv_rename_key", { handleId, db, key, newKey }),
+  );
 }
 
 /** `EXPIRE key seconds` — resolves to whether the timeout was set. */
@@ -270,12 +308,16 @@ export function kvExpire(
   key: string,
   seconds: number,
 ): Promise<boolean> {
-  return invoke<boolean>("kv_expire", { handleId, db, key, seconds });
+  return viaHistory(handleId, db, { op: "expire", key, seconds }, () =>
+    invoke<boolean>("kv_expire", { handleId, db, key, seconds }),
+  );
 }
 
 /** `PERSIST key` — resolves to whether a timeout was removed. */
 export function kvPersist(handleId: string, db: number, key: string): Promise<boolean> {
-  return invoke<boolean>("kv_persist", { handleId, db, key });
+  return viaHistory(handleId, db, { op: "persist", key }, () =>
+    invoke<boolean>("kv_persist", { handleId, db, key }),
+  );
 }
 
 /** Create a fresh key of `keyType` with an optional initial seed value. */
@@ -286,7 +328,9 @@ export function kvCreateKey(
   keyType: KeyType,
   initial?: string,
 ): Promise<void> {
-  return invoke("kv_create_key", { handleId, db, key, keyType, initial });
+  return viaHistory(handleId, db, { op: "createKey", key, keyType, initial: initial ?? null }, () =>
+    invoke("kv_create_key", { handleId, db, key, keyType, initial }),
+  );
 }
 
 /**

@@ -737,6 +737,16 @@ pub trait SearchIndexWriter: Send + Sync {
 
     /// `DELETE /collections/{c}/documents/{id}`.
     async fn delete_document(&self, collection: &str, id: &str) -> Result<(), AppError>;
+
+    /// `GET /collections/{c}/documents/{id}` — the stored document, or `None`
+    /// when there is none (the change history reads it before and after a
+    /// write, and at undo time).
+    async fn get_document(&self, collection: &str, id: &str) -> Result<Option<Value>, AppError>;
+
+    /// `POST …?action=create` — add a document only while its id is free:
+    /// `Ok(false)` when one already has it, and nothing was written. The one
+    /// write Typesense makes conditional (undo of a delete uses it).
+    async fn create_document(&self, collection: &str, document: Value) -> Result<bool, AppError>;
 }
 
 /// A live Typesense connection: the read + write ports bundled, plus the shared

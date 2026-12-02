@@ -7,7 +7,7 @@
 //! surface. Unsupported bind types surface a §5 human error rather than a silent
 //! wrong-type bind.
 
-use scylla::value::{CqlDate, CqlTime, CqlTimestamp, CqlValue};
+use scylla::value::{CqlDate, CqlDecimal, CqlTime, CqlTimestamp, CqlValue, CqlVarint};
 use serde_json::{Number, Value};
 
 use crate::shared::error::AppError;
@@ -48,6 +48,186 @@ fn civil_from_days(z: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// `YYYY-MM-DD` → a `CqlDate` (the inverse of `date_to_iso`).
+fn parse_date(s: &str) -> Option<CqlDate> {
+    let mut it = s.splitn(3, '-');
+    let (y, m, d): (i64, i64, i64) = if let Some(rest) = s.strip_prefix('-') {
+        // A negative year.
+        let mut p = rest.splitn(3, '-');
+        (
+            -p.next()?.parse::<i64>().ok()?,
+            p.next()?.parse().ok()?,
+            p.next()?.parse().ok()?,
+        )
+    } else {
+        (
+            it.next()?.parse().ok()?,
+            it.next()?.parse().ok()?,
+            it.next()?.parse().ok()?,
+        )
+    };
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    // Howard Hinnant's days_from_civil.
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = if m > 2 { m - 3 } else { m + 9 };
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    u32::try_from(days + (1i64 << 31)).ok().map(CqlDate)
+}
+
+/// `HH:MM:SS[.fraction]` → a `CqlTime` (the inverse of `time_to_str`).
+fn parse_time(s: &str) -> Option<CqlTime> {
+    let (hms, frac) = s.split_once('.').unwrap_or((s, ""));
+    let mut p = hms.split(':');
+    let h: i64 = p.next()?.parse().ok()?;
+    let m: i64 = p.next()?.parse().ok()?;
+    let sec: i64 = p.next().unwrap_or("0").parse().ok()?;
+    if h > 23 || m > 59 || sec > 59 || frac.len() > 9 || !frac.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let nanos: i64 = if frac.is_empty() {
+        0
+    } else {
+        format!("{frac:0<9}").parse().ok()?
+    };
+    Some(CqlTime(((h * 60 + m) * 60 + sec) * 1_000_000_000 + nanos))
+}
+
+/// A two's-complement big-endian integer as decimal digits.
+fn varint_text(bytes: &[u8]) -> String {
+    if bytes.is_empty() {
+        return "0".into();
+    }
+    let negative = bytes[0] & 0x80 != 0;
+    let mut mag: Vec<u8> = bytes.to_vec();
+    if negative {
+        // Magnitude = two's complement negation.
+        for b in mag.iter_mut() {
+            *b = !*b;
+        }
+        for b in mag.iter_mut().rev() {
+            let (v, carry) = b.overflowing_add(1);
+            *b = v;
+            if !carry {
+                break;
+            }
+        }
+    }
+    // Repeated division by 10.
+    let mut digits = Vec::new();
+    while mag.iter().any(|&b| b != 0) {
+        let mut rem = 0u32;
+        for b in mag.iter_mut() {
+            let cur = (rem << 8) | u32::from(*b);
+            *b = (cur / 10) as u8;
+            rem = cur % 10;
+        }
+        digits.push(b'0' + rem as u8);
+    }
+    if digits.is_empty() {
+        return "0".into();
+    }
+    if negative {
+        digits.push(b'-');
+    }
+    digits.reverse();
+    String::from_utf8(digits).unwrap_or_default()
+}
+
+/// Decimal digits (optionally signed) → a minimal two's-complement big-endian
+/// integer.
+fn parse_varint(s: &str) -> Option<Vec<u8>> {
+    let (negative, digits) = match s.strip_prefix('-') {
+        Some(d) => (true, d),
+        None => (false, s.strip_prefix('+').unwrap_or(s)),
+    };
+    if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    // Magnitude, base 256, by repeated multiply-add.
+    let mut mag: Vec<u8> = vec![0];
+    for c in digits.bytes() {
+        let mut carry = u32::from(c - b'0');
+        for b in mag.iter_mut().rev() {
+            let cur = u32::from(*b) * 10 + carry;
+            *b = (cur & 0xff) as u8;
+            carry = cur >> 8;
+        }
+        while carry > 0 {
+            mag.insert(0, (carry & 0xff) as u8);
+            carry >>= 8;
+        }
+    }
+    while mag.len() > 1 && mag[0] == 0 {
+        mag.remove(0);
+    }
+    if !negative || mag.iter().all(|&b| b == 0) {
+        if mag[0] & 0x80 != 0 {
+            mag.insert(0, 0);
+        }
+        return Some(mag);
+    }
+    // Negate: invert and add one.
+    for b in mag.iter_mut() {
+        *b = !*b;
+    }
+    for b in mag.iter_mut().rev() {
+        let (v, carry) = b.overflowing_add(1);
+        *b = v;
+        if !carry {
+            break;
+        }
+    }
+    if mag[0] & 0x80 == 0 {
+        mag.insert(0, 0xff);
+    }
+    Some(mag)
+}
+
+/// A decimal's unscaled integer and scale as text: (`12345`, 2) → `123.45`.
+fn decimal_text(bytes: &[u8], scale: i32) -> String {
+    let digits = varint_text(bytes);
+    let (sign, abs) = match digits.strip_prefix('-') {
+        Some(a) => ("-", a.to_string()),
+        None => ("", digits),
+    };
+    if scale <= 0 {
+        return if abs == "0" {
+            "0".into()
+        } else {
+            format!("{sign}{abs}{}", "0".repeat((-scale) as usize))
+        };
+    }
+    let scale = scale as usize;
+    let padded = format!("{abs:0>width$}", width = scale + 1);
+    let (int, frac) = padded.split_at(padded.len() - scale);
+    format!("{sign}{int}.{frac}")
+}
+
+/// `123.45`, `-0.5`, `1e3`, `1.5E-2` → (unscaled integer bytes, scale).
+fn parse_decimal(s: &str) -> Option<(Vec<u8>, i32)> {
+    let s = s.trim();
+    let (mantissa, exp) = match s.find(['e', 'E']) {
+        Some(i) => (&s[..i], s[i + 1..].parse::<i32>().ok()?),
+        None => (s, 0),
+    };
+    let (sign, body) = match mantissa.strip_prefix('-') {
+        Some(b) => ("-", b),
+        None => ("", mantissa.strip_prefix('+').unwrap_or(mantissa)),
+    };
+    let (int, frac) = body.split_once('.').unwrap_or((body, ""));
+    if int.is_empty() && frac.is_empty() {
+        return None;
+    }
+    let unscaled = format!("{sign}{}{frac}", if int.is_empty() { "0" } else { int });
+    Some((parse_varint(&unscaled)?, frac.len() as i32 - exp))
+}
+
 /// Render a `CqlTime` (nanoseconds since midnight) as `HH:MM:SS.fffffffff`.
 fn time_to_str(time: CqlTime) -> String {
     let nanos = time.0;
@@ -80,10 +260,13 @@ pub fn cql_to_json(value: &CqlValue) -> Value {
         CqlValue::Double(f) => Number::from_f64(*f)
             .map(Value::Number)
             .unwrap_or(Value::Null),
-        CqlValue::Decimal(_) | CqlValue::Varint(_) => {
-            // Decimal/Varint have no lossless JSON number; render as their text.
-            Value::String(format!("{value:?}"))
+        // No lossless JSON number for these: their exact digits, as text
+        // (`123.45`, `-9000000000000000000000`), which `json_to_cql` reads back.
+        CqlValue::Decimal(d) => {
+            let (bytes, scale) = d.as_signed_be_bytes_slice_and_exponent();
+            Value::String(decimal_text(bytes, scale))
         }
+        CqlValue::Varint(v) => Value::String(varint_text(v.as_signed_bytes_be_slice())),
         CqlValue::Timestamp(ts) => int_json(ts.0), // millis since epoch
         CqlValue::Date(d) => Value::String(date_to_iso(*d)),
         CqlValue::Time(t) => Value::String(time_to_str(*t)),
@@ -186,6 +369,32 @@ pub fn json_to_cql(val: &Value, cql_type: &str) -> Result<CqlValue, AppError> {
         "uuid" => Ok(CqlValue::Uuid(parse_uuid(val)?)),
         "timeuuid" => Ok(CqlValue::Timeuuid(parse_timeuuid(val)?)),
         "timestamp" => Ok(CqlValue::Timestamp(CqlTimestamp(as_i64(val)?))),
+        "decimal" => {
+            let s = as_string(val);
+            parse_decimal(&s)
+                .map(|(bytes, scale)| {
+                    CqlValue::Decimal(CqlDecimal::from_signed_be_bytes_and_exponent(bytes, scale))
+                })
+                .ok_or_else(|| AppError::Invalid(format!("'{s}' is not a valid decimal")))
+        }
+        "varint" => {
+            let s = as_string(val);
+            parse_varint(s.trim())
+                .map(|b| CqlValue::Varint(CqlVarint::from_signed_bytes_be(b)))
+                .ok_or_else(|| AppError::Invalid(format!("'{s}' is not a valid integer")))
+        }
+        "date" => {
+            let s = as_string(val);
+            parse_date(s.trim())
+                .map(CqlValue::Date)
+                .ok_or_else(|| AppError::Invalid(format!("'{s}' is not a date (YYYY-MM-DD)")))
+        }
+        "time" => {
+            let s = as_string(val);
+            parse_time(s.trim())
+                .map(CqlValue::Time)
+                .ok_or_else(|| AppError::Invalid(format!("'{s}' is not a time (HH:MM:SS)")))
+        }
         "inet" => {
             let s = as_string(val);
             s.parse()
@@ -399,6 +608,49 @@ mod tests {
             vec!["text", "frozen<list<int>>"]
         );
         assert!(inner_types("uuid").is_empty());
+    }
+
+    #[test]
+    fn decimals_and_varints_round_trip_exactly() {
+        for text in [
+            "123.45",
+            "-0.50",
+            "0",
+            "-9000000000000000000000.1",
+            "7",
+            "-128",
+            "255",
+        ] {
+            let v = json_to_cql(&serde_json::json!(text), "decimal").unwrap();
+            assert_eq!(cql_to_json(&v), serde_json::json!(text), "{text}");
+        }
+        let v = json_to_cql(&serde_json::json!("1.5e3"), "decimal").unwrap();
+        assert_eq!(cql_to_json(&v), serde_json::json!("1500"));
+        for text in [
+            "0",
+            "127",
+            "128",
+            "-1",
+            "-129",
+            "123456789012345678901234567890",
+        ] {
+            let v = json_to_cql(&serde_json::json!(text), "varint").unwrap();
+            assert_eq!(cql_to_json(&v), serde_json::json!(text), "{text}");
+        }
+        assert!(json_to_cql(&serde_json::json!("12x"), "decimal").is_err());
+    }
+
+    #[test]
+    fn dates_and_times_round_trip() {
+        for text in ["2026-12-02", "1970-01-01", "1969-12-31", "2000-02-29"] {
+            let v = json_to_cql(&serde_json::json!(text), "date").unwrap();
+            assert_eq!(cql_to_json(&v), serde_json::json!(text), "{text}");
+        }
+        for text in ["00:00:00", "23:59:59", "12:34:56.000000789"] {
+            let v = json_to_cql(&serde_json::json!(text), "time").unwrap();
+            assert_eq!(cql_to_json(&v), serde_json::json!(text), "{text}");
+        }
+        assert!(json_to_cql(&serde_json::json!("2026-13-01"), "date").is_err());
     }
 
     #[test]

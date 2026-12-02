@@ -419,6 +419,29 @@ pub struct CassCreateTable {
     pub comment: Option<String>,
 }
 
+/// The values a row must hold for a conditional write to go ahead: each
+/// column and the value it must have (`None` / null = it must be null). Empty
+/// means only "the row exists".
+pub type CassHolds = Vec<(String, Option<Value>)>;
+
+/// One conditional write of the change history's undo.
+#[derive(Debug, Clone, PartialEq)]
+pub enum CassCondOp {
+    /// `INSERT … IF NOT EXISTS`: put a deleted row back while its key is free.
+    Insert(serde_json::Map<String, Value>),
+    /// `UPDATE … SET <every non-key column> … IF <holds>`: put a row's values
+    /// back while the columns the change touched still hold what it left.
+    Replace {
+        row: serde_json::Map<String, Value>,
+        holds: CassHolds,
+    },
+    /// `DELETE … IF <holds>`: remove an added row while it is as it was added.
+    Delete {
+        key: serde_json::Map<String, Value>,
+        holds: CassHolds,
+    },
+}
+
 /// Write side of a Cassandra connection (full-primary-key CRUD + index / MV /
 /// keyspace / table DDL). Every method mutates the live cluster.
 ///
@@ -442,6 +465,26 @@ pub trait WideColumnWriter: Send + Sync {
     /// Bulk delete — one full-primary-key `DELETE` per selected row (grid
     /// multi-select). Returns the number deleted.
     async fn delete_rows(&self, req: CassDeleteRows) -> Result<u64, AppError>;
+
+    /// The rows with these full primary keys, as they are now — every column,
+    /// a null one as JSON null. A key with no row is left out. For the change
+    /// history: a row before and after an editor's write, and at undo time.
+    async fn get_rows(
+        &self,
+        keyspace: &str,
+        table: &str,
+        keys: Vec<serde_json::Map<String, Value>>,
+    ) -> Result<Vec<Value>, AppError>;
+
+    /// One lightweight-transaction write (the change history's undo):
+    /// `Ok(false)` when Cassandra refused it because its condition no longer
+    /// held — the row changed since it was reviewed — and nothing was written.
+    async fn conditional_write(
+        &self,
+        keyspace: &str,
+        table: &str,
+        op: CassCondOp,
+    ) -> Result<bool, AppError>;
 
     /// `CREATE INDEX … ON … (col)` (M19 §19.4).
     async fn create_index(&self, req: CassCreateIndex) -> Result<(), AppError>;

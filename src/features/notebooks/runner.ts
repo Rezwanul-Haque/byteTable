@@ -73,6 +73,10 @@ import { historyRecord } from "../change_history/api";
 import { currentLimits, recordingFor } from "../change_history/recording";
 import { useHistoryStore } from "../change_history/state";
 import { dynamoNoteIfOn } from "../change_history/documentWrites";
+import { noteIfOn } from "../change_history/documentWrites";
+import { isCqlWrite } from "../browse/cassandra/history";
+import { isMutatingCommand } from "../browse/redis/helpers";
+import { httpWriteNote } from "../browse/typesense/httpConsole";
 
 /** What a run needs from the workspace it runs in. */
 export interface RunContext {
@@ -213,6 +217,8 @@ async function runText(ctx: RunContext, runId: string, text: string): Promise<Te
   try {
     if (ctx.lang === "cql") {
       const r = await cassRunCql(ctx.handleId, ctx.schema, text);
+      // A CQL data write is listed in the change history (not undoable).
+      if (isCqlWrite(text)) void noteIfOn(ctx.handleId, text);
       return {
         table: cqlTable(r),
         message: cqlMessage(r),
@@ -232,6 +238,9 @@ async function runText(ctx: RunContext, runId: string, text: string): Promise<Te
       );
       // A server error reply (WRONGTYPE, ERR …) comes back as data, not thrown.
       if (reply.kind === "error") throw new Error(reply.value);
+      // A write is listed in the change history (not undoable).
+      const verb = tokenizeCommand(text.trim())[0] ?? "";
+      if (isMutatingCommand(verb)) void noteIfOn(ctx.handleId, text.trim());
       return {
         table: redisTable(text, reply),
         message: null,
@@ -244,6 +253,8 @@ async function runText(ctx: RunContext, runId: string, text: string): Promise<Te
       if ("error" in req) throw new Error(req.error);
       const res = await typesenseRawHttp(ctx.handleId, req.request);
       if (res.status >= 400) throw new Error(httpError(res));
+      const note = httpWriteNote(req.request);
+      if (note) void noteIfOn(ctx.handleId, note);
       return {
         table: httpTable(res.body),
         message: null,

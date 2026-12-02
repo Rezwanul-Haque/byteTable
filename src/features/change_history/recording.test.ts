@@ -13,9 +13,13 @@ describe("recordsChanges", () => {
     expect(recordsChanges(ws("mongo", "mongodb"))).toBe(true);
   });
 
-  it("does not record the engines with no undo yet", () => {
-    expect(recordsChanges(ws("kv", "redis"))).toBe(false);
-    expect(recordsChanges(ws("widecolumn", "cassandra"))).toBe(false);
-    expect(recordsChanges(ws("search", "typesense"))).toBe(false);
+  it("records Cassandra, Redis and Typesense workspaces too", () => {
+    expect(recordsChanges(ws("kv", "redis"))).toBe(true);
+    expect(recordsChanges(ws("cassandra", "cassandra"))).toBe(true);
+    expect(recordsChanges(ws("typesense", "typesense"))).toBe(true);
+  });
+
+  it("does not record an engine it has no undo for", () => {
+    expect(recordsChanges(ws("document", "elasticsearch"))).toBe(false);
   });
 });

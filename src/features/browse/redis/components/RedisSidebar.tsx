@@ -56,6 +56,7 @@ import { RedisTypeBadge } from "./RedisTypeBadge";
 import "./RedisSidebar.css";
 // `.cl-scope` / `.cl-np-*` — the cluster keyspace chip and its node picker.
 import "./ClusterDashboard.css";
+import { redisEditIfOn } from "../../../change_history/documentWrites";
 
 /** SCAN COUNT hint per round trip (work, not a result cap). */
 const SCAN_COUNT = 200;
@@ -610,6 +611,13 @@ export function RedisSidebar(props: RedisSidebarProps) {
 
   const deleteSelected = async () => {
     const names = [...selectedKeys];
+    // Through the change history when recording: one entry, every key undoable.
+    const rec = await redisEditIfOn(handleId, dbIndex, { op: "deleteKeys", keys: names });
+    if (rec) {
+      toast(t("redis.deletedMany", { count: Number(rec.result) || 0, db: dbIndex }), "ok");
+      onRefresh();
+      return;
+    }
     const reply = await kvCommand(handleId, dbIndex, ["DEL", ...names]);
     if (reply.kind === "error") throw new Error(reply.value);
     const removed = reply.kind === "int" ? reply.value : names.length;

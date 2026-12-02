@@ -53,4 +53,19 @@ impl SearchIndexWriter for TypesenseConnection {
             .delete(&format!("/collections/{collection}/documents/{id}"))
             .await
     }
+
+    async fn get_document(&self, collection: &str, id: &str) -> Result<Option<Value>, AppError> {
+        self.http
+            .get_if_found(&format!("/collections/{collection}/documents/{id}"))
+            .await
+    }
+
+    async fn create_document(&self, collection: &str, document: Value) -> Result<bool, AppError> {
+        self.http
+            .post_unless_conflict(
+                &format!("/collections/{collection}/documents?action=create"),
+                &document,
+            )
+            .await
+    }
 }

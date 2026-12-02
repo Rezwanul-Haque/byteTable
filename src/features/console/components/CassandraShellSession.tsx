@@ -14,13 +14,14 @@ import {
   type CassColumn,
   type NodeStatus,
 } from "../../browse/cassandra/api";
-import { cqlRowCount } from "../../browse/cassandra/history";
+import { cqlRowCount, isCqlWrite } from "../../browse/cassandra/history";
 import { recordRun } from "../../query_history/record";
 import type { Workspace } from "../../workspaces/types";
 import type { TermSession } from "../state";
 import { recordHistory, usePendingInput } from "../state";
 import { focusPromptUnlessSelecting } from "../terminalBody";
 import { maskFree, useMask } from "../../masking/state";
+import { noteIfOn } from "../../change_history/documentWrites";
 
 interface TextLine {
   cls: string;
@@ -128,6 +129,7 @@ export function CassandraShellSession({
     try {
       const r = await cassRunCql(handleId, curKs, cmd);
       record({ rowCount: cqlRowCount(r) });
+      if (isCqlWrite(cmd)) void noteIfOn(handleId, cmd);
       if (r.kind === "use") {
         setCurKs(r.keyspace);
         out([{ cls: "term-meta", text: "now using " + r.keyspace }]);

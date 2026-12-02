@@ -29,6 +29,7 @@
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::shared::engine::EngineInfo;
 use crate::shared::error::AppError;
@@ -524,6 +525,102 @@ pub trait KeyspaceWriter: Send + Sync {
         key_type: KeyType,
         initial: Option<&str>,
     ) -> Result<(), AppError>;
+
+    /// `DUMP key` plus its absolute expiry — the change history's snapshot.
+    /// `Ok(None)` for a missing key; `Unsupported` when the server refuses
+    /// `DUMP` (some managed services do), so the edit is listed but cannot be
+    /// undone.
+    async fn dump_key(&self, _db: u8, _key: &str) -> Result<Option<KeyDump>, AppError> {
+        Err(AppError::Unsupported(
+            "This server cannot snapshot keys.".into(),
+        ))
+    }
+
+    /// The change history's undo for one key: under `WATCH`, check the key
+    /// still reads as `expected` ([`key_doc`]; `None` = missing), then in one
+    /// `MULTI` either `RESTORE … REPLACE ABSTTL` it from `target` or `DEL` it
+    /// (`target` `None`). `Ok(false)` when the key was not as expected or
+    /// changed before `EXEC` — nothing was written.
+    async fn restore_watched(
+        &self,
+        _db: u8,
+        _key: &str,
+        _expected: Option<Value>,
+        _target: Option<KeyDump>,
+    ) -> Result<bool, AppError> {
+        Err(AppError::Unsupported(
+            "This server cannot restore keys.".into(),
+        ))
+    }
+
+    /// When `key` expires (Unix ms), `None` when it does not (or is missing).
+    async fn expires_at(&self, _db: u8, _key: &str) -> Result<Option<i64>, AppError> {
+        Ok(None)
+    }
+}
+
+/// A key's exact serialized form (`DUMP`) and when it expires — what the
+/// change history writes back with `RESTORE`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyDump {
+    pub bytes: Vec<u8>,
+    /// Absolute expiry, Unix ms; `None` = the key does not expire.
+    pub expires_at_ms: Option<i64>,
+}
+
+/// A key as the change history compares it: `{key, type, value, expiresAt}`,
+/// built the same way every time so two snapshots of an unchanged key are
+/// equal — a hash's fields, a set's members and a sorted set's members sorted,
+/// the expiry as whole seconds. `None` for a missing key.
+pub fn key_doc(key: &str, view: &KeyView, expires_at_ms: Option<i64>) -> Option<Value> {
+    let value = match &view.value {
+        KvValue::Missing {} => return None,
+        KvValue::Str { value } => Value::String(value.clone()),
+        KvValue::List { items } => serde_json::json!(items),
+        KvValue::Set { members } => {
+            let mut m = members.clone();
+            m.sort();
+            serde_json::json!(m)
+        }
+        KvValue::Hash { fields } => {
+            let mut f: Vec<&KvField> = fields.iter().collect();
+            f.sort_by(|a, b| a.field.cmp(&b.field));
+            Value::Object(
+                f.into_iter()
+                    .map(|x| (x.field.clone(), Value::String(x.value.clone())))
+                    .collect(),
+            )
+        }
+        KvValue::Zset { entries } => {
+            let mut e: Vec<&KvScored> = entries.iter().collect();
+            e.sort_by(|a, b| a.member.cmp(&b.member));
+            Value::Object(
+                e.into_iter()
+                    .map(|x| (x.member.clone(), serde_json::json!(x.score)))
+                    .collect(),
+            )
+        }
+        KvValue::Stream { entries } => Value::Array(
+            entries
+                .iter()
+                .map(|en| {
+                    serde_json::json!({
+                        "id": en.id,
+                        "fields": en.fields.iter()
+                            .map(|f| (f.field.clone(), Value::String(f.value.clone())))
+                            .collect::<serde_json::Map<_, _>>(),
+                    })
+                })
+                .collect(),
+        ),
+    };
+    Some(serde_json::json!({
+        "key": key,
+        "type": view.key_type.as_token(),
+        "value": value,
+        // Whole seconds: an expiry read twice must compare equal.
+        "expiresAt": expires_at_ms.map(|ms| (ms + 500).div_euclid(1000)),
+    }))
 }
 
 /// Raw command runner (REDIS_SPEC §11 `CommandRunner`): run an arbitrary

@@ -904,6 +904,16 @@ pub async fn check_entry(
     if let Ok(mongo) = manager.get_mongo(handle).await {
         return Ok(super::mongo::check_entry(&mongo, &entry).await);
     }
+    // Cassandra, Redis and Typesense: row (key, document) by row.
+    if let Ok(wc) = manager.get_wide_column(handle).await {
+        return Ok(super::cassandra::check_entry(&wc, &entry).await);
+    }
+    if let Ok(kv) = manager.get_kv(handle).await {
+        return Ok(super::redis::check_entry(&kv, &entry).await);
+    }
+    if let Ok(search) = manager.get_search(handle).await {
+        return Ok(super::typesense::check_entry(&search, &entry).await);
+    }
     let conn = manager.get_sql(handle).await?;
     let Some(d) = Dialect::of(conn.engine_info().engine) else {
         return Ok(CheckView {
@@ -997,6 +1007,15 @@ pub async fn apply_entry(
     // MongoDB: one transaction on a replica set, document by document without.
     if let Ok(mongo) = manager.get_mongo(handle).await {
         return super::mongo::apply_entry(&mongo, store, entry, reviewed).await;
+    }
+    if let Ok(wc) = manager.get_wide_column(handle).await {
+        return super::cassandra::apply_entry(&wc, store, entry, reviewed).await;
+    }
+    if let Ok(kv) = manager.get_kv(handle).await {
+        return super::redis::apply_entry(&kv, store, entry, reviewed).await;
+    }
+    if let Ok(search) = manager.get_search(handle).await {
+        return super::typesense::apply_entry(&search, store, entry, reviewed).await;
     }
     let conn = manager.get_sql(handle).await?;
     let d = Dialect::of(conn.engine_info().engine)

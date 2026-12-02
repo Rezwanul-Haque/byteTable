@@ -53,6 +53,8 @@ import {
 import { humanBytes, humanTTL, REDIS_TYPES } from "../helpers";
 import { RedisTypeBadge } from "./RedisTypeBadge";
 import "./KeyTab.css";
+import { HistoryRowLink } from "../../../change_history/components/HistoryRowLink";
+import { recordsChanges, workspaceForHandle } from "../../../change_history/recording";
 
 interface KeyTabProps {
   handleId: string;
@@ -1204,12 +1206,23 @@ function InfoPanel({
   );
 
   const hasTtl = view.ttl >= 0;
+  const historyWs = workspaceForHandle(handleId);
+  const historyConn = historyWs && recordsChanges(historyWs) ? historyWs.saved.id : null;
 
   return (
     <div className="rinfo">
       <div className="rinfo-head">
         <RedisTypeBadge type={view.keyType} size={22} />
         <code className="rinfo-key">{keyName}</code>
+        {/* This key's entries in the Change history, when recording. */}
+        {historyConn ? (
+          <HistoryRowLink
+            connectionId={historyConn}
+            table={keyName}
+            pk={["key"]}
+            keyVal={[keyName]}
+          />
+        ) : null}
         <IconBtn icon="content_copy" size={15} title={t("redis.kt.copyKey")} onClick={copyKey} />
       </div>
 

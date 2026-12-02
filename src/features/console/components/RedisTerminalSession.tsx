@@ -45,6 +45,7 @@ import { usePendingInput, usePanelStore, type TermLine, type TermSession } from 
 import { focusPromptUnlessSelecting } from "../terminalBody";
 import { maskFree, useMask } from "../../masking/state";
 import "./SqlTerminalTab.css";
+import { noteIfOn } from "../../change_history/documentWrites";
 
 /** The redis-cli quick-command preset chips (ported verbatim from the
  *  prototype's `REDIS_CLI_PRESETS`). */
@@ -180,6 +181,8 @@ export function RedisTerminalSession({ workspace, session, embedded }: RedisTerm
           } else if (isMutatingCommand(cmd)) {
             // A write succeeded: invalidate the sidebar + open key tabs.
             bumpVersion(wsId, initialDb);
+            // And list it in the change history (it cannot be undone).
+            if (!carriesSecret(tokens)) void noteIfOn(handleId, raw);
           }
         }
       })

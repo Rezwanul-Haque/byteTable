@@ -116,6 +116,26 @@ impl TypesenseHttp {
         self.decode(path, response, None).map(Some)
     }
 
+    /// GET a path, `Ok(None)` on a 404 only — a resource that may not exist
+    /// (a document by id). Every other failure is still an error.
+    pub async fn get_if_found(&self, path: &str) -> Result<Option<Value>, AppError> {
+        let response = self.send("GET", path, None).await?;
+        if response.status == 404 {
+            return Ok(None);
+        }
+        self.decode(path, response, None).map(Some)
+    }
+
+    /// POST a JSON body, `Ok(false)` on a 409 (the resource already exists —
+    /// a document created with `action=create` whose id is taken).
+    pub async fn post_unless_conflict(&self, path: &str, body: &Value) -> Result<bool, AppError> {
+        let response = self.send("POST", path, Some(body.to_string())).await?;
+        if response.status == 409 {
+            return Ok(false);
+        }
+        self.decode::<Value>(path, response, None).map(|_| true)
+    }
+
     /// POST a JSON body and deserialize the response.
     pub async fn post_json<T: DeserializeOwned>(
         &self,

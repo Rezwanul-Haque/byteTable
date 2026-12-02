@@ -21,10 +21,11 @@ import { splitStatements, statementRanges } from "../../../workspaces/sqlStateme
 import { libraryForEngine } from "../../../snippets/builtins";
 import { selectSnippetsForEngine, useSnippetsStore } from "../../../snippets/state";
 import { cassRunCql, type CassColumn, type CassCqlResult, type TableDescriptor } from "../api";
-import { cqlRowCount } from "../history";
+import { cqlRowCount, isCqlWrite } from "../history";
 import { recordRun } from "../../../query_history/record";
 import { csvOf, download } from "../cassIo";
 import { CassRowGrid } from "./CassRowGrid";
+import { noteIfOn } from "../../../change_history/documentWrites";
 
 const CONSISTENCY_LEVELS = ["ONE", "QUORUM", "LOCAL_ONE", "LOCAL_QUORUM", "ALL"];
 /** Editor pane floor (px) when resizing the editor/results split. */
@@ -123,6 +124,9 @@ export function CassandraQueryTab({
         };
         try {
           const result = await cassRunCql(handleId, ks, stmt, consistency);
+          // A data write typed here is listed in the change history (it
+          // cannot be undone).
+          if (isCqlWrite(stmt)) void noteIfOn(handleId, stmt);
           out.push({ id: `r${i}`, cql: stmt, result, error: null });
           recordRun(workspaceId, { ...run, rowCount: cqlRowCount(result) });
         } catch (e) {

@@ -5099,6 +5099,11 @@ export const zhHans: StringTable = {
   "history.detail.writes": "将要执行的确切写入",
   "history.detail.notAtomic":
     "此 MongoDB 服务器为单机模式，不支持事务：每个文档单独恢复，期间发生变化的文档会被跳过，而不会撤销其余文档。",
+  "history.detail.notAtomic.cassandra":
+    "Cassandra 只能对单行做条件写入：每一行单独恢复，期间发生变化的行会被跳过，而不会撤销其余行。",
+  "history.detail.notAtomic.redis": "每个键单独恢复：期间发生变化的键会被跳过，而不会撤销其余键。",
+  "history.detail.notAtomic.typesense":
+    "Typesense 没有事务或条件写入：每个文档先检查再单独恢复。在检查与写入之间发生的变化不会被发现。",
   "history.detail.statementCount": "{count, plural, other {# 条语句}}，一个事务",
   "history.detail.copy": "复制",
   "history.detail.openSql": "在 SQL 标签页中打开",

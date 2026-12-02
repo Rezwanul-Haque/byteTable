@@ -7,7 +7,9 @@ use crate::shared::error::AppError;
 use crate::shared::widecolumn::*;
 
 use super::error::db_err;
-use super::value::json_to_cql;
+use scylla::value::{CqlValue, Row};
+
+use super::value::{cql_to_json, json_to_cql};
 use super::{primary_key_string, quote_ident, CassandraConnection};
 
 /// Cassandra's own keyspaces, which `drop_keyspace` refuses. The server would
@@ -230,6 +232,138 @@ impl WideColumnWriter for CassandraConnection {
             deleted += 1;
         }
         Ok(deleted)
+    }
+
+    async fn get_rows(
+        &self,
+        keyspace: &str,
+        table: &str,
+        keys: Vec<serde_json::Map<String, serde_json::Value>>,
+    ) -> Result<Vec<serde_json::Value>, AppError> {
+        let meta = self.table_meta(keyspace, table).await?;
+        let key_cols = Self::full_key(&meta);
+        let cols: Vec<String> = meta.columns.iter().map(|c| quote_ident(&c.name)).collect();
+        let cql = format!(
+            "SELECT {} FROM {}.{} WHERE {}",
+            cols.join(", "),
+            quote_ident(keyspace),
+            quote_ident(table),
+            key_cols
+                .iter()
+                .map(|k| format!("{} = ?", quote_ident(k)))
+                .collect::<Vec<_>>()
+                .join(" AND ")
+        );
+        let mut out = Vec::new();
+        for key in keys {
+            let mut values = Vec::new();
+            for k in &key_cols {
+                let v = key.get(k).ok_or_else(|| {
+                    AppError::Invalid(format!("A row key is missing primary-key column '{k}'"))
+                })?;
+                values.push(json_to_cql(v, &col_type(&meta, k))?);
+            }
+            let res = self
+                .session
+                .query_unpaged(cql.clone(), values)
+                .await
+                .map_err(|e| db_err("Read row failed", e))?
+                .into_rows_result()
+                .map_err(|e| db_err("Read row failed", e))?;
+            for row in res
+                .rows::<Row>()
+                .map_err(|e| db_err("Read row failed", e))?
+            {
+                let row = row.map_err(|e| db_err("Decode row failed", e))?;
+                let mut obj = serde_json::Map::new();
+                for (col, cell) in meta.columns.iter().zip(row.columns.iter()) {
+                    obj.insert(
+                        col.name.clone(),
+                        cell.as_ref()
+                            .map(cql_to_json)
+                            .unwrap_or(serde_json::Value::Null),
+                    );
+                }
+                out.push(serde_json::Value::Object(obj));
+            }
+        }
+        Ok(out)
+    }
+
+    async fn conditional_write(
+        &self,
+        keyspace: &str,
+        table: &str,
+        op: CassCondOp,
+    ) -> Result<bool, AppError> {
+        let meta = self.table_meta(keyspace, table).await?;
+        let key_cols = Self::full_key(&meta);
+        let target = format!("{}.{}", quote_ident(keyspace), quote_ident(table));
+        let mut values = Vec::new();
+        let cql = match &op {
+            CassCondOp::Insert(row) => {
+                let mut cols = Vec::new();
+                let mut marks = Vec::new();
+                for col in &meta.columns {
+                    match row.get(&col.name) {
+                        Some(v) if !v.is_null() => {
+                            cols.push(quote_ident(&col.name));
+                            marks.push("?");
+                            values.push(json_to_cql(v, &col.data_type)?);
+                        }
+                        _ => {}
+                    }
+                }
+                format!(
+                    "INSERT INTO {target} ({}) VALUES ({}) IF NOT EXISTS",
+                    cols.join(", "),
+                    marks.join(", ")
+                )
+            }
+            CassCondOp::Replace { row, holds } => {
+                let mut set = Vec::new();
+                for col in meta.columns.iter().filter(|c| !key_cols.contains(&c.name)) {
+                    match row.get(&col.name) {
+                        Some(v) if !v.is_null() => {
+                            set.push(format!("{} = ?", quote_ident(&col.name)));
+                            values.push(json_to_cql(v, &col.data_type)?);
+                        }
+                        _ => set.push(format!("{} = null", quote_ident(&col.name))),
+                    }
+                }
+                if set.is_empty() {
+                    // A table of key columns only: nothing to put back.
+                    return Ok(true);
+                }
+                let where_ = key_where(&meta, &key_cols, row, &mut values)?;
+                let cond = conditions(&meta, holds, &mut values)?;
+                format!(
+                    "UPDATE {target} SET {} WHERE {where_} {cond}",
+                    set.join(", ")
+                )
+            }
+            CassCondOp::Delete { key, holds } => {
+                let where_ = key_where(&meta, &key_cols, key, &mut values)?;
+                let cond = conditions(&meta, holds, &mut values)?;
+                format!("DELETE FROM {target} WHERE {where_} {cond}")
+            }
+        };
+        let res = self
+            .session
+            .query_unpaged(cql, values)
+            .await
+            .map_err(|e| db_err("Conditional write failed", e))?
+            .into_rows_result()
+            .map_err(|e| db_err("Conditional write failed", e))?;
+        // A lightweight transaction answers with `[applied]` first.
+        let applied = res
+            .rows::<Row>()
+            .map_err(|e| db_err("Conditional write failed", e))?
+            .next()
+            .and_then(|r| r.ok())
+            .and_then(|r| r.columns.into_iter().next().flatten())
+            .is_some_and(|v| matches!(v, CqlValue::Boolean(true)));
+        Ok(applied)
     }
 
     async fn create_index(&self, req: CassCreateIndex) -> Result<(), AppError> {
@@ -488,6 +622,58 @@ impl WideColumnWriter for CassandraConnection {
             .map_err(|e| db_err("Create table failed", e))?;
         Ok(())
     }
+}
+
+/// A column's CQL type (text when unknown).
+fn col_type(meta: &TableDescriptor, name: &str) -> String {
+    meta.columns
+        .iter()
+        .find(|c| c.name == name)
+        .map(|c| c.data_type.clone())
+        .unwrap_or_else(|| "text".into())
+}
+
+/// `k1 = ? AND k2 = ?` for the full primary key, binding its values.
+fn key_where(
+    meta: &TableDescriptor,
+    key_cols: &[String],
+    row: &serde_json::Map<String, serde_json::Value>,
+    values: &mut Vec<CqlValue>,
+) -> Result<String, AppError> {
+    let mut parts = Vec::new();
+    for k in key_cols {
+        let v = row.get(k).ok_or_else(|| {
+            AppError::Invalid(format!("A row key is missing primary-key column '{k}'"))
+        })?;
+        parts.push(format!("{} = ?", quote_ident(k)));
+        values.push(json_to_cql(v, &col_type(meta, k))?);
+    }
+    Ok(parts.join(" AND "))
+}
+
+/// `IF a = ? AND b = null`, or `IF EXISTS` when nothing is named. Key columns
+/// are skipped: the WHERE already pins them, and CQL refuses them in an IF.
+fn conditions(
+    meta: &TableDescriptor,
+    holds: &CassHolds,
+    values: &mut Vec<CqlValue>,
+) -> Result<String, AppError> {
+    let keys = CassandraConnection::full_key(meta);
+    let mut parts = Vec::new();
+    for (name, want) in holds.iter().filter(|(n, _)| !keys.contains(n)) {
+        match want {
+            Some(v) if !v.is_null() => {
+                parts.push(format!("{} = ?", quote_ident(name)));
+                values.push(json_to_cql(v, &col_type(meta, name))?);
+            }
+            _ => parts.push(format!("{} = null", quote_ident(name))),
+        }
+    }
+    Ok(if parts.is_empty() {
+        "IF EXISTS".into()
+    } else {
+        format!("IF {}", parts.join(" AND "))
+    })
 }
 
 /// Render a JSON scalar as a bare string for a CQL map literal value.

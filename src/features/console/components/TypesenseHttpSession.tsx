@@ -17,13 +17,14 @@ import { useEffect, useRef, useState } from "react";
 import { isAppErrorPayload } from "../../../shared/api/error";
 import { typesenseRawHttp } from "../../browse/typesense/api";
 import { TsJson } from "../../browse/typesense/components/TsJson";
-import { helpText, parseConsoleCommand } from "../../browse/typesense/httpConsole";
+import { helpText, httpWriteNote, parseConsoleCommand } from "../../browse/typesense/httpConsole";
 import { useTsTabsStore } from "../../browse/typesense/workspaceTabs";
 import { recordRun } from "../../query_history/record";
 import type { Workspace } from "../../workspaces/types";
 import type { TermSession } from "../state";
 import { recordHistory, usePendingInput } from "../state";
 import { focusPromptUnlessSelecting } from "../terminalBody";
+import { noteIfOn } from "../../change_history/documentWrites";
 
 interface TextLine {
   kind: "text";
@@ -118,6 +119,9 @@ export function TypesenseHttpSession({
     try {
       const response = await typesenseRawHttp(handleId, parsed.request);
       record(response.status >= 400 ? "HTTP " + response.status : undefined);
+      // A write that went through is listed in the change history (not undoable).
+      const note = response.status < 400 ? httpWriteNote(parsed.request) : null;
+      if (note) void noteIfOn(handleId, note);
       out([
         {
           kind: "text",

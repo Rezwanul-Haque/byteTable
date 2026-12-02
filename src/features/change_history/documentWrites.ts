@@ -1,4 +1,5 @@
-// DynamoDB and MongoDB writes through the change history (when recording).
+// DynamoDB, MongoDB, Cassandra, Redis and Typesense writes through the change
+// history (when recording).
 //
 // The same contract as `recordIfOn` for SQL: each helper writes through the
 // recorder when the handle's workspace records, refreshes the history views,
@@ -16,6 +17,16 @@ import {
   historyMongoDelete,
   historyMongoInsert,
   historyMongoReplace,
+  historyCassandraDelete,
+  historyCassandraInsert,
+  historyCassandraUpdate,
+  historyNote,
+  historyRedisEdit,
+  historyTypesenseDelete,
+  historyTypesenseUpsert,
+  type CassRowMap,
+  type CassRowUpdate,
+  type KvEdit,
   type Source,
 } from "./api";
 import { currentLimits, recordingOn, workspaceForHandle } from "./recording";
@@ -105,4 +116,107 @@ export async function mongoDeleteIfOn(
   const conn = await recording(handleId);
   if (!conn) return null;
   return done(await historyMongoDelete(handleId, conn, db, coll, ids, source, currentLimits()));
+}
+
+/** Any engine: list a write typed in a shell or query tab (it cannot be
+ *  undone). Fire-and-forget: the write ran either way. */
+export async function noteIfOn(handleId: string, statement: string): Promise<void> {
+  const conn = await recording(handleId);
+  if (!conn) return;
+  try {
+    done(await historyNote(conn, statement, currentLimits()));
+  } catch {
+    // The history is bookkeeping: a failure to list it must not fail the run.
+  }
+}
+
+/** Cassandra: insert whole rows (new row, import). */
+export async function cassInsertIfOn(
+  handleId: string,
+  keyspace: string,
+  table: string,
+  rows: CassRowMap[],
+  source: Source,
+): Promise<{ recorded: boolean } | null> {
+  const conn = await recording(handleId);
+  if (!conn) return null;
+  return done(
+    await historyCassandraInsert(handleId, conn, keyspace, table, rows, source, currentLimits()),
+  );
+}
+
+/** Cassandra: update rows' columns — a grid Save's staged edits (one entry)
+ *  or the row editor's Save. */
+export async function cassUpdateIfOn(
+  handleId: string,
+  keyspace: string,
+  table: string,
+  updates: CassRowUpdate[],
+  source: Source,
+): Promise<{ recorded: boolean } | null> {
+  const conn = await recording(handleId);
+  if (!conn) return null;
+  return done(
+    await historyCassandraUpdate(handleId, conn, keyspace, table, updates, source, currentLimits()),
+  );
+}
+
+/** Cassandra: delete rows by full primary key. */
+export async function cassDeleteIfOn(
+  handleId: string,
+  keyspace: string,
+  table: string,
+  keys: CassRowMap[],
+  source: Source,
+): Promise<{ recorded: boolean } | null> {
+  const conn = await recording(handleId);
+  if (!conn) return null;
+  return done(
+    await historyCassandraDelete(handleId, conn, keyspace, table, keys, source, currentLimits()),
+  );
+}
+
+/**
+ * Redis: run one key-viewer edit through the history. Resolves to the
+ * command's own reply (what the plain wrapper would have returned), or null
+ * when not recording — the caller then runs its plain wrapper.
+ */
+export async function redisEditIfOn(
+  handleId: string,
+  db: number,
+  edit: KvEdit,
+): Promise<{ result: unknown } | null> {
+  const conn = await recording(handleId);
+  if (!conn) return null;
+  const out = await historyRedisEdit(handleId, conn, db, edit, currentLimits());
+  done(out.entry);
+  return { result: out.result };
+}
+
+/** Typesense: upsert documents (drawer Save, import). */
+export async function tsUpsertIfOn(
+  handleId: string,
+  collection: string,
+  docs: unknown[],
+  source: Source,
+): Promise<{ recorded: boolean } | null> {
+  const conn = await recording(handleId);
+  if (!conn) return null;
+  return done(
+    await historyTypesenseUpsert(handleId, conn, collection, docs, source, currentLimits()),
+  );
+}
+
+/** Typesense: delete documents by id. */
+export async function tsDeleteIfOn(
+  handleId: string,
+  collection: string,
+  ids: string[],
+  source: Source,
+): Promise<{ recorded: boolean } | null> {
+  const conn = await recording(handleId);
+  if (!conn) return null;
+  return done(
+    await historyTypesenseDelete(handleId, conn, collection, ids, source, currentLimits()),
+  );
 }

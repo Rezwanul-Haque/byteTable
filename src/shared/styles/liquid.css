@@ -132,6 +132,26 @@
   margin-inline-start: 8px;
   margin-inline-end: var(--sidebar-rail-w);
 }
+/* The sidebar seam: in the 8px gap between the sidebar card and the content
+   pane (centred, not on the pane's edge), and only as tall as the panes — the
+   hover line would otherwise hug the content pane and run past its rounded
+   ends into the status bar's gap. Collapsed, the seam keeps the rail's own
+   placement (SidebarResizer.css). */
+[data-material="liquid"] body:not(.bt-sidebar-collapsed) .sidebar-resizer {
+  margin-inline-start: -8px;
+}
+[data-material="liquid"] body.bt-sidebar-right:not(.bt-sidebar-collapsed) .sidebar-resizer {
+  margin-inline-start: 0;
+  margin-inline-end: -8px;
+}
+[data-material="liquid"] .sidebar-resizer {
+  top: 8px;
+  height: calc(100% - 38px - 16px);
+}
+[data-material="liquid"] .sidebar-resizer::after {
+  border-radius: 1px;
+}
+
 /* The status bar floats as its own rounded pane; the grid row grows to make
    room for the gap under the panes. */
 [data-material="liquid"] .workspace {

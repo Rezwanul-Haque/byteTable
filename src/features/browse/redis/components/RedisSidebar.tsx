@@ -352,7 +352,9 @@ export function RedisSidebar(props: RedisSidebarProps) {
       setNodeOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setNodeOpen(false);
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setNodeOpen(false);
     };
     window.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKeyDown);
@@ -372,6 +374,7 @@ export function RedisSidebar(props: RedisSidebarProps) {
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      event.preventDefault();
       setDbOpen(false);
       dbBtnRef.current?.focus();
     };

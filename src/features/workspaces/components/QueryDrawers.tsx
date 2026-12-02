@@ -27,12 +27,19 @@ import type { HistoryEntry, HistorySource } from "../types";
 import type { CellLang } from "../../notebooks/format";
 import "./QueryDrawers.css";
 
-/** Esc closes an open drawer (matches the popovers these replaced). */
+/**
+ * Esc closes an open drawer (matches the popovers these replaced). The key is
+ * consumed (`preventDefault`): one travelling on to the window is macOS's
+ * "leave full screen", so a single press would close the drawer AND drop the
+ * app out of full screen. Same as the row inspector and the shared `Modal`.
+ */
 function useEscClose(open: boolean, onClose: () => void) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

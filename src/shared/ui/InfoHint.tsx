@@ -90,7 +90,9 @@ export function InfoHint({ text, icon = "info" }: { text: string; icon?: string 
   useEffect(() => {
     if (!at) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") hide();
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      hide();
     };
     // The bubble is anchored to a measured rect, so it would drift away from
     // the icon if the page scrolled or the window resized underneath it.

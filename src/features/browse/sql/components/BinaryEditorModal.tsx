@@ -100,7 +100,10 @@ export function BinaryEditorModal({
       e.preventDefault();
       save();
     }
-    if (e.key === "Escape") onClose();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+    }
   };
 
   const uuidRepr = res.ok && !res.empty ? (res.uuid ?? "—") : res.ok ? "∅" : "—";

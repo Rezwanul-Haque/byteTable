@@ -97,7 +97,10 @@ export function UuidEditorModal({
       e.preventDefault();
       save();
     }
-    if (e.key === "Escape") onClose();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+    }
   };
 
   return (

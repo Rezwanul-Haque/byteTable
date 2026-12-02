@@ -352,7 +352,9 @@ export function SqlEditorTab({ workspace, tab }: { workspace: Workspace; tab: Sq
       setPop(null);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPop(null);
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setPop(null);
     };
     window.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);

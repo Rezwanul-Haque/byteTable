@@ -835,8 +835,14 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
       if (e.key === "Escape") {
         // A drawer is the topmost thing on the board: Esc dismisses it alone.
         if (drawer) {
+          e.preventDefault();
           setDrawer(null);
           return;
+        }
+        // Claimed only when there is something to clear, so a bare board
+        // still lets Esc leave full screen.
+        if (selection.ids.length || selection.edge !== null || tool !== "select") {
+          e.preventDefault();
         }
         setSelection({ ids: [], edge: null });
         setToolRaw("select");
@@ -882,6 +888,7 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
   }, [
     isActive,
     selection,
+    tool,
     doc,
     flowKind,
     apply,

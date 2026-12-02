@@ -173,6 +173,8 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
   // Title-bar View menu → "Running Processes" opens the Clients tab (M26).
   useBtCmd("processes", () => openProcessesTab(wsId, initialDb));
 
+  // View → Command Palette (the title-bar menu's `palette` command).
+  useBtCmd("palette", () => setPaletteOpen(true));
   // Double-tap Shift also opens the palette, as in the SQL workspace.
   useDoubleShift(!paletteOpen, () => setPaletteOpen(true));
 

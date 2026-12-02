@@ -65,7 +65,9 @@ export function useTabMenu({ ids, close, canClose, closeAll = true, actions }: T
   useEffect(() => {
     if (!menu) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeMenu();
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      closeMenu();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

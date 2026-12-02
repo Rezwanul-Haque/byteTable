@@ -89,7 +89,10 @@ export function CreateSchemaModal({
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && ok) create();
-            if (e.key === "Escape") onClose();
+            if (e.key === "Escape") {
+              e.preventDefault();
+              onClose();
+            }
           }}
         />
       </label>

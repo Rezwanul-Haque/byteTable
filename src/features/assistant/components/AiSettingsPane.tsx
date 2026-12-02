@@ -106,7 +106,10 @@ function KeyRow({
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && draft.trim()) save();
-            if (e.key === "Escape") setEditing(false);
+            if (e.key === "Escape") {
+              e.preventDefault();
+              setEditing(false);
+            }
           }}
         />
         <Btn variant="text" small onClick={() => setEditing(false)}>

@@ -5,32 +5,22 @@
 // ones that leave this connection, and sit together at the end.
 // The key entries are a bounded SCAN sample of the current db (the
 // `keyType` rides on every scan entry) — a quick-jump surface that complements
-// the sidebar's full MATCH browse; selecting one opens its key tab. Same
-// listbox a11y as the SQL palette.
+// the sidebar's full MATCH browse; selecting one opens its key tab. Drawn by
+// the shared `PaletteDialog`, like the other NoSQL palettes.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { emitCmd } from "../../../../shared/ui/btCmd";
-import { Icon } from "../../../../shared/ui/Icon";
-import { Kbd } from "../../../../shared/ui/Kbd";
 import { toggleSidebar } from "../../../../shared/ui/sidebarCollapse";
 import { useT } from "../../../../shared/i18n/useT";
 import type { KvDbInfo } from "../../../connections/api";
 import { shellLabel, usePanelStore } from "../../../console/state";
 import { kvScan, type KeyEntry, type KeyType } from "../api";
 import { useRedisBrowseStore } from "../state";
-import "./RedisCommandPalette.css";
+import { PaletteDialog, type PaletteCommand } from "../../../workspaces/components/PaletteDialog";
 
 /** How many keys to sample from the current db for the key-jump list. */
 const KEY_SAMPLE_MAX = 200;
-
-interface PaletteCommand {
-  id: string;
-  icon: string;
-  label: string;
-  hint?: string;
-  run: () => void;
-}
 
 interface RedisCommandPaletteProps {
   workspaceId: string;
@@ -73,11 +63,7 @@ export function RedisCommandPalette(props: RedisCommandPaletteProps) {
   // console" entry opens it.
   const openPanel = usePanelStore((state) => state.openPanel);
 
-  const [query, setQuery] = useState("");
-  const [idx, setIdx] = useState(0);
   const [sampleKeys, setSampleKeys] = useState<KeyEntry[]>([]);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const listRef = useRef<HTMLDivElement | null>(null);
 
   // Sample a bounded page of the current db for the key-jump entries. Cheap
   // (one SCAN page) and scoped to the open palette; refreshed when the db
@@ -223,108 +209,5 @@ export function RedisCommandPalette(props: RedisCommandPaletteProps) {
     t,
   ]);
 
-  const trimmed = query.trim().toLowerCase();
-  const filtered = useMemo(
-    () =>
-      commands.filter(
-        (c) =>
-          trimmed === "" ||
-          c.label.toLowerCase().includes(trimmed) ||
-          (c.hint ?? "").toLowerCase().includes(trimmed),
-      ),
-    [commands, trimmed],
-  );
-  const sel = Math.min(idx, Math.max(0, filtered.length - 1));
-
-  useEffect(() => {
-    const id = window.setTimeout(() => inputRef.current?.focus(), 0);
-    return () => window.clearTimeout(id);
-  }, []);
-
-  useEffect(() => {
-    listRef.current
-      ?.querySelector<HTMLElement>("[data-idx='" + sel + "']")
-      ?.scrollIntoView({ block: "nearest" });
-  }, [sel]);
-
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setIdx((i) => Math.min(i + 1, filtered.length - 1));
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setIdx((i) => Math.max(i - 1, 0));
-    } else if (event.key === "Enter") {
-      const cmd = filtered[sel];
-      if (cmd) {
-        event.preventDefault();
-        cmd.run();
-        onClose();
-      }
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      onClose();
-    }
-  };
-
-  return (
-    <div
-      className="modal-scrim palette-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="palette" role="dialog" aria-label={t("redis.paletteAria")} aria-modal="true">
-        <div className="palette-input-row">
-          <Icon name="search" size={18} style={{ color: "var(--text-faint)" }} />
-          <input
-            ref={inputRef}
-            placeholder={t("redis.runCmd")}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setIdx(0);
-            }}
-            onKeyDown={onKeyDown}
-            spellCheck={false}
-            role="combobox"
-            aria-expanded="true"
-            aria-controls="redis-palette-list"
-            aria-activedescendant={filtered[sel] ? "redis-palette-item-" + sel : undefined}
-            aria-label={t("redis.searchCmds")}
-          />
-          <Kbd>esc</Kbd>
-        </div>
-        <div className="palette-list" id="redis-palette-list" role="listbox" ref={listRef}>
-          {filtered.length === 0 ? (
-            <div className="palette-empty">{t("redis.noMatches")}</div>
-          ) : (
-            filtered.map((c, i) => (
-              <div
-                key={c.id}
-                id={"redis-palette-item-" + i}
-                data-idx={i}
-                className={"palette-item" + (i === sel ? " active" : "")}
-                role="option"
-                aria-selected={i === sel}
-                onMouseEnter={() => setIdx(i)}
-                onClick={() => {
-                  c.run();
-                  onClose();
-                }}
-              >
-                <Icon
-                  name={c.icon}
-                  size={16}
-                  style={{ color: i === sel ? "var(--accent)" : "var(--text-faint)" }}
-                />
-                <span className="palette-label">{c.label}</span>
-                {c.hint ? <span className="palette-hint">{c.hint}</span> : null}
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  return <PaletteDialog commands={commands} placeholder={t("redis.runCmd")} onClose={onClose} />;
 }

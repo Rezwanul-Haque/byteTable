@@ -82,6 +82,9 @@ import "../../shared/styles/mongoShared.css"; // mg-* + IO-modal bits shared wit
 import "./Cassandra.css";
 import { HistoryStatusChip } from "../../../change_history/components/HistoryStatusChip";
 import { useHistoryStore } from "../../../change_history/state";
+import { PaletteDialog } from "../../../workspaces/components/PaletteDialog";
+import { nosqlCommands } from "../../../workspaces/nosqlPalette";
+import { usePalette } from "../../../../shared/hooks/usePalette";
 
 const TAB_ICON: Record<string, string> = {
   dashboard: "monitoring",
@@ -107,6 +110,8 @@ const nextId = (p: string) => "cs-" + p + "-" + crypto.randomUUID();
 
 export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
   const t = useT();
+  // ⌘K / double-Shift / View → Command Palette.
+  const [paletteOpen, setPaletteOpen] = usePalette();
   const closeWorkspace = useWorkspacesStore((state) => state.closeWorkspace);
   const toast = useToast();
   const openPanel = usePanelStore((s) => s.openPanel);
@@ -810,6 +815,54 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
             setImportTarget(null);
             if (ks) void loadTables(ks);
           }}
+        />
+      ) : null}
+      {paletteOpen ? (
+        <PaletteDialog
+          placeholder={t("ws.palette.placeholder")}
+          onClose={() => setPaletteOpen(false)}
+          commands={nosqlCommands(
+            tables.map((d) => ({
+              id: "table-" + d.name,
+              icon: "table",
+              label: d.name,
+              hint: t("ws.palette.table"),
+              run: () => openTable(d.name),
+            })),
+            {
+              shell: termLabel,
+              openShell: openShell,
+              extra: [
+                {
+                  id: "new-query",
+                  icon: "add",
+                  label: t("cass.ws.newQuery"),
+                  run: () => openQuery(),
+                },
+                {
+                  id: "dashboard",
+                  icon: "monitoring",
+                  label: t("ws.palette.dashboard"),
+                  run: () => openKind("dashboard", t("cass.ws.dashboardTab")),
+                },
+                {
+                  id: "map",
+                  icon: "schema",
+                  label: t("menu.view.schemaMap"),
+                  run: () => openKind("map", t("cass.ws.mapTab")),
+                },
+                {
+                  id: "board",
+                  icon: "draw",
+                  label: t("menu.file.brainstormBoard"),
+                  run: () => openKind("board", t("ws.tabTitle.board", { name: ks })),
+                },
+              ],
+              history: true,
+              workspaceName: workspace.name,
+              onCloseWorkspace: () => closeWorkspace(workspace.id),
+            },
+          )}
         />
       ) : null}
     </div>

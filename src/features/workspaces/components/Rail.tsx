@@ -156,7 +156,9 @@ export function Rail({
       closeEdit();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeEdit();
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closeEdit();
     };
     const onMove = () => closeEdit();
     const list = listRef.current;
@@ -492,7 +494,10 @@ export function Rail({
               renameWorkspace(editPop.id, event.target.value.trim() || editingWs.saved.name);
             }}
             onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === "Escape") closeEdit();
+              if (event.key === "Enter" || event.key === "Escape") {
+                event.preventDefault();
+                closeEdit();
+              }
             }}
           />
           <div className="ws-edit-label">{t("ws.rail.colorLabel")}</div>

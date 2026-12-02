@@ -206,6 +206,7 @@ export function TableTab({
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         setColOpen(false);
         setActionsOpen(false);
       }

@@ -1619,6 +1619,7 @@ export function SchemaMap({ workspace, schema }: { workspace: Workspace; schema:
         el?.tagName === "INPUT" || el?.tagName === "TEXTAREA" || el?.isContentEditable === true;
       if (typing) return;
       if (e.key === "Escape") {
+        e.preventDefault();
         setSelected([]);
         setRenamingGroup(null);
         setSelectedGroup(null);
@@ -2163,6 +2164,7 @@ export function SchemaMap({ workspace, schema }: { workspace: Workspace; schema:
                 labelLink(selectedLinkModel.id, e.currentTarget.value);
                 e.currentTarget.blur();
               } else if (e.key === "Escape") {
+                e.preventDefault();
                 e.currentTarget.value = selectedLinkModel.label;
                 e.currentTarget.blur();
               }
@@ -2687,7 +2689,10 @@ function GroupFrame({
             onBlur={(e) => onRename(e.currentTarget.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") onRename(e.currentTarget.value);
-              else if (e.key === "Escape") onRename(box.name);
+              else if (e.key === "Escape") {
+                e.preventDefault();
+                onRename(box.name);
+              }
             }}
           />
         </foreignObject>

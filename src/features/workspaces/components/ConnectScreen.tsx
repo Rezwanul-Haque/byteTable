@@ -346,6 +346,7 @@ export function ConnectScreen() {
     const cancel = (ev: PointerEvent) => finish(ev, false);
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key !== "Escape" || !started) return;
+      ev.preventDefault(); // cancels the drag, not full screen
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);

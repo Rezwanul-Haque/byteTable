@@ -9,18 +9,14 @@
 // query. OMITTED this milestone: structures (M7), saved queries (M6 store),
 // schema map command, close workspace — these arrive with their features.
 //
-// a11y: role=listbox + role=option with aria-activedescendant; arrows
-// navigate, Enter/click select, hover selects, Esc/outside close. Focus
-// goes to the input on open and returns to the opener on close (caller's
-// concern — the keyboard hook in WorkspaceShell toggles `open`).
+// Drawn by the shared `PaletteDialog`; the keyboard hook in WorkspaceShell
+// toggles it.
 
 import { toggleMask } from "../../masking/state";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo } from "react";
 
 import { useT } from "../../../shared/i18n/useT";
 import { emitCmd } from "../../../shared/ui/btCmd";
-import { Icon } from "../../../shared/ui/Icon";
-import { Kbd } from "../../../shared/ui/Kbd";
 import { toggleSidebar } from "../../../shared/ui/sidebarCollapse";
 import { shellLabel, usePanelStore } from "../../console/state";
 import { tablesKey, useIntrospectionStore } from "../../introspection/state";
@@ -34,23 +30,16 @@ import { useSettingsStore } from "../../settings/state";
 import { useWorkspacesStore } from "../state";
 import type { Workspace } from "../types";
 import { homeSchema } from "../types";
-import "./CommandPalette.css";
+import { PaletteDialog, type PaletteCommand } from "./PaletteDialog";
 
-interface Command {
-  /**
-   * React key for the row, and nothing else — no handler reads it.
-   *
-   * The fixed commands are all `cmd-`-prefixed to keep them out of the entity
-   * rows' namespaces (`open-<table>`, `schema-<name>`, `saved-<id>`), which are
-   * built from user data: a table called "terminal" or a schema called "map"
-   * would otherwise collide with a command and duplicate a key.
-   */
-  id: string;
-  icon: string;
-  label: string;
-  hint?: string;
-  run: () => void;
-}
+/**
+ * One palette row. Its `id` is the React key and nothing else — no handler
+ * reads it. The fixed commands are all `cmd-`-prefixed to keep them out of the
+ * entity rows' namespaces (`open-<table>`, `schema-<name>`, `saved-<id>`),
+ * which are built from user data: a table called "terminal" or a schema
+ * called "map" would otherwise collide with a command and duplicate a key.
+ */
+type Command = PaletteCommand;
 
 interface CommandPaletteProps {
   workspace: Workspace;
@@ -102,11 +91,6 @@ export function CommandPalette({ workspace, onClose }: CommandPaletteProps) {
   useEffect(() => {
     void loadSaved();
   }, [loadSaved]);
-
-  const [query, setQuery] = useState("");
-  const [idx, setIdx] = useState(0);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const listRef = useRef<HTMLDivElement | null>(null);
 
   const { handleId } = workspace;
   const schemaName =
@@ -440,124 +424,25 @@ export function CommandPalette({ workspace, onClose }: CommandPaletteProps) {
     t,
   ]);
 
-  const trimmed = query.trim().toLowerCase();
-  const asked = query.trim();
-  const filtered = useMemo(() => {
-    const hits = commands.filter(
-      (c) =>
-        trimmed === "" ||
-        c.label.toLowerCase().includes(trimmed) ||
-        (c.hint ?? "").toLowerCase().includes(trimmed),
-    );
-    // Nothing matched: the typed text becomes a question for the assistant
-    // (SQL engines only), so Enter still does something useful.
-    if (hits.length === 0 && asked !== "" && isAssistantEngine(engine)) {
-      return [
-        {
+  // Nothing matched: the typed text becomes a question for the assistant
+  // (SQL engines only), so Enter still does something useful.
+  const askFor = (asked: string): Command | null =>
+    isAssistantEngine(engine)
+      ? {
           id: "cmd-ai-ask-text",
           icon: "auto_awesome",
           label: t("ai.palette.askFor", { text: asked }),
           hint: t("ai.palette.askForHint"),
           run: () => askAssistantFrom(activeIsSql, openSqlTab, "ask", asked),
-        },
-      ];
-    }
-    return hits;
-  }, [commands, trimmed, asked, engine, activeIsSql, openSqlTab, t]);
-
-  const sel = Math.min(idx, Math.max(0, filtered.length - 1));
-
-  // Focus the input on mount.
-  useEffect(() => {
-    const id = window.setTimeout(() => inputRef.current?.focus(), 0);
-    return () => window.clearTimeout(id);
-  }, []);
-
-  // Keep the selected item in view as arrows move it.
-  useEffect(() => {
-    listRef.current
-      ?.querySelector<HTMLElement>("[data-idx='" + sel + "']")
-      ?.scrollIntoView({ block: "nearest" });
-  }, [sel]);
-
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setIdx((i) => Math.min(i + 1, filtered.length - 1));
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setIdx((i) => Math.max(i - 1, 0));
-    } else if (event.key === "Enter") {
-      const cmd = filtered[sel];
-      if (cmd) {
-        event.preventDefault();
-        cmd.run();
-        onClose();
-      }
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      onClose();
-    }
-  };
+        }
+      : null;
 
   return (
-    <div
-      className="modal-scrim palette-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="palette" role="dialog" aria-label={t("menu.view.palette")} aria-modal="true">
-        <div className="palette-input-row">
-          <Icon name="search" size={18} style={{ color: "var(--text-faint)" }} />
-          <input
-            ref={inputRef}
-            placeholder={t("ws.palette.placeholder")}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setIdx(0);
-            }}
-            onKeyDown={onKeyDown}
-            spellCheck={false}
-            role="combobox"
-            aria-expanded="true"
-            aria-controls="palette-list"
-            aria-activedescendant={filtered[sel] ? "palette-item-" + sel : undefined}
-            aria-label={t("ws.palette.searchAria")}
-          />
-          <Kbd>esc</Kbd>
-        </div>
-        <div className="palette-list" id="palette-list" role="listbox" ref={listRef}>
-          {filtered.length === 0 ? (
-            <div className="palette-empty">{t("ws.palette.noMatches")}</div>
-          ) : (
-            filtered.map((c, i) => (
-              <div
-                key={c.id}
-                id={"palette-item-" + i}
-                data-idx={i}
-                className={"palette-item" + (i === sel ? " active" : "")}
-                role="option"
-                aria-selected={i === sel}
-                onMouseEnter={() => setIdx(i)}
-                onClick={() => {
-                  c.run();
-                  onClose();
-                }}
-              >
-                <Icon
-                  name={c.icon}
-                  size={16}
-                  style={{ color: i === sel ? "var(--accent)" : "var(--text-faint)" }}
-                />
-                <span className="palette-label">{c.label}</span>
-                {c.hint ? <span className="palette-hint">{c.hint}</span> : null}
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-    </div>
+    <PaletteDialog
+      commands={commands}
+      placeholder={t("ws.palette.placeholder")}
+      onClose={onClose}
+      onNoMatch={askFor}
+    />
   );
 }

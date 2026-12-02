@@ -131,7 +131,8 @@ export function TitleBar({ ctx }: { ctx: TitleBarCtx }) {
     hasWs: ws !== null,
     isSql: isSqlShell,
     hasNotebooks: canHostNotebooks,
-    hasPalette: isSqlShell || ws?.kind === "kv",
+    // Every workspace has a palette now (the data-file viewer excepted).
+    hasPalette: ws !== null && !isFile,
     hasProcesses: isSqlShell || ws?.kind === "kv" || ws?.kind === "mongo",
     hasPrivileges: isSqlShell && !!ws && ws.saved.engine in PRIV_SOURCES,
     hasTerminal: ws !== null && !isFile,

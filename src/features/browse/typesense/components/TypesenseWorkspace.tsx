@@ -84,6 +84,9 @@ import "../../../console/components/TerminalPanel.css";
 import "./Typesense.css";
 import { HistoryStatusChip } from "../../../change_history/components/HistoryStatusChip";
 import { useHistoryStore } from "../../../change_history/state";
+import { PaletteDialog } from "../../../workspaces/components/PaletteDialog";
+import { nosqlCommands } from "../../../workspaces/nosqlPalette";
+import { usePalette } from "../../../../shared/hooks/usePalette";
 
 const TAB_ICON: Record<string, string> = {
   search: "search",
@@ -118,6 +121,8 @@ const nextId = (p: string) => "ts-" + p + "-" + crypto.randomUUID();
 
 export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
   const t = useT();
+  // ⌘K / double-Shift / View → Command Palette.
+  const [paletteOpen, setPaletteOpen] = usePalette();
   const closeWorkspace = useWorkspacesStore((state) => state.closeWorkspace);
   const toast = useToast();
   const openPanel = usePanelStore((s) => s.openPanel);
@@ -673,6 +678,42 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
         <ResourceMeter />
         <BuiltByCredit className="status-dim" />
       </div>
+      {paletteOpen ? (
+        <PaletteDialog
+          placeholder={t("ws.palette.placeholder")}
+          onClose={() => setPaletteOpen(false)}
+          commands={nosqlCommands(
+            collections.map((c) => ({
+              id: "coll-" + c.name,
+              icon: "search",
+              label: c.name,
+              hint: t("ws.palette.collection"),
+              run: () => openSearch(c.name),
+            })),
+            {
+              shell: termLabel,
+              openShell: openShell,
+              extra: [
+                {
+                  id: "dashboard",
+                  icon: "monitoring",
+                  label: t("ws.palette.dashboard"),
+                  run: openDashboard,
+                },
+                {
+                  id: "board",
+                  icon: "draw",
+                  label: t("menu.file.brainstormBoard"),
+                  run: openBoard,
+                },
+              ],
+              history: true,
+              workspaceName: workspace.name,
+              onCloseWorkspace: () => closeWorkspace(workspace.id),
+            },
+          )}
+        />
+      ) : null}
     </div>
   );
 }

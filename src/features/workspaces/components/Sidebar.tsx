@@ -287,6 +287,7 @@ export function Sidebar({ workspace }: { workspace: Workspace }) {
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      event.preventDefault();
       close();
       // Return focus to the element that opened whatever was on top.
       if (ctxMenu) ctxOpenerRef.current?.focus();

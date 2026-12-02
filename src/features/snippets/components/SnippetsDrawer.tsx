@@ -103,11 +103,13 @@ export function SnippetsDrawer({
   }, [loadSnippets]);
 
   // Esc closes the form first, then the drawer — so backing out of an edit does
-  // not also dismiss the list behind it.
+  // not also dismiss the list behind it. Consumed, so macOS does not also read
+  // it as "leave full screen".
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      e.preventDefault();
       if (draft) setDraft(null);
       else onClose();
     };

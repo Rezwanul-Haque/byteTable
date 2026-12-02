@@ -81,6 +81,9 @@ import "../../../console/components/TerminalPanel.css"; // docked mongosh panel 
 import "./Mongo.css";
 // Cross-engine mg-* + IO-modal overrides (shared with Cassandra) — load last.
 import "../../shared/styles/mongoShared.css";
+import { PaletteDialog } from "../../../workspaces/components/PaletteDialog";
+import { nosqlCommands } from "../../../workspaces/nosqlPalette";
+import { usePalette } from "../../../../shared/hooks/usePalette";
 
 const TAB_ICON: Record<string, string> = {
   dashboard: "monitoring",
@@ -97,6 +100,8 @@ const nextId = (p: string) => "mg-" + p + "-" + crypto.randomUUID();
 
 export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
   const t = useT();
+  // ⌘K / double-Shift / View → Command Palette.
+  const [paletteOpen, setPaletteOpen] = usePalette();
   const setAiOpen = useAssistantStore((s) => s.setOpen);
   const closeWorkspace = useWorkspacesStore((state) => state.closeWorkspace);
   const handleId = workspace.handleId;
@@ -797,6 +802,54 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
             collections.forEach((c) => closeCollectionTabs(c.name));
             void loadCollections(db, { silent: true });
           }}
+        />
+      ) : null}
+      {paletteOpen ? (
+        <PaletteDialog
+          placeholder={t("ws.palette.placeholder")}
+          onClose={() => setPaletteOpen(false)}
+          commands={nosqlCommands(
+            collections.map((c) => ({
+              id: "coll-" + c.name,
+              icon: "folder",
+              label: c.name,
+              hint: t("ws.palette.collection"),
+              run: () => openColl(c.name),
+            })),
+            {
+              shell: termLabel,
+              openShell: () => usePanelStore.getState().openPanel(workspace.id, termLabel),
+              extra: [
+                {
+                  id: "new-aggregation",
+                  icon: "account_tree",
+                  label: t("mongo.newAggregation"),
+                  run: openPipeline,
+                },
+                {
+                  id: "dashboard",
+                  icon: "monitoring",
+                  label: t("ws.palette.dashboard"),
+                  run: () => openSingleton("dashboard", "Dashboard"),
+                },
+                {
+                  id: "map",
+                  icon: "schema",
+                  label: t("menu.view.schemaMap"),
+                  run: () => openSingleton("map", "Schema map"),
+                },
+                {
+                  id: "board",
+                  icon: "draw",
+                  label: t("menu.file.brainstormBoard"),
+                  run: () => openSingleton("board", db),
+                },
+              ],
+              history: true,
+              workspaceName: workspace.name,
+              onCloseWorkspace: () => closeWorkspace(workspace.id),
+            },
+          )}
         />
       ) : null}
     </div>

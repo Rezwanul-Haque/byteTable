@@ -43,7 +43,9 @@ export function LanguageChip() {
   useEffect(() => {
     if (!at) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      close();
     };
     // The menu is anchored to a rect, so it would drift away from the chip if
     // the window changed size underneath it.

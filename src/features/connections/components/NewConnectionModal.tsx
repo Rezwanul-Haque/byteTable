@@ -523,7 +523,10 @@ function ProjectField({
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") commitNew();
-                    if (e.key === "Escape") setAdding(false);
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      setAdding(false);
+                    }
                   }}
                 />
                 <button type="button" className="proj-dd-addbtn" onClick={commitNew}>

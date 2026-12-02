@@ -389,6 +389,9 @@ export const en = {
   "ws.palette.boardHint": "sketch domain, flow & draft schema",
   "ws.palette.mapHint": "tables & their relationships",
   "ws.palette.savedListHint": "browse the saved list",
+  "ws.palette.dashboard": "Dashboard",
+  "ws.palette.table": "table",
+  "ws.palette.collection": "collection",
   "ws.palette.historyHint": "everything run against this connection",
 
   // Tab strip (TabBar.tsx).
@@ -1942,9 +1945,6 @@ export const en = {
   "redis.kickHint": "CLIENT KILL · leaked pool connections",
   "redis.switchDbN": "Switch to db{n}",
   "redis.runCmd": "Run a command…",
-  "redis.searchCmds": "Search commands",
-  "redis.paletteAria": "Command palette",
-  "redis.noMatches": "No matches",
 
   // key tab
   "redis.kt.loadFail": "Could not load this key.",

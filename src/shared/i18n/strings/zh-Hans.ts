@@ -365,6 +365,9 @@ export const zhHans: StringTable = {
   "ws.palette.boardHint": "勾画领域、流程与草稿结构",
   "ws.palette.mapHint": "表及其关系",
   "ws.palette.savedListHint": "浏览已保存列表",
+  "ws.palette.dashboard": "仪表盘",
+  "ws.palette.table": "表",
+  "ws.palette.collection": "集合",
   "ws.palette.historyHint": "在此连接上运行过的全部语句",
 
   // 标签页栏（TabBar.tsx）。
@@ -1862,9 +1865,6 @@ export const zhHans: StringTable = {
   "redis.kickHint": "CLIENT KILL · 泄漏的连接池连接",
   "redis.switchDbN": "切换到 db{n}",
   "redis.runCmd": "运行命令…",
-  "redis.searchCmds": "搜索命令",
-  "redis.paletteAria": "命令面板",
-  "redis.noMatches": "无匹配项",
 
   // key tab
   "redis.kt.loadFail": "无法加载该键。",

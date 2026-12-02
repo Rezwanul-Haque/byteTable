@@ -753,7 +753,9 @@ export const SqlCodeEditor = forwardRef<SqlCodeEditorHandle, SqlCodeEditorProps>
     useEffect(() => {
       if (!menu) return;
       const onKey = (e: KeyboardEvent) => {
-        if (e.key === "Escape") closeMenu();
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        closeMenu();
       };
       window.addEventListener("keydown", onKey);
       window.addEventListener("resize", closeMenu);

@@ -60,6 +60,9 @@ import "../../../workspaces/components/TableTab.css";
 // Grid family + shared ddb bits (reused by Mongo/Cassandra) — load last to keep
 // the datagrid cascade order it had as one file.
 import "../../shared/styles/dynamoShared.css";
+import { PaletteDialog } from "../../../workspaces/components/PaletteDialog";
+import { nosqlCommands } from "../../../workspaces/nosqlPalette";
+import { usePalette } from "../../../../shared/hooks/usePalette";
 
 type TabKind = "dashboard" | "table" | "map" | "query" | "board";
 type Tab = DynamoWorkspaceTab;
@@ -83,6 +86,8 @@ const nextId = () => "ddb-" + crypto.randomUUID();
 
 export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
   const tr = useT();
+  // ⌘K / double-Shift / View → Command Palette.
+  const [paletteOpen, setPaletteOpen] = usePalette();
   const closeWorkspace = useWorkspacesStore((state) => state.closeWorkspace);
   const handleId = workspace.handleId;
   const params = workspace.saved.params;
@@ -715,6 +720,54 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
             setTables((prev) => prev.filter((t) => t.name !== name));
             void refreshTables();
           }}
+        />
+      ) : null}
+      {paletteOpen ? (
+        <PaletteDialog
+          placeholder={tr("ws.palette.placeholder")}
+          onClose={() => setPaletteOpen(false)}
+          commands={nosqlCommands(
+            tables.map((d) => ({
+              id: "table-" + d.name,
+              icon: "table",
+              label: d.name,
+              hint: tr("ws.palette.table"),
+              run: () => void openTable(d.name),
+            })),
+            {
+              shell: termLabel,
+              openShell: openPartiql,
+              extra: [
+                {
+                  id: "new-query",
+                  icon: "add",
+                  label: tr("dyn.ws.newQueryTitle"),
+                  run: openQuery,
+                },
+                {
+                  id: "dashboard",
+                  icon: "monitoring",
+                  label: tr("ws.palette.dashboard"),
+                  run: () => openSingleton("dashboard", "Dashboard"),
+                },
+                {
+                  id: "map",
+                  icon: "schema",
+                  label: tr("menu.view.schemaMap"),
+                  run: () => openSingleton("map", "Schema map"),
+                },
+                {
+                  id: "board",
+                  icon: "draw",
+                  label: tr("menu.file.brainstormBoard"),
+                  run: () => openSingleton("board", workspace.name),
+                },
+              ],
+              history: true,
+              workspaceName: workspace.name,
+              onCloseWorkspace: () => closeWorkspace(workspace.id),
+            },
+          )}
         />
       ) : null}
     </div>

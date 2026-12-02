@@ -1,0 +1,77 @@
+/* Demo desktop: full-viewport stage under the menu bar and above the dock. */
+
+:root {
+  /* The desktop wallpaper's gradient, shared with the Features drawer so the
+     drawer reads as part of the desktop rather than a grey slab over it. */
+  --demo-wallpaper-gradient:
+    radial-gradient(1100px 720px at 18% 12%, rgb(45 212 167 / 0.28), transparent 62%),
+    radial-gradient(900px 640px at 86% 78%, rgb(99 102 241 / 0.3), transparent 60%),
+    radial-gradient(700px 520px at 70% 8%, rgb(14 165 233 / 0.16), transparent 64%),
+    linear-gradient(160deg, #0b1016 0%, #0d121c 45%, #120f22 100%);
+  --demo-menubar-h: 28px;
+  --demo-dock-h: 74px;
+  --demo-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.demo-desktop {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: #f2f4f7;
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* Original wallpaper: teal and indigo light pooling over a dark base. */
+.demo-wallpaper {
+  position: absolute;
+  inset: 0;
+  background: var(--demo-wallpaper-gradient);
+}
+
+.demo-hint {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: rgb(242 244 247 / 0.78);
+  pointer-events: none;
+  animation: demo-fade-in 0.4s var(--demo-ease) 0.2s backwards;
+}
+
+.demo-hint-title {
+  font-size: 17px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.demo-hint-body {
+  font-size: 13px;
+  color: rgb(242 244 247 / 0.6);
+}
+
+@keyframes demo-fade-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 6px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-hint {
+    animation: none;
+  }
+}
+
+/* Left-edge strip that peeks the Features drawer open (window not maximized). */
+.demo-fw-zone {
+  position: absolute;
+  top: var(--demo-menubar-h);
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  z-index: 44;
+}

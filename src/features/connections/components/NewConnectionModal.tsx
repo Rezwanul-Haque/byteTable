@@ -556,6 +556,7 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
   const t = useT();
   const home = useHomeDir();
   const [state, dispatch] = useReducer(reducer, edit ? formStateFromConnection(edit) : INITIAL);
+  const nameRef = useRef<HTMLInputElement>(null);
   const {
     engine,
     section,
@@ -1018,7 +1019,11 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
 
   return (
     <>
-      <Modal label={edit ? "Edit connection" : "New connection"} onClose={onClose}>
+      <Modal
+        label={edit ? "Edit connection" : "New connection"}
+        onClose={onClose}
+        initialFocusRef={nameRef}
+      >
         <ModalTitle>
           <span>{edit ? t("connect.edit") : t("connect.new")}</span>
           {/* A chip in the title row rather than a field in the form: it is a
@@ -1061,12 +1066,15 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
         <div className="form-grid name-grid">
           <label>
             Name
+            {/* First focus goes here via the Modal's initialFocusRef (an
+                `autoFocus` loses to the Modal's own first-tabbable focus, which
+                landed on the Read-only chip in the title row). */}
             <input
+              ref={nameRef}
               value={name}
               onChange={(e) => field({ name: e.target.value })}
               placeholder="my_database"
               spellCheck={false}
-              autoFocus
             />
           </label>
           <ProjectField

@@ -84,6 +84,12 @@ jobs:
       - name: Build renderer (Vite)
         run: pnpm build
 
+      # The landing page's live demo bundles the same renderer with stubbed Tauri
+      # modules; building it here catches a renderer change that breaks the demo
+      # before it reaches the Pages deploy.
+      - name: Build landing demo (Vite)
+        run: pnpm build:demo
+
       - name: Format check (rustfmt)
         working-directory: src-tauri
         run: cargo fmt --all -- --check

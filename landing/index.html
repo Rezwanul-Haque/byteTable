@@ -3,6 +3,19 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<!-- Laptops, desktops and landscape tablets get the live demo (v2/); phones
+     stay on this page. `?classic` (the demo's "Classic page" menu item) keeps
+     this page for the rest of the visit, and a link to a section (#download)
+     is honoured as-is. The breakpoint matches the demo's. -->
+<script>
+(function () {
+  try {
+    if (/[?&]classic\b/.test(location.search)) sessionStorage.setItem("bt-classic", "1");
+    if (sessionStorage.getItem("bt-classic") || location.hash) return;
+    if (matchMedia("(min-width: 900px)").matches) location.replace("v2/");
+  } catch (e) {}
+})();
+</script>
 <title>ByteTable — Free, Open-Source Database GUI for SQL &amp; NoSQL</title>
 <!-- Favicon: the ByteTable mark (matches the #bt nav logo) on a dark tile, inlined as an SVG data URI so the page stays self-contained. -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230f1013'/%3E%3Crect x='3' y='4' width='8.5' height='4' rx='1.6' fill='%232dd4a7'/%3E%3Crect x='13.5' y='4' width='7.5' height='4' rx='1.6' fill='%232dd4a7' opacity='.45'/%3E%3Crect x='3' y='10' width='18' height='4' rx='1.6' fill='%23e7eaef' opacity='.55'/%3E%3Crect x='3' y='16' width='11' height='4' rx='1.6' fill='%23e7eaef' opacity='.35'/%3E%3Crect x='16.5' y='16' width='4.5' height='4' rx='1.2' fill='%232dd4a7'/%3E%3C/svg%3E" />
@@ -491,7 +504,7 @@
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Global quick search: jump to any table or command with <code>⌘K</code></li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>The command palette carries every menu command, so any action is a few keystrokes away</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Search a pasted value across every table in a database — right-click it in the sidebar, match exactly or anywhere in a value</li>
-          <li><span class="msym"><svg><use href="#chk"/></svg></span>Jump between schemas from a searchable switcher, with system schemas one opt-in away</li>
+          <li><span class="msym"><svg><use href="#chk"/></svg></span>Jump between schemas from the sidebar switcher, with system schemas one opt-in away</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Brainstorm board: a free-form canvas per schema for notes, diagrams and draft tables</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Brainstorm board inspector folds into an icon rail with floating drawers — or pin it to dock</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Collapse the left sidebar with <code>⌘B</code> — drag or double-click the edge to bring it back</li>
@@ -521,7 +534,6 @@
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Query parameters — <code>:name</code>, <code>${name}</code> or <code>?</code> — prompted for when you run, and safely quoted</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Snippet library: save reusable SQL, insert it from autocomplete or the Query menu</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>One-click SQL formatter</li>
-          <li><span class="msym"><svg><use href="#chk"/></svg></span>Per-tab query history</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Run history for the whole workspace, capped where you want it, from the tab strip</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Saved queries — global, or scoped to one connection</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Open saved queries from the tab strip; saving updates the one you loaded</li>
@@ -605,7 +617,7 @@
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Create &amp; edit indexes</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Create &amp; edit relations</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Object explorer: views, materialized views, functions, procedures, triggers</li>
-          <li><span class="msym"><svg><use href="#chk"/></svg></span>Bulk-drop objects from the explorer</li>
+          <li><span class="msym"><svg><use href="#chk"/></svg></span>Select views, functions or triggers in the Object explorer and drop them in one go — the confirm lists every <code>DROP</code> statement, and production asks you to type the count</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Empty a table or drop it outright, behind a confirm that shows the SQL</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Opt in to your engine's foreign-key override — <code>CASCADE</code>, or checks off for the statement</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Empty a schema, or delete the schema itself — type its name to arm it</li>

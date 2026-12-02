@@ -1,0 +1,72 @@
+/* Desktop icons in the strip right of the app window (behind it when the
+   window is zoomed, like files on a real desktop). */
+
+.demo-desk-icons {
+  position: absolute;
+  /* Vertically centred in the strip: clear of the notifications that stack
+     at the top right. */
+  top: 50%;
+  transform: translateY(-50%);
+  right: 0;
+  width: max(24px, 5vw);
+  min-width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.demo-desk-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #f2f4f7;
+  cursor: default;
+}
+
+.demo-desk-icon:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.demo-desk-icon:focus-visible {
+  outline: 2px solid #2dd4a7;
+  outline-offset: 2px;
+}
+
+.demo-desk-tile {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.18),
+    0 6px 16px rgb(0 0 0 / 0.35);
+}
+
+.demo-desk-tile svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+.demo-desk-tile.tone-win {
+  color: #fff;
+  background: linear-gradient(180deg, #2b8cf0, #0f64c8);
+}
+
+.demo-desk-tile.tone-linux {
+  color: #1a1a1a;
+  background: linear-gradient(180deg, #ffd85c, #f2b51b);
+}
+
+.demo-desk-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+}

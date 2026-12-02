@@ -1,0 +1,59 @@
+/* Base styles for the desktop shell. The app's global stylesheet now loads
+   only inside the window's iframe, so the shell carries its own reset and the
+   Material Symbols icon class (same definition as shared/styles/global.css). */
+
+/* :where() keeps the reset at zero specificity, so every component rule wins
+   whatever order the stylesheets load in. */
+:where(.demo-desktop, .demo-desktop *, .demo-desktop *::before, .demo-desktop *::after) {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:where(.demo-desktop button, .demo-desktop input) {
+  font-family: inherit;
+  color: inherit;
+}
+
+:where(.demo-desktop) .msym {
+  font-family: "Material Symbols Rounded";
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  user-select: none;
+  vertical-align: middle;
+  font-variation-settings:
+    "FILL" var(--msym-fill, 0),
+    "wght" 400,
+    "GRAD" 0,
+    "opsz" 20;
+}
+
+/* Scrollbars: the app's look (shared/styles/global.css), on the shell's own
+   scroll areas: thin, rounded, translucent thumb, no track. */
+.demo-desktop ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.demo-desktop ::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.16);
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.demo-desktop ::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(255 255 255 / 0.3);
+}
+
+.demo-desktop ::-webkit-scrollbar-track,
+.demo-desktop ::-webkit-scrollbar-corner {
+  background: transparent;
+}

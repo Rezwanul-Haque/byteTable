@@ -21,6 +21,8 @@ Architecture: vertical-slice + clean architecture. One Rust feature folder per c
 
 ```sh
 make dev          # Tauri + Vite hot reload (Vite on fixed port 1420)
+make demo         # landing-page live demo (real renderer, stubbed Tauri) with hot reload on :1421
+make demo-preview # build the demo into landing/v2/ and serve landing/ like GitHub Pages (:8765/v2/)
 make test         # cargo test (Rust) + pnpm typecheck (tsc) + pnpm test (Vitest)
 make lint         # ESLint → prettier check → rustfmt check → clippy -D warnings
 make fmt          # prettier + rustfmt auto-format
@@ -113,5 +115,5 @@ Frontend placement rules — a feature slice sorts its files into three buckets:
 - **macOS dock click** on hidden window restores it (handled in `lib.rs` RunEvent::Reopen).
 - **Dev build on macOS**: ad-hoc signed, OS may re-ask for keychain access. `make dev-cert` + `make run` avoids this.
 - **Release**: `make tag VERSION=x.y.z` bumps manifests, commits, tags, and pushes. CI builds signed installers for all 3 OS + updater artifacts.
-- **Landing page** at `landing/` deploys to GitHub Pages on main branch pushes touching that directory.
+- **Landing page** at `landing/` deploys to GitHub Pages on `dev` branch pushes that touch v1 (`landing/`) or v2's demo source (`src/demo/`, `demo.html`, `demo-app.html`, `vite.demo.config.ts`); renderer-only changes need a manual run (workflow_dispatch).
 - **Rust MSRV** (1.89) is enforced via `.cargo/config.toml` resolver fallback. If deps fail to build, check Cargo.lock isn't resolving to newer versions.

@@ -52,3 +52,6 @@ packaging/homebrew/SHASUMS256.txt
 bin/
 graphify-out
 .impeccable
+
+# Landing page v2 live demo — built in CI by `pnpm build:demo`
+landing/v2/

@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ByteTable — Try the database client in your browser</title>
+    <meta
+      name="description"
+      content="Try ByteTable in your browser: its own interface, running on sample SQLite, MySQL, Redis and MongoDB data. Free, open-source database client for SQL and NoSQL on macOS, Windows and Linux."
+    />
+    <!-- Phones and portrait tablets get the classic page (v1), which reads
+         better than a desktop squeezed onto a small screen; the same 900px
+         breakpoint as boot.ts. Only on the published /v2/ path, so the dev
+         server (demo.html at its root) is left alone. -->
+    <script>
+      (function () {
+        try {
+          if (
+            /\/v2\/(index\.html)?$/.test(location.pathname) &&
+            !matchMedia("(min-width: 900px)").matches
+          )
+            location.replace("../" + location.search);
+        } catch (e) {}
+      })();
+    </script>
+    <!-- v2 is unpromoted: point search engines at the v1 page until it replaces it. -->
+    <link rel="canonical" href="https://rezwanul-haque.github.io/byteTable/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="ByteTable — Try it in your browser" />
+    <meta
+      property="og:description"
+      content="Try ByteTable's interface in your browser on sample data. Free and open source."
+    />
+    <meta
+      property="og:image"
+      content="https://rezwanul-haque.github.io/byteTable/brand/bytetable-logo-1280x640.png"
+    />
+    <link rel="icon" type="image/png" href="/landing/brand/bytetable-icon-256.png" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --st-accent: #2dd4a7;
+        --st-bg: #0b1016;
+        --st-text: #eef1f5;
+        --st-dim: #9aa3b0;
+      }
+      /* Every rule below is scoped to .static: the live app mounts on this same
+         page and shares class names like .btn, so nothing here may leak into it. */
+      html,
+      body {
+        margin: 0;
+        background: var(--st-bg);
+      }
+      .static,
+      .static * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      .static {
+        color: var(--st-text);
+        font:
+          16px/1.55 "IBM Plex Sans",
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 56px 24px 72px;
+      }
+      .static .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+        font-size: 18px;
+        margin-bottom: 48px;
+      }
+      .static .brand img {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+      }
+      .static h1 {
+        font-size: clamp(32px, 6vw, 52px);
+        line-height: 1.08;
+        letter-spacing: -0.02em;
+        margin-bottom: 18px;
+      }
+      .static h1 em {
+        font-style: normal;
+        color: var(--st-accent);
+      }
+      .static .lede {
+        max-width: 620px;
+        color: var(--st-dim);
+        font-size: 18px;
+        margin-bottom: 28px;
+      }
+      .static .ctas {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .static .btn {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 20px;
+        border-radius: 10px;
+        font-weight: 600;
+        text-decoration: none;
+        color: var(--st-text);
+        background: rgb(255 255 255 / 0.08);
+      }
+      .static .btn.primary {
+        background: var(--st-accent);
+        color: #06231b;
+      }
+      .static code {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 13.5px;
+        color: var(--st-dim);
+      }
+      .static .note {
+        color: var(--st-dim);
+        font-size: 14px;
+        margin-bottom: 48px;
+      }
+      .static .shot {
+        width: 100%;
+        border-radius: 12px;
+        box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
+        margin-bottom: 56px;
+      }
+      .static h2 {
+        font-size: 24px;
+        margin-bottom: 20px;
+      }
+      .static .features {
+        margin-bottom: 56px;
+        border-top: 1px solid rgb(255 255 255 / 0.08);
+      }
+      .static .features details {
+        border-bottom: 1px solid rgb(255 255 255 / 0.08);
+      }
+      .static .features summary {
+        cursor: pointer;
+        padding: 14px 2px;
+        font-weight: 600;
+        font-size: 17px;
+      }
+      .static .features summary span {
+        color: var(--st-dim);
+        font-weight: 400;
+        font-size: 14px;
+        margin-left: 6px;
+      }
+      .static .features ul {
+        padding: 0 2px 16px 20px;
+        color: var(--st-dim);
+        font-size: 15px;
+      }
+      .static .features li + li {
+        margin-top: 6px;
+      }
+      .static .features code {
+        font-size: 13px;
+        color: var(--st-text);
+      }
+      .static footer {
+        color: var(--st-dim);
+        font-size: 14px;
+      }
+      .static footer a {
+        color: var(--st-text);
+      }
+      .static a:focus-visible {
+        outline: 2px solid var(--st-accent);
+        outline-offset: 3px;
+      }
+
+      /* Wide screens: the live desktop takes over. The static content stays in
+         the DOM for crawlers and assistive tech, just off-screen. */
+      .demo-live .static {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .demo-live,
+      .demo-live body {
+        overflow: hidden;
+        height: 100%;
+      }
+      .demo-loading .static {
+        opacity: 0.4;
+        transition: opacity 0.3s ease;
+      }
+
+      /* ===== Startup screen (wide screens only) =====
+         Painted by the HTML itself, before any script, so a desktop-size visit
+         opens on a black screen with the ByteTable mark and a progress bar,
+         like a computer starting. boot.ts advances the bar as the desktop
+         loads, then fades it out. Narrow screens never see it. */
+      #demo-boot {
+        display: none;
+      }
+      @media (min-width: 900px) {
+        #demo-boot {
+          position: fixed;
+          inset: 0;
+          z-index: 1000;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 40px;
+          background: #000;
+          transition:
+            opacity 0.5s ease,
+            visibility 0s linear 0.5s;
+        }
+        /* The page under it stays out of sight until the desktop is ready. */
+        html:not(.demo-booted) .static {
+          visibility: hidden;
+        }
+      }
+      #demo-boot.is-done {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .boot-logo .bl-row {
+        transform-box: fill-box;
+        transform-origin: left center;
+        animation: bl-row-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+      }
+      .boot-logo .bl-b {
+        animation-delay: 0.1s;
+      }
+      .boot-logo .bl-c {
+        animation-delay: 0.2s;
+      }
+      .boot-logo .bl-d {
+        animation-delay: 0.3s;
+      }
+      .boot-logo .bl-cursor {
+        transform-box: fill-box;
+        animation: bl-cursor 1s steps(2) 0.6s infinite;
+      }
+      @keyframes bl-row-in {
+        from {
+          transform: scaleX(0);
+          opacity: 0;
+        }
+      }
+      @keyframes bl-cursor {
+        50% {
+          opacity: 0.2;
+        }
+      }
+      .boot-bar {
+        width: 200px;
+        height: 5px;
+        border-radius: 3px;
+        background: #2a2d33;
+        overflow: hidden;
+      }
+      .boot-bar span {
+        display: block;
+        height: 100%;
+        width: var(--boot-progress, 8%);
+        border-radius: 3px;
+        background: #e8eaee;
+        transition: width 0.45s ease;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-logo .bl-row,
+        .boot-logo .bl-cursor {
+          animation: none;
+        }
+        .boot-bar span,
+        #demo-boot {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="static">
+      <div class="brand">
+        <img src="/landing/brand/bytetable-icon-256.png" alt="" />
+        ByteTable
+      </div>
+      <h1>The database client that never goes <em>behind a paywall</em></h1>
+      <p class="lede">
+        A free, open-source database client for SQLite, MySQL, PostgreSQL, SQL Server, Redis,
+        DynamoDB, MongoDB, Cassandra, ClickHouse and Typesense. Native on macOS, Windows and Linux.
+      </p>
+      <div class="ctas">
+        <a class="btn primary" href="https://github.com/rezwanul-Haque/byteTable/releases/latest"
+          >Download ByteTable</a
+        >
+        <a class="btn" href="https://github.com/rezwanul-Haque/byteTable">View on GitHub</a>
+      </div>
+      <p class="note">
+        Free and open source · <code>brew install --cask rezwanul-haque/tap/bytetable</code><br />
+        Open this page on a larger screen to try a live demo in your browser.
+      </p>
+      <img
+        class="shot"
+        src="/landing/shots/data-grid.png"
+        alt="ByteTable's data grid showing an orders table with filters"
+        loading="lazy"
+      />
+      <h2>Everything you expect. Nothing locked away.</h2>
+      <!-- The full feature list is written in here at build time from
+           src/demo/features/catalog.ts (the same data the Features window uses). -->
+      <div class="features"><!--FEATURE_LIST--></div>
+      <footer>
+        Apache-2.0 ·
+        <a href="https://github.com/rezwanul-Haque/byteTable/issues">Report an issue</a> ·
+        <a href="https://github.com/sponsors/rezwanul-Haque">Sponsor</a> ·
+        <a href="https://rezwanul-haque.github.io/byteTable/">Classic page</a>
+      </footer>
+    </main>
+    <div id="demo-boot" aria-hidden="true">
+      <svg class="boot-logo" width="96" height="96" viewBox="0 0 24 24" fill="none">
+        <rect class="bl-row bl-a" x="3" y="4" width="8.5" height="4" rx="1.6" fill="#2dd4a7" />
+        <rect
+          class="bl-row bl-b"
+          x="13.5"
+          y="4"
+          width="7.5"
+          height="4"
+          rx="1.6"
+          fill="#2dd4a7"
+          opacity="0.45"
+        />
+        <rect
+          class="bl-row bl-c"
+          x="3"
+          y="10"
+          width="18"
+          height="4"
+          rx="1.6"
+          fill="#e3e6eb"
+          opacity="0.55"
+        />
+        <rect
+          class="bl-row bl-d"
+          x="3"
+          y="16"
+          width="11"
+          height="4"
+          rx="1.6"
+          fill="#e3e6eb"
+          opacity="0.35"
+        />
+        <rect class="bl-cursor" x="16.5" y="16" width="4.5" height="4" rx="1.2" fill="#2dd4a7" />
+      </svg>
+      <div class="boot-bar"><span></span></div>
+    </div>
+    <div id="demo-root"></div>
+    <script type="module" src="/src/demo/boot.ts"></script>
+  </body>
+</html>

@@ -2,11 +2,22 @@ name: Deploy landing page
 
 # Publishes landing/ to GitHub Pages. Enable once in the repo:
 # Settings → Pages → Build and deployment → Source: "GitHub Actions".
+#
+# Runs on pushes to dev that change the landing pages themselves: v1 (landing/)
+# or v2's source (src/demo/, its two HTML entry points and its Vite config).
+# landing/v2/ (the live in-browser demo) is not committed: it is built here
+# from the renderer source by `pnpm build:demo`. A renderer-only change outside
+# src/demo/ doesn't redeploy on its own — run this workflow by hand
+# (workflow_dispatch) to pick it up.
 on:
   push:
-    branches: [main]
+    branches: [dev]
     paths:
       - "landing/**"
+      - "src/demo/**"
+      - "demo.html"
+      - "demo-app.html"
+      - "vite.demo.config.ts"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -27,6 +38,20 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build live demo into landing/v2
+        run: pnpm build:demo
+        env:
+          # The run's automatic token: lifts GitHub's anonymous rate limit so
+          # the build can bake in the repo's star count and latest release
+          # notes (fallback for visitors whose own request is rate-limited).
+          # Read-only use; local builds run anonymously.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

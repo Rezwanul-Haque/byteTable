@@ -1,0 +1,224 @@
+.demo-menubar {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--demo-menubar-h);
+  /* Above the notification stack (60), so open menus are never covered. */
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 10px;
+  background: rgb(14 16 22 / 0.42);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border-bottom: 0.5px solid rgb(255 255 255 / 0.06);
+  font-size: 13px;
+}
+
+.demo-menubar-logo {
+  width: 16px;
+  height: 16px;
+  margin: 0 8px 0 4px;
+}
+
+.demo-menu {
+  position: relative;
+}
+
+.demo-menu-title {
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+
+.demo-menu-title.is-app {
+  font-weight: 600;
+}
+
+.demo-menu-title:hover,
+.demo-menu-title.is-open {
+  background: rgb(255 255 255 / 0.14);
+}
+
+.demo-menu-title:focus-visible,
+.demo-menu-list button:focus-visible {
+  outline: 2px solid #2dd4a7;
+  outline-offset: -2px;
+}
+
+.demo-menu-list {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  min-width: 228px;
+  padding: 5px;
+  list-style: none;
+  border-radius: 9px;
+  background: rgb(36 39 47 / 0.95);
+  backdrop-filter: blur(30px) saturate(170%);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.14),
+    0 14px 40px rgb(0 0 0 / 0.45);
+}
+
+.demo-menu-list button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.demo-menu-list button:hover {
+  background: #2a8f74;
+}
+
+.demo-menu-list kbd {
+  font-family: inherit;
+  color: rgb(242 244 247 / 0.55);
+}
+
+.demo-menu-sep {
+  height: 1px;
+  margin: 5px 8px;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.demo-menubar-features {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.demo-menubar-features .msym {
+  font-size: 15px;
+}
+
+.demo-menubar-spacer {
+  flex: 1;
+}
+
+.demo-menubar-stars {
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  margin-right: 6px;
+  border-radius: 5px;
+  color: inherit;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.demo-menubar-stars:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+.demo-menubar-stars:focus-visible {
+  outline: 2px solid #2dd4a7;
+  outline-offset: -2px;
+}
+
+.demo-menubar-stars svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.demo-menubar-star {
+  color: #fbbf24;
+}
+
+.demo-menubar-cta {
+  border: 0;
+  font: inherit;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  margin-right: 6px;
+  border-radius: 999px;
+  background: #2dd4a7;
+  color: #06231b;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.demo-menubar-cta:hover {
+  background: #4fe0b9;
+}
+
+.demo-menubar-clock {
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px;
+}
+
+/* The notch: a black cutout centred on the menu bar, exactly as tall as it so
+   it never overlaps the window below (zoomed included). Rounded bottom corners,
+   plus concave "shoulders" where it meets the top edge, drawn as radial masks
+   on the two pseudo-elements. */
+.demo-notch {
+  --notch-r: 9px;
+  --notch-shoulder: 6px;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 196px;
+  height: var(--demo-menubar-h);
+  transform: translateX(-50%);
+  background: #000;
+  border-radius: 0 0 var(--notch-r) var(--notch-r);
+  pointer-events: none;
+}
+
+.demo-notch::before,
+.demo-notch::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: var(--notch-shoulder);
+  height: var(--notch-shoulder);
+  background: #000;
+}
+
+.demo-notch::before {
+  right: 100%;
+  mask: radial-gradient(
+    circle at 0 100%,
+    transparent var(--notch-shoulder),
+    #000 calc(var(--notch-shoulder) + 0.5px)
+  );
+}
+
+.demo-notch::after {
+  left: 100%;
+  mask: radial-gradient(
+    circle at 100% 100%,
+    transparent var(--notch-shoulder),
+    #000 calc(var(--notch-shoulder) + 0.5px)
+  );
+}
+
+/* A faint camera lens, like the real housing. */
+.demo-notch {
+  background:
+    radial-gradient(circle at 50% 50%, #1c2230 0 2.5px, #0b0d12 3px 4px, transparent 4.5px) 50%
+      50% / 10px 10px no-repeat,
+    #000;
+}

@@ -68,7 +68,7 @@ CARGO := env cargo
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help install hooks ensure-cargo dev dev-cert test lint clippy fmt build build-debug run tag db-up db-down tunnel-up tunnel-down redis-cluster-up redis-cluster-down clean
+.PHONY: help install hooks ensure-cargo dev demo demo-preview dev-cert test lint clippy fmt build build-debug run tag db-up db-down tunnel-up tunnel-down redis-cluster-up redis-cluster-down clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -99,6 +99,18 @@ ensure-cargo: ## Install the Rust toolchain (rustup) if cargo is missing
 
 dev: install ensure-cargo ## Run the app in development (Tauri + Vite, hot reload)
 	$(PNPM) tauri dev
+
+demo: install ## Run the landing-page live demo with hot reload (http://localhost:1421/demo.html)
+	$(PNPM) dev:demo
+
+# Builds into landing/v2/ and serves landing/ as GitHub Pages does, so /v2/ and
+# its relative asset paths behave exactly as in production. Override the port
+# with DEMO_PORT=… if 8765 is taken.
+DEMO_PORT ?= 8765
+demo-preview: install ## Build the live demo and serve it like GitHub Pages (http://localhost:8765/v2/)
+	$(PNPM) build:demo
+	@echo "Serving landing/ — open http://localhost:$(DEMO_PORT)/v2/  (Ctrl+C to stop)"
+	cd landing && python3 -m http.server $(DEMO_PORT)
 
 test: install ensure-cargo ## Run the test suite (Rust unit/integration tests + TS typecheck + Vitest)
 	$(CARGO) test --manifest-path $(MANIFEST)
@@ -194,6 +206,6 @@ redis-cluster-up: ## Start JUST the Redis Cluster rig (3 masters + 3 replicas on
 redis-cluster-down: ## Stop and wipe JUST the Redis Cluster rig
 	cd test-fixtures && docker compose -p bytetable-rediscluster -f docker-compose.redis-cluster.yml down -v
 
-clean: ## Remove build artifacts (dist + Rust target)
-	rm -rf dist
+clean: ## Remove build artifacts (dist + landing/v2 demo + Rust target)
+	rm -rf dist landing/v2
 	$(CARGO) clean --manifest-path $(MANIFEST)

@@ -1,0 +1,125 @@
+/* The window hosting the real renderer. Sits between the menu bar and the
+   dock; zoom fills that whole band. */
+
+.demo-window {
+  position: absolute;
+  top: calc(var(--demo-menubar-h) + 22px);
+  left: max(24px, 5vw);
+  right: max(24px, 5vw);
+  bottom: calc(var(--demo-dock-h) + 22px);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg0, #0f1013);
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.14),
+    0 30px 80px rgb(0 0 0 / 0.55),
+    0 10px 24px rgb(0 0 0 / 0.35);
+  transform-origin: 50% 100%;
+  transition:
+    top 0.32s var(--demo-ease),
+    left 0.32s var(--demo-ease),
+    right 0.32s var(--demo-ease),
+    bottom 0.32s var(--demo-ease),
+    border-radius 0.32s var(--demo-ease),
+    transform 0.38s var(--demo-ease),
+    opacity 0.3s ease;
+  user-select: text;
+}
+
+.demo-window.is-zoomed {
+  top: var(--demo-menubar-h);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 0;
+}
+
+/* Minimise shrinks toward the dock; close fades out. Both keep the app
+   mounted so its state survives a restore. */
+.demo-window.is-minimized {
+  transform: translateY(46vh) scale(0.06);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.demo-window.is-closed {
+  transform: scale(0.96);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease,
+    visibility 0s linear 0.2s;
+}
+
+.demo-window-content {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: transparent;
+  transition: opacity 0.16s ease;
+}
+
+/* A Show me swaps demos behind this (recipes.ts): the content dips out, the
+   old demo closes and the new one opens unseen, then it fades back in. */
+.demo-window-content.is-switching {
+  opacity: 0;
+}
+
+/* Traffic lights, drawn into the gap ByteTable's macOS title bar reserves:
+   the bar is 28px tall on macOS (TitleBar.css) with a 1px bottom border, and
+   the 56px .tb-lights-native gap starts after its 16px left padding. Centre the
+   three 12px lights (52px wide) in that box. */
+.demo-lights {
+  position: absolute;
+  top: 0;
+  left: 18px;
+  height: 27px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.demo-light {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 0.5px solid rgb(0 0 0 / 0.25);
+  cursor: default;
+  padding: 0;
+}
+
+.demo-light.close {
+  background: #ff5f57;
+}
+
+.demo-light.min {
+  background: #febc2e;
+}
+
+.demo-light.zoom {
+  background: #28c840;
+}
+
+.demo-light:focus-visible {
+  outline: 2px solid #2dd4a7;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-window-content {
+    transition: none;
+  }
+  .demo-window {
+    transition: opacity 0.15s ease;
+  }
+  .demo-window.is-minimized,
+  .demo-window.is-closed {
+    transform: none;
+  }
+}

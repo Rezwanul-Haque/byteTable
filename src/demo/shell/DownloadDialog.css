@@ -1,0 +1,271 @@
+/* Download dialog: centred over the whole desktop, same glass as the shell. */
+
+.dl-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(4 6 10 / 0.5);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: dl-fade 0.18s ease;
+}
+
+.dl {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  border-radius: 16px;
+  color: #e8ebf0;
+  background:
+    linear-gradient(rgb(8 11 17 / 0.55), rgb(8 11 17 / 0.55)), var(--demo-wallpaper-gradient);
+  background-attachment: fixed;
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.16),
+    0 30px 90px rgb(0 0 0 / 0.6);
+  animation: dl-in 0.24s var(--demo-ease);
+  user-select: text;
+}
+
+.dl:focus {
+  outline: none;
+}
+
+.dl-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 20px 14px;
+}
+
+.dl-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.dl-head h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.dl-head p {
+  font-size: 12.5px;
+  color: rgb(232 235 240 / 0.6);
+  margin-top: 2px;
+}
+
+.dl-close {
+  margin-left: auto;
+  align-self: flex-start;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: rgb(232 235 240 / 0.7);
+}
+
+.dl-close:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: #e8ebf0;
+}
+
+/* OS switch: the same capsule segmented control as Settings under Liquid Glass
+   (`.set-seg` + liquid.css), values copied since the shell has no app theme. */
+.dl-tabs {
+  display: flex;
+  width: fit-content;
+  gap: 2px;
+  margin: 0 auto; /* centred in the dialog */
+  padding: 3px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.14);
+}
+
+.dl-tab {
+  padding: 6px 18px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  font-size: 13px;
+  color: rgb(232 235 240 / 0.72);
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+
+.dl-tab:hover {
+  color: #e8ebf0;
+}
+
+.dl-tab.is-active {
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+  font-weight: 500;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.38),
+    inset 0 -1px 0 rgb(255 255 255 / 0.08),
+    inset 1px 0 0 rgb(255 255 255 / 0.12),
+    inset -1px 0 0 rgb(255 255 255 / 0.12),
+    0 0 0 0.5px rgb(255 255 255 / 0.2);
+}
+
+.dl-section {
+  padding: 4px 20px 8px;
+}
+
+.dl-section h3 {
+  margin: 16px 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgb(232 235 240 / 0.55);
+}
+
+.dl-cmd + .dl-cmd {
+  margin-top: 12px;
+}
+
+.dl-cmd-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.dl-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #5eead4;
+  background: rgb(45 212 167 / 0.14);
+}
+
+.dl-cmd-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 9px;
+  background: rgb(0 0 0 / 0.35);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
+}
+
+.dl-cmd-box code {
+  flex: 1;
+  min-width: 0;
+  /* One line, still scrollable (trackpad / shift+wheel) but with no scrollbar
+     under it; a fade at the right edge says there's more. Copy is the way to
+     grab the whole command. */
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  white-space: nowrap;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.dl-cmd-box code::-webkit-scrollbar {
+  display: none;
+}
+
+.dl-prompt {
+  color: rgb(232 235 240 / 0.4);
+  margin-right: 8px;
+  user-select: none;
+}
+
+.dl-copy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.1);
+  font-size: 12px;
+}
+
+.dl-copy:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.dl-copy .msym {
+  font-size: 15px;
+}
+
+.dl-note {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgb(232 235 240 / 0.6);
+}
+
+.dl-note code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.dl-foot {
+  padding: 12px 20px 18px;
+  border-top: 0.5px solid rgb(255 255 255 / 0.08);
+  margin-top: 12px;
+}
+
+.dl-foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: #5eead4;
+  text-decoration: none;
+}
+
+.dl-foot a:hover {
+  text-decoration: underline;
+}
+
+.dl-foot .msym {
+  font-size: 15px;
+}
+
+.dl :focus-visible {
+  outline: 2px solid #2dd4a7;
+  outline-offset: 2px;
+}
+
+@keyframes dl-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dl-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-scrim,
+  .dl {
+    animation: none;
+  }
+}

@@ -2,12 +2,19 @@
    .bt-titlebar-left (brand + menu, or mac lights), .bt-titlebar-center (live
    workspace context), .bt-titlebar-buttons (Windows/Linux controls). */
 
+/* Three columns: brand + menus | live context | window controls. The two
+   outer tracks are equal 1fr, so with room to spare the context sits at the
+   bar's true centre; neither can shrink below its content, so in a narrow
+   window the context gives way (moves over, then truncates its detail) instead
+   of sliding underneath the menus. */
 .bt-titlebar {
   position: relative;
   height: 36px;
   background: var(--bg1);
   border-bottom: 1px solid var(--border);
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  column-gap: 16px;
   align-items: center;
   user-select: none;
   flex-shrink: 0;
@@ -278,12 +285,8 @@ body[data-titlebar-position$="RightIcon"] .tb-menu-sub {
    pointer-events:none lets drags and menu/control clicks pass through to the
    bar beneath it. */
 .bt-titlebar-center {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  transform: translateX(-50%);
-  max-width: 48%;
   min-width: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -309,6 +312,17 @@ body[data-titlebar-position$="RightIcon"] .tb-menu-sub {
   border-radius: 5px;
   border: 1px solid transparent;
   white-space: nowrap;
+}
+
+/* In a tight bar only the connection detail gives way (ellipsis); the engine
+   mark, name and env pill keep their size. */
+.bt-titlebar-center > * {
+  flex-shrink: 0;
+}
+
+.bt-titlebar-center > .tb-detail {
+  flex-shrink: 1;
+  min-width: 0;
 }
 
 .tb-detail {
@@ -413,6 +427,7 @@ body[data-titlebar-position^="bottom"] .bt-titlebar {
 body[data-titlebar-position="topRightIcon"] .bt-titlebar-left,
 body[data-titlebar-position="bottomRightIcon"] .bt-titlebar-left {
   order: 3;
+  justify-self: end;
   padding-left: 0;
   padding-right: 12px;
 }

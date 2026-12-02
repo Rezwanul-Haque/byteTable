@@ -1,0 +1,174 @@
+.demo-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 40;
+  transition: transform 0.28s var(--demo-ease);
+  height: calc(var(--demo-dock-h) - 14px);
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 10px 6px;
+  border-radius: 20px;
+  background: rgb(30 33 42 / 0.4);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.16),
+    0 10px 30px rgb(0 0 0 / 0.35);
+}
+
+.demo-dock-item {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: #fff;
+  text-decoration: none;
+  cursor: default;
+  transform-origin: 50% 100%;
+  transition: transform 0.18s var(--demo-ease);
+}
+
+.demo-dock-item img {
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+}
+
+.demo-dock-item .msym {
+  font-size: 26px;
+}
+
+.demo-dock-item.tone-blue {
+  background: linear-gradient(180deg, #3aa0ff, #1673e6);
+}
+
+.demo-dock-item.tone-violet {
+  background: linear-gradient(180deg, #8b7cf6, #5b46e5);
+}
+
+.demo-dock-item.tone-dark {
+  background: linear-gradient(180deg, #3a3f4a, #1c1f26);
+}
+
+/* The coffee: the rail's amber cup on a dark roast tile. */
+.demo-dock-item.tone-coffee {
+  color: #e2b340;
+  background: linear-gradient(180deg, #3b2d17, #1f170b);
+  box-shadow: inset 0 0 0 0.5px rgb(226 179 64 / 0.3);
+}
+
+.demo-dock-item:hover,
+.demo-dock-item:focus-visible {
+  transform: translateY(-6px) scale(1.18);
+  outline: none;
+}
+
+/* Name tooltip above the hovered icon. */
+/* Invisible hit area below each icon. Hover lifts the icon 6px; without this,
+   a pointer resting on its bottom edge is left behind, the hover drops, the
+   icon falls back under the pointer, and it flickers up and down. This strip
+   lifts with the icon and keeps covering the spot it started from. */
+.demo-dock-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 12px;
+}
+
+.demo-dock-item::after {
+  content: attr(data-label);
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%) scale(0.85);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgb(36 39 47 / 0.92);
+  color: #f2f4f7;
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+}
+
+.demo-dock-item:hover::after,
+.demo-dock-item:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) scale(0.85);
+}
+
+.demo-dock-dot {
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: rgb(242 244 247 / 0.85);
+}
+
+.demo-dock-sep {
+  align-self: stretch;
+  width: 1px;
+  margin: 4px 2px;
+  background: rgb(255 255 255 / 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-dock-item {
+    transition: none;
+  }
+  .demo-dock-item:hover,
+  .demo-dock-item:focus-visible {
+    transform: none;
+  }
+}
+
+/* Auto-hide (window zoomed): slide out of view; reveal while the pointer is on
+   the bottom-edge strip or on the dock itself, or keyboard focus is inside. */
+.demo-dock.is-autohide {
+  transform: translate(-50%, calc(100% + 16px));
+  transition-delay: 0.35s; /* linger a moment after the pointer leaves */
+}
+
+.demo-dock-zone:hover + .demo-dock.is-autohide,
+.demo-dock.is-autohide:hover,
+.demo-dock.is-autohide:focus-within {
+  transform: translateX(-50%);
+  transition-delay: 0s;
+}
+
+/* The reveal strip: the last few pixels of the screen, above the window. */
+.demo-dock-zone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  z-index: 39;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-dock {
+    transition: none;
+  }
+}
+
+/* A running tour puts its caption bar where the dock sits. */
+.demo-dock.is-tour-hidden {
+  transform: translate(-50%, calc(100% + 16px));
+}

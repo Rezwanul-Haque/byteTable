@@ -1,0 +1,66 @@
+/* Tray (menu-bar extra) icon + its menu. Reuses the menu bar's list styles. */
+
+.demo-tray-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  padding: 0;
+}
+
+.demo-tray-icon svg {
+  width: 17px;
+  height: 17px;
+  /* Brand green, so ByteTable's extra stands out among the menu-bar icons. */
+  fill: #2dd4a7;
+}
+
+/* The tray sits at the right end of the bar: align its menu to the icon's
+   right edge and open the submenu leftward, as macOS does near the screen edge. */
+.demo-tray > .demo-menu-list {
+  left: auto;
+  right: 0;
+  min-width: 210px;
+}
+
+.demo-tray-sub {
+  position: relative;
+}
+
+.demo-tray-sub > button .msym {
+  font-size: 16px;
+  color: rgb(242 244 247 / 0.7);
+}
+
+.demo-tray-sub > button.is-active {
+  background: #2a8f74;
+}
+
+.demo-tray .demo-tray-submenu {
+  top: -5px;
+  left: auto;
+  right: calc(100% + 4px);
+  min-width: 200px;
+}
+
+.demo-tray-check {
+  width: 14px;
+  flex: none;
+}
+
+.demo-tray-name {
+  flex: 1;
+}
+
+.demo-tray-submenu button {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.demo-menu-list button:disabled {
+  color: rgb(242 244 247 / 0.4);
+  cursor: default;
+}
+
+.demo-menu-list button:disabled:hover {
+  background: none;
+}

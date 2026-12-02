@@ -63,7 +63,14 @@
   border-left: 1px solid var(--border);
   box-shadow: -16px 0 44px rgba(0, 0, 0, 0.4);
   transform: translateX(100%);
-  transition: transform 0.22s cubic-bezier(0.4, 0.1, 0.2, 1);
+  /* Closed, a drawer only slides off the edge — its shadow (and the themes'
+     --lg-lift) would still fall back across the content as a dark fade on the
+     right, three drawers deep. Hide it once the slide-out ends; that also
+     keeps its controls out of the tab order. */
+  visibility: hidden;
+  transition:
+    transform 0.22s cubic-bezier(0.4, 0.1, 0.2, 1),
+    visibility 0s linear 0.22s;
   z-index: 46;
   display: flex;
   flex-direction: column;
@@ -71,6 +78,8 @@
 
 .sq-drawer.open {
   transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.22s cubic-bezier(0.4, 0.1, 0.2, 1);
 }
 
 .sq-drawer-head {

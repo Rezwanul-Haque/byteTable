@@ -1,0 +1,1293 @@
+{
+  "dbs": {
+    "0": [
+      {
+        "name": "product:1",
+        "ttl": 600,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "id",
+              "value": "1"
+            },
+            {
+              "field": "name",
+              "value": "Mechanical Keyboard MK-87"
+            },
+            {
+              "field": "category",
+              "value": "peripherals"
+            },
+            {
+              "field": "price",
+              "value": "129.00"
+            },
+            {
+              "field": "stock",
+              "value": "212"
+            },
+            {
+              "field": "currency",
+              "value": "EUR"
+            }
+          ]
+        }
+      },
+      {
+        "name": "product:1:views",
+        "ttl": -1,
+        "value": {
+          "type": "str",
+          "value": "98000"
+        }
+      },
+      {
+        "name": "product:4",
+        "ttl": 737,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "id",
+              "value": "4"
+            },
+            {
+              "field": "name",
+              "value": "4K Monitor 27\""
+            },
+            {
+              "field": "category",
+              "value": "displays"
+            },
+            {
+              "field": "price",
+              "value": "379.00"
+            },
+            {
+              "field": "stock",
+              "value": "34"
+            },
+            {
+              "field": "currency",
+              "value": "EUR"
+            }
+          ]
+        }
+      },
+      {
+        "name": "product:4:views",
+        "ttl": -1,
+        "value": {
+          "type": "str",
+          "value": "41000"
+        }
+      },
+      {
+        "name": "product:11",
+        "ttl": 874,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "id",
+              "value": "11"
+            },
+            {
+              "field": "name",
+              "value": "Noise-Cancelling Headset"
+            },
+            {
+              "field": "category",
+              "value": "audio"
+            },
+            {
+              "field": "price",
+              "value": "249.00"
+            },
+            {
+              "field": "stock",
+              "value": "0"
+            },
+            {
+              "field": "currency",
+              "value": "EUR"
+            }
+          ]
+        }
+      },
+      {
+        "name": "product:11:views",
+        "ttl": -1,
+        "value": {
+          "type": "str",
+          "value": "23700"
+        }
+      },
+      {
+        "name": "product:14",
+        "ttl": 1011,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "id",
+              "value": "14"
+            },
+            {
+              "field": "name",
+              "value": "NVMe SSD 2TB"
+            },
+            {
+              "field": "category",
+              "value": "storage"
+            },
+            {
+              "field": "price",
+              "value": "164.99"
+            },
+            {
+              "field": "stock",
+              "value": "188"
+            },
+            {
+              "field": "currency",
+              "value": "EUR"
+            }
+          ]
+        }
+      },
+      {
+        "name": "product:14:views",
+        "ttl": -1,
+        "value": {
+          "type": "str",
+          "value": "30500"
+        }
+      },
+      {
+        "name": "product:19",
+        "ttl": 1148,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "id",
+              "value": "19"
+            },
+            {
+              "field": "name",
+              "value": "Ergonomic Chair E-200"
+            },
+            {
+              "field": "category",
+              "value": "furniture"
+            },
+            {
+              "field": "price",
+              "value": "459.00"
+            },
+            {
+              "field": "stock",
+              "value": "12"
+            },
+            {
+              "field": "currency",
+              "value": "EUR"
+            }
+          ]
+        }
+      },
+      {
+        "name": "product:19:views",
+        "ttl": -1,
+        "value": {
+          "type": "str",
+          "value": "8800"
+        }
+      },
+      {
+        "name": "product:20",
+        "ttl": 1285,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "id",
+              "value": "20"
+            },
+            {
+              "field": "name",
+              "value": "Standing Desk 140cm"
+            },
+            {
+              "field": "category",
+              "value": "furniture"
+            },
+            {
+              "field": "price",
+              "value": "629.00"
+            },
+            {
+              "field": "stock",
+              "value": "7"
+            },
+            {
+              "field": "currency",
+              "value": "EUR"
+            }
+          ]
+        }
+      },
+      {
+        "name": "product:20:views",
+        "ttl": -1,
+        "value": {
+          "type": "str",
+          "value": "6400"
+        }
+      },
+      {
+        "name": "product:17",
+        "ttl": 1422,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "id",
+              "value": "17"
+            },
+            {
+              "field": "name",
+              "value": "Raspberry Pi 5 8GB"
+            },
+            {
+              "field": "category",
+              "value": "sbc"
+            },
+            {
+              "field": "price",
+              "value": "84.00"
+            },
+            {
+              "field": "stock",
+              "value": "240"
+            },
+            {
+              "field": "currency",
+              "value": "EUR"
+            }
+          ]
+        }
+      },
+      {
+        "name": "product:17:views",
+        "ttl": -1,
+        "value": {
+          "type": "str",
+          "value": "51200"
+        }
+      },
+      {
+        "name": "product:5",
+        "ttl": 1559,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "id",
+              "value": "5"
+            },
+            {
+              "field": "name",
+              "value": "Ultrawide Monitor 34\""
+            },
+            {
+              "field": "category",
+              "value": "displays"
+            },
+            {
+              "field": "price",
+              "value": "549.00"
+            },
+            {
+              "field": "stock",
+              "value": "56"
+            },
+            {
+              "field": "currency",
+              "value": "EUR"
+            }
+          ]
+        }
+      },
+      {
+        "name": "product:5:views",
+        "ttl": -1,
+        "value": {
+          "type": "str",
+          "value": "12900"
+        }
+      },
+      {
+        "name": "leaderboard:sales",
+        "ttl": -1,
+        "value": {
+          "type": "zset",
+          "entries": [
+            {
+              "member": "product:20",
+              "score": 84
+            },
+            {
+              "member": "product:19",
+              "score": 122
+            },
+            {
+              "member": "product:17",
+              "score": 281
+            },
+            {
+              "member": "product:5",
+              "score": 366
+            },
+            {
+              "member": "product:14",
+              "score": 488
+            },
+            {
+              "member": "product:11",
+              "score": 503
+            },
+            {
+              "member": "product:4",
+              "score": 540
+            },
+            {
+              "member": "product:1",
+              "score": 612
+            }
+          ]
+        }
+      },
+      {
+        "name": "leaderboard:spenders",
+        "ttl": -1,
+        "value": {
+          "type": "zset",
+          "entries": [
+            {
+              "member": "user:6",
+              "score": 612
+            },
+            {
+              "member": "user:4",
+              "score": 940.1
+            },
+            {
+              "member": "user:8",
+              "score": 1980.4
+            },
+            {
+              "member": "user:2",
+              "score": 2410
+            },
+            {
+              "member": "user:5",
+              "score": 3120.2
+            },
+            {
+              "member": "user:1",
+              "score": 3990.75
+            },
+            {
+              "member": "user:7",
+              "score": 4820
+            },
+            {
+              "member": "user:3",
+              "score": 6401.5
+            }
+          ]
+        }
+      },
+      {
+        "name": "online_users",
+        "ttl": -1,
+        "value": {
+          "type": "set",
+          "members": [
+            "user:1",
+            "user:3",
+            "user:5",
+            "user:7",
+            "user:9",
+            "user:12",
+            "user:18",
+            "user:24",
+            "user:31",
+            "user:6",
+            "user:22"
+          ]
+        }
+      },
+      {
+        "name": "tags:popular",
+        "ttl": -1,
+        "value": {
+          "type": "set",
+          "members": ["ergonomic", "wireless", "usb-c", "4k", "mechanical", "rgb", "silent"]
+        }
+      },
+      {
+        "name": "feature_flags",
+        "ttl": -1,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "new_checkout",
+              "value": "true"
+            },
+            {
+              "field": "dark_mode",
+              "value": "true"
+            },
+            {
+              "field": "recommendations_v2",
+              "value": "false"
+            },
+            {
+              "field": "express_ship",
+              "value": "true"
+            },
+            {
+              "field": "loyalty_beta",
+              "value": "false"
+            }
+          ]
+        }
+      },
+      {
+        "name": "ratelimit:203.0.113.42",
+        "ttl": 58,
+        "value": {
+          "type": "str",
+          "value": "37"
+        }
+      },
+      {
+        "name": "ratelimit:198.51.100.7",
+        "ttl": 58,
+        "value": {
+          "type": "str",
+          "value": "12"
+        }
+      },
+      {
+        "name": "ratelimit:203.0.113.91",
+        "ttl": 58,
+        "value": {
+          "type": "str",
+          "value": "58"
+        }
+      },
+      {
+        "name": "stats:orders:today",
+        "ttl": 43200,
+        "value": {
+          "type": "str",
+          "value": "248"
+        }
+      },
+      {
+        "name": "stats:revenue:today",
+        "ttl": 43200,
+        "value": {
+          "type": "str",
+          "value": "52840"
+        }
+      },
+      {
+        "name": "config:json",
+        "ttl": -1,
+        "value": {
+          "type": "str",
+          "value": "{\"theme\":\"dark\",\"lang\":\"en\",\"page_size\":50}"
+        }
+      },
+      {
+        "name": "events:orders",
+        "ttl": -1,
+        "value": {
+          "type": "stream",
+          "entries": [
+            {
+              "id": "1764662400000-0",
+              "fields": [
+                {
+                  "field": "type",
+                  "value": "created"
+                },
+                {
+                  "field": "order_id",
+                  "value": "7"
+                },
+                {
+                  "field": "amount",
+                  "value": "119.00"
+                }
+              ]
+            },
+            {
+              "id": "1764662447000-0",
+              "fields": [
+                {
+                  "field": "type",
+                  "value": "paid"
+                },
+                {
+                  "field": "order_id",
+                  "value": "7"
+                },
+                {
+                  "field": "amount",
+                  "value": "119.00"
+                }
+              ]
+            },
+            {
+              "id": "1764662494000-0",
+              "fields": [
+                {
+                  "field": "type",
+                  "value": "created"
+                },
+                {
+                  "field": "order_id",
+                  "value": "12"
+                },
+                {
+                  "field": "amount",
+                  "value": "379.00"
+                }
+              ]
+            },
+            {
+              "id": "1764662541000-0",
+              "fields": [
+                {
+                  "field": "type",
+                  "value": "shipped"
+                },
+                {
+                  "field": "order_id",
+                  "value": "3"
+                },
+                {
+                  "field": "amount",
+                  "value": "249.00"
+                }
+              ]
+            },
+            {
+              "id": "1764662588000-0",
+              "fields": [
+                {
+                  "field": "type",
+                  "value": "paid"
+                },
+                {
+                  "field": "order_id",
+                  "value": "12"
+                },
+                {
+                  "field": "amount",
+                  "value": "379.00"
+                }
+              ]
+            },
+            {
+              "id": "1764662635000-0",
+              "fields": [
+                {
+                  "field": "type",
+                  "value": "created"
+                },
+                {
+                  "field": "order_id",
+                  "value": "22"
+                },
+                {
+                  "field": "amount",
+                  "value": "84.00"
+                }
+              ]
+            },
+            {
+              "id": "1764662682000-0",
+              "fields": [
+                {
+                  "field": "type",
+                  "value": "paid"
+                },
+                {
+                  "field": "order_id",
+                  "value": "22"
+                },
+                {
+                  "field": "amount",
+                  "value": "84.00"
+                }
+              ]
+            },
+            {
+              "id": "1764662729000-0",
+              "fields": [
+                {
+                  "field": "type",
+                  "value": "shipped"
+                },
+                {
+                  "field": "order_id",
+                  "value": "7"
+                },
+                {
+                  "field": "amount",
+                  "value": "119.00"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "1": [
+      {
+        "name": "session:000000009e3779b1",
+        "ttl": 1800,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "1"
+            },
+            {
+              "field": "name",
+              "value": "Ada Okafor"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.20"
+            },
+            {
+              "field": "ua",
+              "value": "Firefox/127"
+            },
+            {
+              "field": "cart_items",
+              "value": "0"
+            },
+            {
+              "field": "csrf",
+              "value": "030004b9"
+            }
+          ]
+        }
+      },
+      {
+        "name": "cart:user:1",
+        "ttl": 3600,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "product:1",
+              "value": "1"
+            },
+            {
+              "field": "product:4",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:000000013c6ef362",
+        "ttl": 2400,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "3"
+            },
+            {
+              "field": "name",
+              "value": "Linus Tanaka"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.21"
+            },
+            {
+              "field": "ua",
+              "value": "Chrome/126"
+            },
+            {
+              "field": "cart_items",
+              "value": "1"
+            },
+            {
+              "field": "csrf",
+              "value": "0400064c"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:00000001daa66d13",
+        "ttl": 3000,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "5"
+            },
+            {
+              "field": "name",
+              "value": "Grace Müller"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.22"
+            },
+            {
+              "field": "ua",
+              "value": "Safari/17.5"
+            },
+            {
+              "field": "cart_items",
+              "value": "2"
+            },
+            {
+              "field": "csrf",
+              "value": "050007df"
+            }
+          ]
+        }
+      },
+      {
+        "name": "cart:user:5",
+        "ttl": 6000,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "product:3",
+              "value": "3"
+            },
+            {
+              "field": "product:6",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:0000000278dde6c4",
+        "ttl": 3600,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "7"
+            },
+            {
+              "field": "name",
+              "value": "Alan Silva"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.23"
+            },
+            {
+              "field": "ua",
+              "value": "Edge/126"
+            },
+            {
+              "field": "cart_items",
+              "value": "3"
+            },
+            {
+              "field": "csrf",
+              "value": "06000972"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:0000000317156075",
+        "ttl": 4200,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "9"
+            },
+            {
+              "field": "name",
+              "value": "Edsger Novak"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.24"
+            },
+            {
+              "field": "ua",
+              "value": "Firefox/127"
+            },
+            {
+              "field": "cart_items",
+              "value": "4"
+            },
+            {
+              "field": "csrf",
+              "value": "07000b05"
+            }
+          ]
+        }
+      },
+      {
+        "name": "cart:user:9",
+        "ttl": 8400,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "product:5",
+              "value": "1"
+            },
+            {
+              "field": "product:8",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:00000003b54cda26",
+        "ttl": 4800,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "11"
+            },
+            {
+              "field": "name",
+              "value": "Barbara Haugen"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.25"
+            },
+            {
+              "field": "ua",
+              "value": "Chrome/126"
+            },
+            {
+              "field": "cart_items",
+              "value": "0"
+            },
+            {
+              "field": "csrf",
+              "value": "08000c98"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:00000004538453d7",
+        "ttl": 5400,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "13"
+            },
+            {
+              "field": "name",
+              "value": "Donald Costa"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.26"
+            },
+            {
+              "field": "ua",
+              "value": "Safari/17.5"
+            },
+            {
+              "field": "cart_items",
+              "value": "1"
+            },
+            {
+              "field": "csrf",
+              "value": "09000e2b"
+            }
+          ]
+        }
+      },
+      {
+        "name": "cart:user:13",
+        "ttl": 10800,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "product:7",
+              "value": "3"
+            },
+            {
+              "field": "product:10",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:00000004f1bbcd88",
+        "ttl": 6000,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "15"
+            },
+            {
+              "field": "name",
+              "value": "Margaret Iqbal"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.27"
+            },
+            {
+              "field": "ua",
+              "value": "Edge/126"
+            },
+            {
+              "field": "cart_items",
+              "value": "2"
+            },
+            {
+              "field": "csrf",
+              "value": "0a000fbe"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:000000058ff34739",
+        "ttl": 6600,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "17"
+            },
+            {
+              "field": "name",
+              "value": "Dennis Mbeki"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.28"
+            },
+            {
+              "field": "ua",
+              "value": "Firefox/127"
+            },
+            {
+              "field": "cart_items",
+              "value": "3"
+            },
+            {
+              "field": "csrf",
+              "value": "0b001151"
+            }
+          ]
+        }
+      },
+      {
+        "name": "cart:user:17",
+        "ttl": 13200,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "product:9",
+              "value": "1"
+            },
+            {
+              "field": "product:4",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:000000062e2ac0ea",
+        "ttl": 7200,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "19"
+            },
+            {
+              "field": "name",
+              "value": "Radia Larsen"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.29"
+            },
+            {
+              "field": "ua",
+              "value": "Chrome/126"
+            },
+            {
+              "field": "cart_items",
+              "value": "4"
+            },
+            {
+              "field": "csrf",
+              "value": "0c0012e4"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:00000006cc623a9b",
+        "ttl": 7800,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "21"
+            },
+            {
+              "field": "name",
+              "value": "Ken Petrov"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.30"
+            },
+            {
+              "field": "ua",
+              "value": "Safari/17.5"
+            },
+            {
+              "field": "cart_items",
+              "value": "0"
+            },
+            {
+              "field": "csrf",
+              "value": "0d001477"
+            }
+          ]
+        }
+      },
+      {
+        "name": "cart:user:21",
+        "ttl": 15600,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "product:11",
+              "value": "3"
+            },
+            {
+              "field": "product:6",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:000000076a99b44c",
+        "ttl": 8400,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "23"
+            },
+            {
+              "field": "name",
+              "value": "Frances Garcia"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.31"
+            },
+            {
+              "field": "ua",
+              "value": "Edge/126"
+            },
+            {
+              "field": "cart_items",
+              "value": "1"
+            },
+            {
+              "field": "csrf",
+              "value": "0e00160a"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:0000000808d12dfd",
+        "ttl": 9000,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "25"
+            },
+            {
+              "field": "name",
+              "value": "Bjarne Schmidt"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.32"
+            },
+            {
+              "field": "ua",
+              "value": "Firefox/127"
+            },
+            {
+              "field": "cart_items",
+              "value": "2"
+            },
+            {
+              "field": "csrf",
+              "value": "0f00179d"
+            }
+          ]
+        }
+      },
+      {
+        "name": "cart:user:25",
+        "ttl": 18000,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "product:13",
+              "value": "1"
+            },
+            {
+              "field": "product:8",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      {
+        "name": "session:00000008a708a7ae",
+        "ttl": 9600,
+        "value": {
+          "type": "hash",
+          "fields": [
+            {
+              "field": "user_id",
+              "value": "27"
+            },
+            {
+              "field": "name",
+              "value": "Anita Rossi"
+            },
+            {
+              "field": "ip",
+              "value": "203.0.113.33"
+            },
+            {
+              "field": "ua",
+              "value": "Chrome/126"
+            },
+            {
+              "field": "cart_items",
+              "value": "3"
+            },
+            {
+              "field": "csrf",
+              "value": "10001930"
+            }
+          ]
+        }
+      }
+    ],
+    "2": [
+      {
+        "name": "queue:emails",
+        "ttl": -1,
+        "value": {
+          "type": "list",
+          "items": [
+            "{\"to\":\"ada@example.com\",\"tpl\":\"order_confirm\"}",
+            "{\"to\":\"linus@example.com\",\"tpl\":\"ship_notice\"}",
+            "{\"to\":\"grace@example.com\",\"tpl\":\"receipt\"}",
+            "{\"to\":\"alan@example.com\",\"tpl\":\"password_reset\"}",
+            "{\"to\":\"edsger@example.com\",\"tpl\":\"order_confirm\"}"
+          ]
+        }
+      },
+      {
+        "name": "queue:webhooks",
+        "ttl": -1,
+        "value": {
+          "type": "list",
+          "items": [
+            "{\"url\":\"https://hooks.partner.io/3920\",\"event\":\"order.paid\"}",
+            "{\"url\":\"https://hooks.partner.io/7714\",\"event\":\"order.shipped\"}",
+            "{\"url\":\"https://hooks.partner.io/5183\",\"event\":\"order.paid\"}"
+          ]
+        }
+      },
+      {
+        "name": "queue:emails:dead",
+        "ttl": -1,
+        "value": {
+          "type": "list",
+          "items": ["{\"to\":\"bounce@example.com\",\"tpl\":\"receipt\",\"error\":\"SMTP 550\"}"]
+        }
+      },
+      {
+        "name": "worker:heartbeat",
+        "ttl": 30,
+        "value": {
+          "type": "str",
+          "value": "1764680400000"
+        }
+      }
+    ]
+  }
+}

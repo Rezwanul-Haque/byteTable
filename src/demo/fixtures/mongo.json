@@ -1,0 +1,3354 @@
+{
+  "byteshop": {
+    "products": {
+      "docs": [
+        {
+          "_id": {
+            "$oid": "6a0c8b38b7e4c1a2f01a2b18"
+          },
+          "sku": "KEY-1000",
+          "title": "Aurora 65 Keyboard",
+          "category": "Keyboards",
+          "price": 129,
+          "currency": "USD",
+          "stock": 103,
+          "tags": ["bestseller", "wireless"],
+          "attributes": {
+            "weightG": 1330,
+            "warrantyMonths": 24,
+            "switches": "clicky"
+          },
+          "active": true
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b39b7e4c1a2f01a2b19"
+          },
+          "sku": "KEY-1001",
+          "title": "Nimbus Mechanical TKL",
+          "category": "Keyboards",
+          "price": 99,
+          "currency": "USD",
+          "stock": 67,
+          "tags": ["oem"],
+          "attributes": {
+            "weightG": 837,
+            "warrantyMonths": 12,
+            "switches": "linear"
+          },
+          "active": true
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b3ab7e4c1a2f01a2b1a"
+          },
+          "sku": "ACC-1002",
+          "title": "Halo Wireless Numpad",
+          "category": "Accessories",
+          "price": 39,
+          "currency": "USD",
+          "stock": 229,
+          "tags": ["new", "low-profile"],
+          "attributes": {
+            "weightG": 1046,
+            "warrantyMonths": 36
+          },
+          "active": false
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b3bb7e4c1a2f01a2b1b"
+          },
+          "sku": "AUD-1003",
+          "title": "Echo Studio Monitor",
+          "category": "Audio",
+          "price": 219,
+          "currency": "USD",
+          "stock": 34,
+          "tags": ["hdr", "noise-cancel"],
+          "attributes": {
+            "weightG": 217,
+            "warrantyMonths": 12
+          },
+          "active": true
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b3cb7e4c1a2f01a2b1c"
+          },
+          "sku": "AUD-1004",
+          "title": "Pulse ANC Earbuds",
+          "category": "Audio",
+          "price": 149,
+          "currency": "USD",
+          "stock": 97,
+          "tags": ["hdr", "rgb"],
+          "attributes": {
+            "weightG": 1437,
+            "warrantyMonths": 36
+          },
+          "active": true
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b3db7e4c1a2f01a2b1d"
+          },
+          "sku": "DIS-1005",
+          "title": "Lumen 27\" 4K",
+          "category": "Displays",
+          "price": 459,
+          "currency": "USD",
+          "stock": 61,
+          "tags": ["usb-c", "rgb"],
+          "attributes": {
+            "weightG": 796,
+            "warrantyMonths": 24
+          },
+          "active": true
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b3eb7e4c1a2f01a2b1e"
+          },
+          "sku": "DIS-1006",
+          "title": "Lumen 32\" Ultrawide",
+          "category": "Displays",
+          "price": 699,
+          "currency": "USD",
+          "stock": 105,
+          "tags": ["oem", "low-profile"],
+          "attributes": {
+            "weightG": 202,
+            "warrantyMonths": 24
+          },
+          "active": true
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b3fb7e4c1a2f01a2b1f"
+          },
+          "sku": "STO-1007",
+          "title": "Vault 2TB NVMe",
+          "category": "Storage",
+          "price": 189,
+          "currency": "USD",
+          "stock": 193,
+          "tags": ["oem", "low-profile"],
+          "attributes": {
+            "weightG": 2365,
+            "warrantyMonths": 12
+          },
+          "active": true
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b40b7e4c1a2f01a2b20"
+          },
+          "sku": "STO-1008",
+          "title": "Vault 1TB Portable",
+          "category": "Storage",
+          "price": 109,
+          "currency": "USD",
+          "stock": 160,
+          "tags": ["new", "hotswap"],
+          "attributes": {
+            "weightG": 832,
+            "warrantyMonths": 24
+          },
+          "active": true
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b41b7e4c1a2f01a2b21"
+          },
+          "sku": "ACC-1009",
+          "title": "Grip Desk Mat XL",
+          "category": "Accessories",
+          "price": 29,
+          "currency": "USD",
+          "stock": 112,
+          "tags": ["hdr", "low-profile"],
+          "attributes": {
+            "weightG": 2196,
+            "warrantyMonths": 24
+          },
+          "active": true
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b42b7e4c1a2f01a2b22"
+          },
+          "sku": "ACC-1010",
+          "title": "Arc USB-C Hub",
+          "category": "Accessories",
+          "price": 59,
+          "currency": "USD",
+          "stock": 100,
+          "tags": ["noise-cancel", "hotswap"],
+          "attributes": {
+            "weightG": 840,
+            "warrantyMonths": 36
+          },
+          "active": true
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b43b7e4c1a2f01a2b23"
+          },
+          "sku": "ACC-1011",
+          "title": "Flux Charging Stand",
+          "category": "Accessories",
+          "price": 49,
+          "currency": "USD",
+          "stock": 217,
+          "tags": ["rgb", "hotswap"],
+          "attributes": {
+            "weightG": 158,
+            "warrantyMonths": 36
+          },
+          "active": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "_id_",
+          "keys": {
+            "_id": 1
+          }
+        },
+        {
+          "name": "sku_1",
+          "keys": {
+            "sku": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "category_1_price_-1",
+          "keys": {
+            "category": 1,
+            "price": -1
+          }
+        },
+        {
+          "name": "tags_1",
+          "keys": {
+            "tags": 1
+          },
+          "sparse": true
+        }
+      ],
+      "validator": {
+        "$jsonSchema": {
+          "bsonType": "object",
+          "required": ["sku", "title", "price"],
+          "properties": {
+            "sku": {
+              "bsonType": "string",
+              "description": "required string"
+            },
+            "price": {
+              "bsonType": ["double", "int"],
+              "minimum": 0
+            },
+            "stock": {
+              "bsonType": "int",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "users": {
+      "docs": [
+        {
+          "_id": {
+            "$oid": "6a0c8b20b7e4c1a2f01a2b00"
+          },
+          "name": "Zoe Costa",
+          "email": "zoe.costa0@proton.me",
+          "country": "NL",
+          "roles": ["customer"],
+          "address": {
+            "city": "Utrecht",
+            "zip": "43274",
+            "country": "NL"
+          },
+          "newsletter": false,
+          "createdAt": {
+            "$date": "2025-09-19T23:39:36.614Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b21b7e4c1a2f01a2b01"
+          },
+          "name": "Nina Ahmed",
+          "email": "nina.ahmed1@proton.me",
+          "country": "NL",
+          "roles": ["customer", "beta"],
+          "address": {
+            "city": "Utrecht",
+            "zip": "76348",
+            "country": "NL"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2026-05-10T20:13:38.703Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b22b7e4c1a2f01a2b02"
+          },
+          "name": "Zoe Tan",
+          "email": "zoe.tan2@gmail.com",
+          "country": "GB",
+          "roles": ["customer"],
+          "address": {
+            "city": "Leeds",
+            "zip": "82696",
+            "country": "GB"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2026-02-05T12:27:36.303Z"
+          },
+          "lastLogin": {
+            "$date": "2026-06-08T07:09:29.262Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b23b7e4c1a2f01a2b03"
+          },
+          "name": "Zoe Lopez",
+          "email": "zoe.lopez3@gmail.com",
+          "country": "DE",
+          "roles": ["customer"],
+          "address": {
+            "city": "Berlin",
+            "zip": "45789",
+            "country": "DE"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2026-03-16T19:10:27.999Z"
+          },
+          "lastLogin": {
+            "$date": "2026-06-12T16:07:14.071Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b24b7e4c1a2f01a2b04"
+          },
+          "name": "Finn Tan",
+          "email": "finn.tan4@gmail.com",
+          "country": "NL",
+          "roles": ["customer"],
+          "address": {
+            "city": "Utrecht",
+            "zip": "19572",
+            "country": "NL"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2026-03-24T09:16:55.011Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b25b7e4c1a2f01a2b05"
+          },
+          "name": "Cleo Kim",
+          "email": "cleo.kim5@byteshop.io",
+          "country": "US",
+          "roles": ["customer"],
+          "address": {
+            "city": "Austin",
+            "zip": "84615",
+            "country": "US"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2026-04-25T20:36:52.312Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b26b7e4c1a2f01a2b06"
+          },
+          "name": "Omar Haque",
+          "email": "omar.haque6@byteshop.io",
+          "country": "NL",
+          "roles": ["customer"],
+          "address": {
+            "city": "Utrecht",
+            "zip": "17380",
+            "country": "NL"
+          },
+          "newsletter": false,
+          "createdAt": {
+            "$date": "2025-09-12T02:42:14.672Z"
+          },
+          "lastLogin": {
+            "$date": "2026-06-17T09:28:26.998Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b27b7e4c1a2f01a2b07"
+          },
+          "name": "Cleo Kim",
+          "email": "cleo.kim7@proton.me",
+          "country": "AU",
+          "roles": ["customer"],
+          "address": {
+            "city": "Perth",
+            "zip": "86744",
+            "country": "AU"
+          },
+          "newsletter": false,
+          "createdAt": {
+            "$date": "2026-05-19T19:14:56.241Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b28b7e4c1a2f01a2b08"
+          },
+          "name": "Kai Carter",
+          "email": "kai.carter8@proton.me",
+          "country": "IN",
+          "roles": ["customer"],
+          "address": {
+            "city": "Pune",
+            "zip": "31155",
+            "country": "IN"
+          },
+          "newsletter": false,
+          "createdAt": {
+            "$date": "2026-04-08T09:55:29.375Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b29b7e4c1a2f01a2b09"
+          },
+          "name": "Finn Novak",
+          "email": "finn.novak9@byteshop.io",
+          "country": "BR",
+          "roles": ["customer"],
+          "address": {
+            "city": "Recife",
+            "zip": "31315",
+            "country": "BR"
+          },
+          "newsletter": false,
+          "createdAt": {
+            "$date": "2026-04-26T13:34:27.337Z"
+          },
+          "lastLogin": {
+            "$date": "2026-06-11T14:53:11.770Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b2ab7e4c1a2f01a2b0a"
+          },
+          "name": "Zoe Ahmed",
+          "email": "zoe.ahmed10@proton.me",
+          "country": "BR",
+          "roles": ["customer", "beta"],
+          "address": {
+            "city": "Recife",
+            "zip": "58291",
+            "country": "BR"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2026-04-20T04:24:35.680Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b2bb7e4c1a2f01a2b0b"
+          },
+          "name": "Finn Rossi",
+          "email": "finn.rossi11@gmail.com",
+          "country": "DE",
+          "roles": ["customer", "beta"],
+          "address": {
+            "city": "Berlin",
+            "zip": "18635",
+            "country": "DE"
+          },
+          "newsletter": false,
+          "createdAt": {
+            "$date": "2026-05-28T20:57:45.277Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b2cb7e4c1a2f01a2b0c"
+          },
+          "name": "Cleo Singh",
+          "email": "cleo.singh12@fastmail.com",
+          "country": "IN",
+          "roles": ["customer"],
+          "address": {
+            "city": "Pune",
+            "zip": "66643",
+            "country": "IN"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2025-12-13T18:44:06.697Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b2db7e4c1a2f01a2b0d"
+          },
+          "name": "Kai Haque",
+          "email": "kai.haque13@fastmail.com",
+          "country": "GB",
+          "roles": ["customer"],
+          "address": {
+            "city": "Leeds",
+            "zip": "21164",
+            "country": "GB"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2026-04-17T09:29:04.484Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b2eb7e4c1a2f01a2b0e"
+          },
+          "name": "Cleo Ito",
+          "email": "cleo.ito14@byteshop.io",
+          "country": "JP",
+          "roles": ["customer"],
+          "address": {
+            "city": "Osaka",
+            "zip": "56399",
+            "country": "JP"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2026-01-27T06:02:25.625Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b2fb7e4c1a2f01a2b0f"
+          },
+          "name": "Omar Kim",
+          "email": "omar.kim15@fastmail.com",
+          "country": "FR",
+          "roles": ["customer"],
+          "address": {
+            "city": "Lyon",
+            "zip": "45662",
+            "country": "FR"
+          },
+          "newsletter": false,
+          "createdAt": {
+            "$date": "2025-05-21T03:04:17.835Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b30b7e4c1a2f01a2b10"
+          },
+          "name": "Noah Lopez",
+          "email": "noah.lopez16@proton.me",
+          "country": "CA",
+          "roles": ["customer"],
+          "address": {
+            "city": "Calgary",
+            "zip": "19941",
+            "country": "CA"
+          },
+          "newsletter": false,
+          "createdAt": {
+            "$date": "2025-06-25T17:55:19.640Z"
+          },
+          "lastLogin": {
+            "$date": "2026-06-16T03:34:10.294Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b31b7e4c1a2f01a2b11"
+          },
+          "name": "Omar Kim",
+          "email": "omar.kim17@fastmail.com",
+          "country": "BR",
+          "roles": ["customer", "beta"],
+          "address": {
+            "city": "Recife",
+            "zip": "93252",
+            "country": "BR"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2026-04-01T05:34:10.050Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b32b7e4c1a2f01a2b12"
+          },
+          "name": "Cleo Novak",
+          "email": "cleo.novak18@byteshop.io",
+          "country": "IN",
+          "roles": ["customer"],
+          "address": {
+            "city": "Pune",
+            "zip": "88762",
+            "country": "IN"
+          },
+          "newsletter": false,
+          "createdAt": {
+            "$date": "2025-05-28T01:53:41.487Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b33b7e4c1a2f01a2b13"
+          },
+          "name": "Sara Haque",
+          "email": "sara.haque19@byteshop.io",
+          "country": "FR",
+          "roles": ["customer", "beta"],
+          "address": {
+            "city": "Lyon",
+            "zip": "85721",
+            "country": "FR"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2025-09-07T09:49:25.306Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b34b7e4c1a2f01a2b14"
+          },
+          "name": "Noah Costa",
+          "email": "noah.costa20@proton.me",
+          "country": "BR",
+          "roles": ["customer"],
+          "address": {
+            "city": "Recife",
+            "zip": "87471",
+            "country": "BR"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2025-11-13T01:46:35.715Z"
+          },
+          "lastLogin": {
+            "$date": "2026-06-17T19:12:06.894Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b35b7e4c1a2f01a2b15"
+          },
+          "name": "Finn Costa",
+          "email": "finn.costa21@proton.me",
+          "country": "US",
+          "roles": ["customer"],
+          "address": {
+            "city": "Austin",
+            "zip": "84519",
+            "country": "US"
+          },
+          "newsletter": false,
+          "createdAt": {
+            "$date": "2026-03-13T06:21:49.544Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b36b7e4c1a2f01a2b16"
+          },
+          "name": "Omar Novak",
+          "email": "omar.novak22@byteshop.io",
+          "country": "JP",
+          "roles": ["customer", "beta"],
+          "address": {
+            "city": "Osaka",
+            "zip": "46136",
+            "country": "JP"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2025-12-30T05:38:21.515Z"
+          },
+          "lastLogin": {
+            "$date": "2026-06-07T12:20:40.527Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b37b7e4c1a2f01a2b17"
+          },
+          "name": "Liam Haque",
+          "email": "liam.haque23@gmail.com",
+          "country": "NL",
+          "roles": ["customer"],
+          "address": {
+            "city": "Utrecht",
+            "zip": "40880",
+            "country": "NL"
+          },
+          "newsletter": true,
+          "createdAt": {
+            "$date": "2026-03-05T05:14:11.083Z"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "_id_",
+          "keys": {
+            "_id": 1
+          }
+        },
+        {
+          "name": "email_1",
+          "keys": {
+            "email": 1
+          },
+          "unique": true
+        },
+        {
+          "name": "country_1",
+          "keys": {
+            "country": 1
+          }
+        }
+      ]
+    },
+    "orders": {
+      "docs": [
+        {
+          "_id": {
+            "$oid": "6a0c8b44b7e4c1a2f01a2b24"
+          },
+          "userId": {
+            "$oid": "6a0c8b2cb7e4c1a2f01a2b0c"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3cb7e4c1a2f01a2b1c"
+              },
+              "sku": "AUD-1004",
+              "qty": 1,
+              "price": 149
+            }
+          ],
+          "total": 149,
+          "currency": "USD",
+          "status": "shipped",
+          "shipping": {
+            "method": "express",
+            "city": "Pune",
+            "country": "IN"
+          },
+          "createdAt": {
+            "$date": "2026-05-05T11:15:00.945Z"
+          },
+          "shippedAt": {
+            "$date": "2026-04-30T07:12:47.518Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b45b7e4c1a2f01a2b25"
+          },
+          "userId": {
+            "$oid": "6a0c8b33b7e4c1a2f01a2b13"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b38b7e4c1a2f01a2b18"
+              },
+              "sku": "KEY-1000",
+              "qty": 3,
+              "price": 129
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3ab7e4c1a2f01a2b1a"
+              },
+              "sku": "ACC-1002",
+              "qty": 1,
+              "price": 39
+            }
+          ],
+          "total": 426,
+          "currency": "USD",
+          "status": "refunded",
+          "shipping": {
+            "method": "pickup",
+            "city": "Lyon",
+            "country": "FR"
+          },
+          "createdAt": {
+            "$date": "2026-02-24T19:01:49.157Z"
+          },
+          "shippedAt": {
+            "$date": "2026-03-16T18:25:01.781Z"
+          },
+          "refund": {
+            "amount": 426,
+            "reason": "changed-mind"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b46b7e4c1a2f01a2b26"
+          },
+          "userId": {
+            "$oid": "6a0c8b27b7e4c1a2f01a2b07"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b43b7e4c1a2f01a2b23"
+              },
+              "sku": "ACC-1011",
+              "qty": 1,
+              "price": 49
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3fb7e4c1a2f01a2b1f"
+              },
+              "sku": "STO-1007",
+              "qty": 1,
+              "price": 189
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3fb7e4c1a2f01a2b1f"
+              },
+              "sku": "STO-1007",
+              "qty": 2,
+              "price": 189
+            }
+          ],
+          "total": 616,
+          "currency": "USD",
+          "status": "refunded",
+          "shipping": {
+            "method": "pickup",
+            "city": "Perth",
+            "country": "AU"
+          },
+          "createdAt": {
+            "$date": "2026-05-01T01:32:07.142Z"
+          },
+          "shippedAt": {
+            "$date": "2026-04-24T02:53:55.344Z"
+          },
+          "refund": {
+            "amount": 616,
+            "reason": "late"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b47b7e4c1a2f01a2b27"
+          },
+          "userId": {
+            "$oid": "6a0c8b30b7e4c1a2f01a2b10"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3ab7e4c1a2f01a2b1a"
+              },
+              "sku": "ACC-1002",
+              "qty": 3,
+              "price": 39
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b40b7e4c1a2f01a2b20"
+              },
+              "sku": "STO-1008",
+              "qty": 3,
+              "price": 109
+            }
+          ],
+          "total": 444,
+          "currency": "USD",
+          "status": "paid",
+          "shipping": {
+            "method": "express",
+            "city": "Calgary",
+            "country": "CA"
+          },
+          "createdAt": {
+            "$date": "2026-03-06T14:22:10.144Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b48b7e4c1a2f01a2b28"
+          },
+          "userId": {
+            "$oid": "6a0c8b23b7e4c1a2f01a2b03"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b42b7e4c1a2f01a2b22"
+              },
+              "sku": "ACC-1010",
+              "qty": 2,
+              "price": 59
+            }
+          ],
+          "total": 118,
+          "currency": "USD",
+          "status": "shipped",
+          "shipping": {
+            "method": "pickup",
+            "city": "Berlin",
+            "country": "DE"
+          },
+          "createdAt": {
+            "$date": "2026-05-01T23:07:39.140Z"
+          },
+          "shippedAt": {
+            "$date": "2026-04-28T09:25:02.706Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b49b7e4c1a2f01a2b29"
+          },
+          "userId": {
+            "$oid": "6a0c8b31b7e4c1a2f01a2b11"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b41b7e4c1a2f01a2b21"
+              },
+              "sku": "ACC-1009",
+              "qty": 3,
+              "price": 29
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3eb7e4c1a2f01a2b1e"
+              },
+              "sku": "DIS-1006",
+              "qty": 1,
+              "price": 699
+            }
+          ],
+          "total": 786,
+          "currency": "USD",
+          "status": "cancelled",
+          "shipping": {
+            "method": "pickup",
+            "city": "Recife",
+            "country": "BR"
+          },
+          "createdAt": {
+            "$date": "2026-03-18T00:32:54.016Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b4ab7e4c1a2f01a2b2a"
+          },
+          "userId": {
+            "$oid": "6a0c8b2fb7e4c1a2f01a2b0f"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b42b7e4c1a2f01a2b22"
+              },
+              "sku": "ACC-1010",
+              "qty": 2,
+              "price": 59
+            }
+          ],
+          "total": 118,
+          "currency": "USD",
+          "status": "shipped",
+          "shipping": {
+            "method": "standard",
+            "city": "Lyon",
+            "country": "FR"
+          },
+          "createdAt": {
+            "$date": "2026-02-21T10:06:08.835Z"
+          },
+          "shippedAt": {
+            "$date": "2026-03-07T08:51:34.397Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b4bb7e4c1a2f01a2b2b"
+          },
+          "userId": {
+            "$oid": "6a0c8b2bb7e4c1a2f01a2b0b"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3cb7e4c1a2f01a2b1c"
+              },
+              "sku": "AUD-1004",
+              "qty": 3,
+              "price": 149
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3fb7e4c1a2f01a2b1f"
+              },
+              "sku": "STO-1007",
+              "qty": 3,
+              "price": 189
+            }
+          ],
+          "total": 1014,
+          "currency": "USD",
+          "status": "shipped",
+          "shipping": {
+            "method": "express",
+            "city": "Berlin",
+            "country": "DE"
+          },
+          "createdAt": {
+            "$date": "2026-03-29T16:56:18.689Z"
+          },
+          "shippedAt": {
+            "$date": "2026-03-17T09:01:34.226Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b4cb7e4c1a2f01a2b2c"
+          },
+          "userId": {
+            "$oid": "6a0c8b2db7e4c1a2f01a2b0d"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3db7e4c1a2f01a2b1d"
+              },
+              "sku": "DIS-1005",
+              "qty": 1,
+              "price": 459
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b38b7e4c1a2f01a2b18"
+              },
+              "sku": "KEY-1000",
+              "qty": 2,
+              "price": 129
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3db7e4c1a2f01a2b1d"
+              },
+              "sku": "DIS-1005",
+              "qty": 3,
+              "price": 459
+            }
+          ],
+          "total": 2094,
+          "currency": "USD",
+          "status": "refunded",
+          "shipping": {
+            "method": "pickup",
+            "city": "Leeds",
+            "country": "GB"
+          },
+          "createdAt": {
+            "$date": "2026-06-07T07:06:31.780Z"
+          },
+          "shippedAt": {
+            "$date": "2026-04-22T16:18:55.256Z"
+          },
+          "refund": {
+            "amount": 2094,
+            "reason": "damaged"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b4db7e4c1a2f01a2b2d"
+          },
+          "userId": {
+            "$oid": "6a0c8b2eb7e4c1a2f01a2b0e"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3fb7e4c1a2f01a2b1f"
+              },
+              "sku": "STO-1007",
+              "qty": 2,
+              "price": 189
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3db7e4c1a2f01a2b1d"
+              },
+              "sku": "DIS-1005",
+              "qty": 2,
+              "price": 459
+            }
+          ],
+          "total": 1296,
+          "currency": "USD",
+          "status": "pending",
+          "shipping": {
+            "method": "standard",
+            "city": "Osaka",
+            "country": "JP"
+          },
+          "createdAt": {
+            "$date": "2026-04-05T06:23:50.496Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b4eb7e4c1a2f01a2b2e"
+          },
+          "userId": {
+            "$oid": "6a0c8b2cb7e4c1a2f01a2b0c"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3fb7e4c1a2f01a2b1f"
+              },
+              "sku": "STO-1007",
+              "qty": 3,
+              "price": 189
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3db7e4c1a2f01a2b1d"
+              },
+              "sku": "DIS-1005",
+              "qty": 2,
+              "price": 459
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b42b7e4c1a2f01a2b22"
+              },
+              "sku": "ACC-1010",
+              "qty": 2,
+              "price": 59
+            }
+          ],
+          "total": 1603,
+          "currency": "USD",
+          "status": "shipped",
+          "shipping": {
+            "method": "pickup",
+            "city": "Pune",
+            "country": "IN"
+          },
+          "createdAt": {
+            "$date": "2026-03-02T03:23:05.845Z"
+          },
+          "shippedAt": {
+            "$date": "2026-05-10T17:15:13.206Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b4fb7e4c1a2f01a2b2f"
+          },
+          "userId": {
+            "$oid": "6a0c8b37b7e4c1a2f01a2b17"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b42b7e4c1a2f01a2b22"
+              },
+              "sku": "ACC-1010",
+              "qty": 3,
+              "price": 59
+            }
+          ],
+          "total": 177,
+          "currency": "USD",
+          "status": "shipped",
+          "shipping": {
+            "method": "standard",
+            "city": "Utrecht",
+            "country": "NL"
+          },
+          "createdAt": {
+            "$date": "2026-06-01T02:37:59.232Z"
+          },
+          "shippedAt": {
+            "$date": "2026-05-31T15:55:09.174Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b50b7e4c1a2f01a2b30"
+          },
+          "userId": {
+            "$oid": "6a0c8b26b7e4c1a2f01a2b06"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3fb7e4c1a2f01a2b1f"
+              },
+              "sku": "STO-1007",
+              "qty": 2,
+              "price": 189
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b38b7e4c1a2f01a2b18"
+              },
+              "sku": "KEY-1000",
+              "qty": 2,
+              "price": 129
+            }
+          ],
+          "total": 636,
+          "currency": "USD",
+          "status": "shipped",
+          "shipping": {
+            "method": "standard",
+            "city": "Utrecht",
+            "country": "NL"
+          },
+          "createdAt": {
+            "$date": "2026-03-29T08:22:32.714Z"
+          },
+          "shippedAt": {
+            "$date": "2026-04-14T14:28:25.884Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b51b7e4c1a2f01a2b31"
+          },
+          "userId": {
+            "$oid": "6a0c8b29b7e4c1a2f01a2b09"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b38b7e4c1a2f01a2b18"
+              },
+              "sku": "KEY-1000",
+              "qty": 2,
+              "price": 129
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3ab7e4c1a2f01a2b1a"
+              },
+              "sku": "ACC-1002",
+              "qty": 1,
+              "price": 39
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b39b7e4c1a2f01a2b19"
+              },
+              "sku": "KEY-1001",
+              "qty": 1,
+              "price": 99
+            }
+          ],
+          "total": 396,
+          "currency": "USD",
+          "status": "refunded",
+          "shipping": {
+            "method": "express",
+            "city": "Recife",
+            "country": "BR"
+          },
+          "createdAt": {
+            "$date": "2026-03-01T09:15:09.854Z"
+          },
+          "shippedAt": {
+            "$date": "2026-05-22T14:11:24.975Z"
+          },
+          "refund": {
+            "amount": 396,
+            "reason": "late"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b52b7e4c1a2f01a2b32"
+          },
+          "userId": {
+            "$oid": "6a0c8b37b7e4c1a2f01a2b17"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b41b7e4c1a2f01a2b21"
+              },
+              "sku": "ACC-1009",
+              "qty": 2,
+              "price": 29
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b38b7e4c1a2f01a2b18"
+              },
+              "sku": "KEY-1000",
+              "qty": 2,
+              "price": 129
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3bb7e4c1a2f01a2b1b"
+              },
+              "sku": "AUD-1003",
+              "qty": 2,
+              "price": 219
+            }
+          ],
+          "total": 754,
+          "currency": "USD",
+          "status": "refunded",
+          "shipping": {
+            "method": "standard",
+            "city": "Utrecht",
+            "country": "NL"
+          },
+          "createdAt": {
+            "$date": "2026-03-10T01:41:48.435Z"
+          },
+          "shippedAt": {
+            "$date": "2026-04-01T14:53:09.144Z"
+          },
+          "refund": {
+            "amount": 754,
+            "reason": "changed-mind"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b53b7e4c1a2f01a2b33"
+          },
+          "userId": {
+            "$oid": "6a0c8b33b7e4c1a2f01a2b13"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3ab7e4c1a2f01a2b1a"
+              },
+              "sku": "ACC-1002",
+              "qty": 3,
+              "price": 39
+            }
+          ],
+          "total": 117,
+          "currency": "USD",
+          "status": "refunded",
+          "shipping": {
+            "method": "standard",
+            "city": "Lyon",
+            "country": "FR"
+          },
+          "createdAt": {
+            "$date": "2026-06-10T18:06:07.543Z"
+          },
+          "shippedAt": {
+            "$date": "2026-05-31T22:49:10.671Z"
+          },
+          "refund": {
+            "amount": 117,
+            "reason": "late"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b54b7e4c1a2f01a2b34"
+          },
+          "userId": {
+            "$oid": "6a0c8b26b7e4c1a2f01a2b06"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3eb7e4c1a2f01a2b1e"
+              },
+              "sku": "DIS-1006",
+              "qty": 1,
+              "price": 699
+            }
+          ],
+          "total": 699,
+          "currency": "USD",
+          "status": "paid",
+          "shipping": {
+            "method": "pickup",
+            "city": "Utrecht",
+            "country": "NL"
+          },
+          "createdAt": {
+            "$date": "2026-04-25T03:02:59.337Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b55b7e4c1a2f01a2b35"
+          },
+          "userId": {
+            "$oid": "6a0c8b23b7e4c1a2f01a2b03"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b41b7e4c1a2f01a2b21"
+              },
+              "sku": "ACC-1009",
+              "qty": 2,
+              "price": 29
+            }
+          ],
+          "total": 58,
+          "currency": "USD",
+          "status": "pending",
+          "shipping": {
+            "method": "standard",
+            "city": "Berlin",
+            "country": "DE"
+          },
+          "createdAt": {
+            "$date": "2026-03-04T13:10:02.418Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b56b7e4c1a2f01a2b36"
+          },
+          "userId": {
+            "$oid": "6a0c8b26b7e4c1a2f01a2b06"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b40b7e4c1a2f01a2b20"
+              },
+              "sku": "STO-1008",
+              "qty": 3,
+              "price": 109
+            }
+          ],
+          "total": 327,
+          "currency": "USD",
+          "status": "paid",
+          "shipping": {
+            "method": "standard",
+            "city": "Utrecht",
+            "country": "NL"
+          },
+          "createdAt": {
+            "$date": "2026-05-09T13:15:26.980Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b57b7e4c1a2f01a2b37"
+          },
+          "userId": {
+            "$oid": "6a0c8b2ab7e4c1a2f01a2b0a"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3ab7e4c1a2f01a2b1a"
+              },
+              "sku": "ACC-1002",
+              "qty": 1,
+              "price": 39
+            }
+          ],
+          "total": 39,
+          "currency": "USD",
+          "status": "pending",
+          "shipping": {
+            "method": "standard",
+            "city": "Recife",
+            "country": "BR"
+          },
+          "createdAt": {
+            "$date": "2026-06-15T17:13:32.943Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b58b7e4c1a2f01a2b38"
+          },
+          "userId": {
+            "$oid": "6a0c8b2db7e4c1a2f01a2b0d"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3cb7e4c1a2f01a2b1c"
+              },
+              "sku": "AUD-1004",
+              "qty": 1,
+              "price": 149
+            }
+          ],
+          "total": 149,
+          "currency": "USD",
+          "status": "shipped",
+          "shipping": {
+            "method": "express",
+            "city": "Leeds",
+            "country": "GB"
+          },
+          "createdAt": {
+            "$date": "2026-04-02T12:57:17.607Z"
+          },
+          "shippedAt": {
+            "$date": "2026-04-13T17:14:05.693Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b59b7e4c1a2f01a2b39"
+          },
+          "userId": {
+            "$oid": "6a0c8b2fb7e4c1a2f01a2b0f"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b39b7e4c1a2f01a2b19"
+              },
+              "sku": "KEY-1001",
+              "qty": 2,
+              "price": 99
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b40b7e4c1a2f01a2b20"
+              },
+              "sku": "STO-1008",
+              "qty": 3,
+              "price": 109
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3eb7e4c1a2f01a2b1e"
+              },
+              "sku": "DIS-1006",
+              "qty": 3,
+              "price": 699
+            }
+          ],
+          "total": 2622,
+          "currency": "USD",
+          "status": "shipped",
+          "shipping": {
+            "method": "standard",
+            "city": "Lyon",
+            "country": "FR"
+          },
+          "createdAt": {
+            "$date": "2026-06-07T02:08:40.671Z"
+          },
+          "shippedAt": {
+            "$date": "2026-05-01T05:12:16.656Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b5ab7e4c1a2f01a2b3a"
+          },
+          "userId": {
+            "$oid": "6a0c8b32b7e4c1a2f01a2b12"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3db7e4c1a2f01a2b1d"
+              },
+              "sku": "DIS-1005",
+              "qty": 1,
+              "price": 459
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3ab7e4c1a2f01a2b1a"
+              },
+              "sku": "ACC-1002",
+              "qty": 1,
+              "price": 39
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3db7e4c1a2f01a2b1d"
+              },
+              "sku": "DIS-1005",
+              "qty": 3,
+              "price": 459
+            }
+          ],
+          "total": 1875,
+          "currency": "USD",
+          "status": "paid",
+          "shipping": {
+            "method": "standard",
+            "city": "Pune",
+            "country": "IN"
+          },
+          "createdAt": {
+            "$date": "2026-05-08T14:25:25.233Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b5bb7e4c1a2f01a2b3b"
+          },
+          "userId": {
+            "$oid": "6a0c8b30b7e4c1a2f01a2b10"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3eb7e4c1a2f01a2b1e"
+              },
+              "sku": "DIS-1006",
+              "qty": 3,
+              "price": 699
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b41b7e4c1a2f01a2b21"
+              },
+              "sku": "ACC-1009",
+              "qty": 2,
+              "price": 29
+            }
+          ],
+          "total": 2155,
+          "currency": "USD",
+          "status": "shipped",
+          "shipping": {
+            "method": "standard",
+            "city": "Calgary",
+            "country": "CA"
+          },
+          "createdAt": {
+            "$date": "2026-03-10T01:22:18.882Z"
+          },
+          "shippedAt": {
+            "$date": "2026-04-21T19:45:51.275Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b5cb7e4c1a2f01a2b3c"
+          },
+          "userId": {
+            "$oid": "6a0c8b2db7e4c1a2f01a2b0d"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3eb7e4c1a2f01a2b1e"
+              },
+              "sku": "DIS-1006",
+              "qty": 3,
+              "price": 699
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b3bb7e4c1a2f01a2b1b"
+              },
+              "sku": "AUD-1003",
+              "qty": 2,
+              "price": 219
+            }
+          ],
+          "total": 2535,
+          "currency": "USD",
+          "status": "paid",
+          "shipping": {
+            "method": "express",
+            "city": "Leeds",
+            "country": "GB"
+          },
+          "createdAt": {
+            "$date": "2026-06-02T05:12:53.783Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b5db7e4c1a2f01a2b3d"
+          },
+          "userId": {
+            "$oid": "6a0c8b2cb7e4c1a2f01a2b0c"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3ab7e4c1a2f01a2b1a"
+              },
+              "sku": "ACC-1002",
+              "qty": 1,
+              "price": 39
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b39b7e4c1a2f01a2b19"
+              },
+              "sku": "KEY-1001",
+              "qty": 2,
+              "price": 99
+            }
+          ],
+          "total": 237,
+          "currency": "USD",
+          "status": "pending",
+          "shipping": {
+            "method": "standard",
+            "city": "Pune",
+            "country": "IN"
+          },
+          "createdAt": {
+            "$date": "2026-04-14T04:32:07.631Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b5eb7e4c1a2f01a2b3e"
+          },
+          "userId": {
+            "$oid": "6a0c8b2ab7e4c1a2f01a2b0a"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3ab7e4c1a2f01a2b1a"
+              },
+              "sku": "ACC-1002",
+              "qty": 1,
+              "price": 39
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b43b7e4c1a2f01a2b23"
+              },
+              "sku": "ACC-1011",
+              "qty": 3,
+              "price": 49
+            },
+            {
+              "productId": {
+                "$oid": "6a0c8b39b7e4c1a2f01a2b19"
+              },
+              "sku": "KEY-1001",
+              "qty": 1,
+              "price": 99
+            }
+          ],
+          "total": 285,
+          "currency": "USD",
+          "status": "cancelled",
+          "shipping": {
+            "method": "express",
+            "city": "Recife",
+            "country": "BR"
+          },
+          "createdAt": {
+            "$date": "2026-06-02T19:52:34.041Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b5fb7e4c1a2f01a2b3f"
+          },
+          "userId": {
+            "$oid": "6a0c8b23b7e4c1a2f01a2b03"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3db7e4c1a2f01a2b1d"
+              },
+              "sku": "DIS-1005",
+              "qty": 3,
+              "price": 459
+            }
+          ],
+          "total": 1377,
+          "currency": "USD",
+          "status": "shipped",
+          "shipping": {
+            "method": "pickup",
+            "city": "Berlin",
+            "country": "DE"
+          },
+          "createdAt": {
+            "$date": "2026-06-06T04:07:40.241Z"
+          },
+          "shippedAt": {
+            "$date": "2026-05-24T23:25:04.094Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b60b7e4c1a2f01a2b40"
+          },
+          "userId": {
+            "$oid": "6a0c8b21b7e4c1a2f01a2b01"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b3ab7e4c1a2f01a2b1a"
+              },
+              "sku": "ACC-1002",
+              "qty": 2,
+              "price": 39
+            }
+          ],
+          "total": 78,
+          "currency": "USD",
+          "status": "refunded",
+          "shipping": {
+            "method": "standard",
+            "city": "Utrecht",
+            "country": "NL"
+          },
+          "createdAt": {
+            "$date": "2026-03-02T18:37:28.812Z"
+          },
+          "shippedAt": {
+            "$date": "2026-03-14T05:03:02.889Z"
+          },
+          "refund": {
+            "amount": 78,
+            "reason": "damaged"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b61b7e4c1a2f01a2b41"
+          },
+          "userId": {
+            "$oid": "6a0c8b20b7e4c1a2f01a2b00"
+          },
+          "items": [
+            {
+              "productId": {
+                "$oid": "6a0c8b42b7e4c1a2f01a2b22"
+              },
+              "sku": "ACC-1010",
+              "qty": 3,
+              "price": 59
+            }
+          ],
+          "total": 177,
+          "currency": "USD",
+          "status": "paid",
+          "shipping": {
+            "method": "pickup",
+            "city": "Utrecht",
+            "country": "NL"
+          },
+          "createdAt": {
+            "$date": "2026-03-12T03:25:07.138Z"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "_id_",
+          "keys": {
+            "_id": 1
+          }
+        },
+        {
+          "name": "userId_1",
+          "keys": {
+            "userId": 1
+          }
+        },
+        {
+          "name": "status_1_createdAt_-1",
+          "keys": {
+            "status": 1,
+            "createdAt": -1
+          }
+        }
+      ]
+    },
+    "reviews": {
+      "docs": [
+        {
+          "_id": {
+            "$oid": "6a0c8b62b7e4c1a2f01a2b42"
+          },
+          "productId": {
+            "$oid": "6a0c8b3fb7e4c1a2f01a2b1f"
+          },
+          "userId": {
+            "$oid": "6a0c8b2eb7e4c1a2f01a2b0e"
+          },
+          "rating": 5,
+          "title": "Solid",
+          "body": "My new daily driver.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-04-17T20:35:19.419Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b63b7e4c1a2f01a2b43"
+          },
+          "productId": {
+            "$oid": "6a0c8b3bb7e4c1a2f01a2b1b"
+          },
+          "userId": {
+            "$oid": "6a0c8b33b7e4c1a2f01a2b13"
+          },
+          "rating": 2,
+          "title": "Solid",
+          "body": "Does the job, nothing fancy.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-05-19T05:24:33.513Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b64b7e4c1a2f01a2b44"
+          },
+          "productId": {
+            "$oid": "6a0c8b43b7e4c1a2f01a2b23"
+          },
+          "userId": {
+            "$oid": "6a0c8b24b7e4c1a2f01a2b04"
+          },
+          "rating": 4,
+          "title": "Exceeded expectations",
+          "body": "Great build quality and fast shipping.",
+          "verified": false,
+          "createdAt": {
+            "$date": "2026-03-28T09:21:09.938Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b65b7e4c1a2f01a2b45"
+          },
+          "productId": {
+            "$oid": "6a0c8b38b7e4c1a2f01a2b18"
+          },
+          "userId": {
+            "$oid": "6a0c8b30b7e4c1a2f01a2b10"
+          },
+          "rating": 1,
+          "title": "Meh",
+          "body": "My new daily driver.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-05-12T00:00:25.816Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b66b7e4c1a2f01a2b46"
+          },
+          "productId": {
+            "$oid": "6a0c8b3cb7e4c1a2f01a2b1c"
+          },
+          "userId": {
+            "$oid": "6a0c8b2ab7e4c1a2f01a2b0a"
+          },
+          "rating": 2,
+          "title": "Exceeded expectations",
+          "body": "Great build quality and fast shipping.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-05-12T08:46:46.119Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b67b7e4c1a2f01a2b47"
+          },
+          "productId": {
+            "$oid": "6a0c8b3bb7e4c1a2f01a2b1b"
+          },
+          "userId": {
+            "$oid": "6a0c8b30b7e4c1a2f01a2b10"
+          },
+          "rating": 2,
+          "title": "Not for me",
+          "body": "Does the job, nothing fancy.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-03-27T13:05:54.918Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b68b7e4c1a2f01a2b48"
+          },
+          "productId": {
+            "$oid": "6a0c8b3cb7e4c1a2f01a2b1c"
+          },
+          "userId": {
+            "$oid": "6a0c8b21b7e4c1a2f01a2b01"
+          },
+          "rating": 5,
+          "title": "Not for me",
+          "body": "Great build quality and fast shipping.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-04-27T09:07:06.641Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b69b7e4c1a2f01a2b49"
+          },
+          "productId": {
+            "$oid": "6a0c8b3db7e4c1a2f01a2b1d"
+          },
+          "userId": {
+            "$oid": "6a0c8b34b7e4c1a2f01a2b14"
+          },
+          "rating": 2,
+          "title": "Exceeded expectations",
+          "body": "Great build quality and fast shipping.",
+          "verified": false,
+          "createdAt": {
+            "$date": "2026-05-23T10:55:17.313Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b6ab7e4c1a2f01a2b4a"
+          },
+          "productId": {
+            "$oid": "6a0c8b3eb7e4c1a2f01a2b1e"
+          },
+          "userId": {
+            "$oid": "6a0c8b2db7e4c1a2f01a2b0d"
+          },
+          "rating": 2,
+          "title": "Solid",
+          "body": "A bit pricey but worth it.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-06-16T00:13:15.812Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b6bb7e4c1a2f01a2b4b"
+          },
+          "productId": {
+            "$oid": "6a0c8b39b7e4c1a2f01a2b19"
+          },
+          "userId": {
+            "$oid": "6a0c8b20b7e4c1a2f01a2b00"
+          },
+          "rating": 5,
+          "title": "Meh",
+          "body": "Stopped working after a week.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-03-21T18:33:55.119Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b6cb7e4c1a2f01a2b4c"
+          },
+          "productId": {
+            "$oid": "6a0c8b41b7e4c1a2f01a2b21"
+          },
+          "userId": {
+            "$oid": "6a0c8b23b7e4c1a2f01a2b03"
+          },
+          "rating": 3,
+          "title": "Exceeded expectations",
+          "body": "Stopped working after a week.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-06-16T18:02:23.564Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b6db7e4c1a2f01a2b4d"
+          },
+          "productId": {
+            "$oid": "6a0c8b3ab7e4c1a2f01a2b1a"
+          },
+          "userId": {
+            "$oid": "6a0c8b28b7e4c1a2f01a2b08"
+          },
+          "rating": 4,
+          "title": "Exceeded expectations",
+          "body": "Stopped working after a week.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-04-27T22:28:16.080Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b6eb7e4c1a2f01a2b4e"
+          },
+          "productId": {
+            "$oid": "6a0c8b3fb7e4c1a2f01a2b1f"
+          },
+          "userId": {
+            "$oid": "6a0c8b24b7e4c1a2f01a2b04"
+          },
+          "rating": 1,
+          "title": "Solid",
+          "body": "Stopped working after a week.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-04-19T23:07:45.453Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b6fb7e4c1a2f01a2b4f"
+          },
+          "productId": {
+            "$oid": "6a0c8b42b7e4c1a2f01a2b22"
+          },
+          "userId": {
+            "$oid": "6a0c8b37b7e4c1a2f01a2b17"
+          },
+          "rating": 2,
+          "title": "Exceeded expectations",
+          "body": "Does the job, nothing fancy.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-05-21T16:55:53.567Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b70b7e4c1a2f01a2b50"
+          },
+          "productId": {
+            "$oid": "6a0c8b41b7e4c1a2f01a2b21"
+          },
+          "userId": {
+            "$oid": "6a0c8b31b7e4c1a2f01a2b11"
+          },
+          "rating": 2,
+          "title": "Meh",
+          "body": "Great build quality and fast shipping.",
+          "verified": false,
+          "createdAt": {
+            "$date": "2026-05-22T19:08:42.660Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b71b7e4c1a2f01a2b51"
+          },
+          "productId": {
+            "$oid": "6a0c8b3eb7e4c1a2f01a2b1e"
+          },
+          "userId": {
+            "$oid": "6a0c8b2db7e4c1a2f01a2b0d"
+          },
+          "rating": 5,
+          "title": "Love it",
+          "body": "My new daily driver.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-05-31T02:35:26.572Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b72b7e4c1a2f01a2b52"
+          },
+          "productId": {
+            "$oid": "6a0c8b3ab7e4c1a2f01a2b1a"
+          },
+          "userId": {
+            "$oid": "6a0c8b20b7e4c1a2f01a2b00"
+          },
+          "rating": 2,
+          "title": "Solid",
+          "body": "Great build quality and fast shipping.",
+          "verified": false,
+          "createdAt": {
+            "$date": "2026-04-10T03:20:41.993Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b73b7e4c1a2f01a2b53"
+          },
+          "productId": {
+            "$oid": "6a0c8b40b7e4c1a2f01a2b20"
+          },
+          "userId": {
+            "$oid": "6a0c8b30b7e4c1a2f01a2b10"
+          },
+          "rating": 1,
+          "title": "Exceeded expectations",
+          "body": "Stopped working after a week.",
+          "verified": false,
+          "createdAt": {
+            "$date": "2026-05-02T08:56:39.715Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b74b7e4c1a2f01a2b54"
+          },
+          "productId": {
+            "$oid": "6a0c8b3db7e4c1a2f01a2b1d"
+          },
+          "userId": {
+            "$oid": "6a0c8b27b7e4c1a2f01a2b07"
+          },
+          "rating": 4,
+          "title": "Not for me",
+          "body": "Stopped working after a week.",
+          "verified": false,
+          "createdAt": {
+            "$date": "2026-04-07T13:05:15.883Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b75b7e4c1a2f01a2b55"
+          },
+          "productId": {
+            "$oid": "6a0c8b3db7e4c1a2f01a2b1d"
+          },
+          "userId": {
+            "$oid": "6a0c8b31b7e4c1a2f01a2b11"
+          },
+          "rating": 1,
+          "title": "Exceeded expectations",
+          "body": "A bit pricey but worth it.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-03-21T20:50:23.241Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b76b7e4c1a2f01a2b56"
+          },
+          "productId": {
+            "$oid": "6a0c8b41b7e4c1a2f01a2b21"
+          },
+          "userId": {
+            "$oid": "6a0c8b23b7e4c1a2f01a2b03"
+          },
+          "rating": 1,
+          "title": "Meh",
+          "body": "Does the job, nothing fancy.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-06-03T04:20:02.387Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b77b7e4c1a2f01a2b57"
+          },
+          "productId": {
+            "$oid": "6a0c8b3eb7e4c1a2f01a2b1e"
+          },
+          "userId": {
+            "$oid": "6a0c8b22b7e4c1a2f01a2b02"
+          },
+          "rating": 5,
+          "title": "Solid",
+          "body": "A bit pricey but worth it.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-06-11T00:58:33.018Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b78b7e4c1a2f01a2b58"
+          },
+          "productId": {
+            "$oid": "6a0c8b3bb7e4c1a2f01a2b1b"
+          },
+          "userId": {
+            "$oid": "6a0c8b37b7e4c1a2f01a2b17"
+          },
+          "rating": 3,
+          "title": "Love it",
+          "body": "My new daily driver.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-05-29T18:08:45.186Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b79b7e4c1a2f01a2b59"
+          },
+          "productId": {
+            "$oid": "6a0c8b39b7e4c1a2f01a2b19"
+          },
+          "userId": {
+            "$oid": "6a0c8b20b7e4c1a2f01a2b00"
+          },
+          "rating": 2,
+          "title": "Exceeded expectations",
+          "body": "My new daily driver.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-05-06T08:24:10.541Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b7ab7e4c1a2f01a2b5a"
+          },
+          "productId": {
+            "$oid": "6a0c8b43b7e4c1a2f01a2b23"
+          },
+          "userId": {
+            "$oid": "6a0c8b36b7e4c1a2f01a2b16"
+          },
+          "rating": 1,
+          "title": "Would buy again",
+          "body": "Does the job, nothing fancy.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-03-21T11:11:13.587Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b7bb7e4c1a2f01a2b5b"
+          },
+          "productId": {
+            "$oid": "6a0c8b3eb7e4c1a2f01a2b1e"
+          },
+          "userId": {
+            "$oid": "6a0c8b21b7e4c1a2f01a2b01"
+          },
+          "rating": 1,
+          "title": "Not for me",
+          "body": "Does the job, nothing fancy.",
+          "verified": true,
+          "createdAt": {
+            "$date": "2026-05-27T05:01:22.928Z"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "_id_",
+          "keys": {
+            "_id": 1
+          }
+        },
+        {
+          "name": "productId_1",
+          "keys": {
+            "productId": 1
+          }
+        },
+        {
+          "name": "userId_1",
+          "keys": {
+            "userId": 1
+          }
+        },
+        {
+          "name": "rating_-1",
+          "keys": {
+            "rating": -1
+          }
+        }
+      ]
+    }
+  },
+  "analytics": {
+    "events": {
+      "docs": [
+        {
+          "_id": {
+            "$oid": "6a0c8b7cb7e4c1a2f01a2b5c"
+          },
+          "type": "page_view",
+          "userId": {
+            "$oid": "6a0c8b31b7e4c1a2f01a2b11"
+          },
+          "props": {
+            "path": "/cart",
+            "ua": "ios"
+          },
+          "ts": {
+            "$date": "2026-06-11T20:51:10.074Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b7db7e4c1a2f01a2b5d"
+          },
+          "type": "search",
+          "userId": {
+            "$oid": "6a0c8b2db7e4c1a2f01a2b0d"
+          },
+          "props": {
+            "path": "/search",
+            "ua": "ios"
+          },
+          "ts": {
+            "$date": "2026-06-17T03:29:45.951Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b7eb7e4c1a2f01a2b5e"
+          },
+          "type": "add_to_cart",
+          "userId": {
+            "$oid": "6a0c8b36b7e4c1a2f01a2b16"
+          },
+          "props": {
+            "path": "/cart",
+            "ua": "android"
+          },
+          "ts": {
+            "$date": "2026-06-16T08:01:59.371Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b7fb7e4c1a2f01a2b5f"
+          },
+          "type": "checkout",
+          "userId": {
+            "$oid": "6a0c8b29b7e4c1a2f01a2b09"
+          },
+          "props": {
+            "path": "/p/aurora-65",
+            "ua": "win"
+          },
+          "ts": {
+            "$date": "2026-06-10T03:56:34.022Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b80b7e4c1a2f01a2b60"
+          },
+          "type": "page_view",
+          "userId": null,
+          "props": {
+            "path": "/",
+            "ua": "android"
+          },
+          "ts": {
+            "$date": "2026-06-12T00:15:27.140Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b81b7e4c1a2f01a2b61"
+          },
+          "type": "page_view",
+          "userId": {
+            "$oid": "6a0c8b2eb7e4c1a2f01a2b0e"
+          },
+          "props": {
+            "path": "/",
+            "ua": "win"
+          },
+          "ts": {
+            "$date": "2026-06-15T05:53:41.252Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b82b7e4c1a2f01a2b62"
+          },
+          "type": "add_to_cart",
+          "userId": {
+            "$oid": "6a0c8b24b7e4c1a2f01a2b04"
+          },
+          "props": {
+            "path": "/checkout",
+            "ua": "mac"
+          },
+          "ts": {
+            "$date": "2026-06-14T04:20:04.844Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b83b7e4c1a2f01a2b63"
+          },
+          "type": "add_to_cart",
+          "userId": {
+            "$oid": "6a0c8b28b7e4c1a2f01a2b08"
+          },
+          "props": {
+            "path": "/search",
+            "ua": "win"
+          },
+          "ts": {
+            "$date": "2026-06-07T11:00:00.774Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b84b7e4c1a2f01a2b64"
+          },
+          "type": "search",
+          "userId": {
+            "$oid": "6a0c8b2cb7e4c1a2f01a2b0c"
+          },
+          "props": {
+            "path": "/",
+            "ua": "android"
+          },
+          "ts": {
+            "$date": "2026-06-13T06:37:14.004Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b85b7e4c1a2f01a2b65"
+          },
+          "type": "search",
+          "userId": {
+            "$oid": "6a0c8b20b7e4c1a2f01a2b00"
+          },
+          "props": {
+            "path": "/cart",
+            "ua": "ios"
+          },
+          "ts": {
+            "$date": "2026-06-11T06:17:18.494Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b86b7e4c1a2f01a2b66"
+          },
+          "type": "search",
+          "userId": {
+            "$oid": "6a0c8b30b7e4c1a2f01a2b10"
+          },
+          "props": {
+            "path": "/p/aurora-65",
+            "ua": "android"
+          },
+          "ts": {
+            "$date": "2026-06-17T12:31:48.513Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b87b7e4c1a2f01a2b67"
+          },
+          "type": "page_view",
+          "userId": {
+            "$oid": "6a0c8b20b7e4c1a2f01a2b00"
+          },
+          "props": {
+            "path": "/p/aurora-65",
+            "ua": "mac"
+          },
+          "ts": {
+            "$date": "2026-06-18T09:33:11.951Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b88b7e4c1a2f01a2b68"
+          },
+          "type": "add_to_cart",
+          "userId": {
+            "$oid": "6a0c8b23b7e4c1a2f01a2b03"
+          },
+          "props": {
+            "path": "/",
+            "ua": "android"
+          },
+          "ts": {
+            "$date": "2026-06-10T06:16:36.980Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b89b7e4c1a2f01a2b69"
+          },
+          "type": "checkout",
+          "userId": {
+            "$oid": "6a0c8b21b7e4c1a2f01a2b01"
+          },
+          "props": {
+            "path": "/cart",
+            "ua": "ios"
+          },
+          "ts": {
+            "$date": "2026-06-15T04:11:17.011Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b8ab7e4c1a2f01a2b6a"
+          },
+          "type": "page_view",
+          "userId": {
+            "$oid": "6a0c8b20b7e4c1a2f01a2b00"
+          },
+          "props": {
+            "path": "/checkout",
+            "ua": "android"
+          },
+          "ts": {
+            "$date": "2026-06-17T03:58:32.256Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b8bb7e4c1a2f01a2b6b"
+          },
+          "type": "add_to_cart",
+          "userId": {
+            "$oid": "6a0c8b2fb7e4c1a2f01a2b0f"
+          },
+          "props": {
+            "path": "/search",
+            "ua": "ios"
+          },
+          "ts": {
+            "$date": "2026-06-07T07:53:33.343Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b8cb7e4c1a2f01a2b6c"
+          },
+          "type": "page_view",
+          "userId": {
+            "$oid": "6a0c8b37b7e4c1a2f01a2b17"
+          },
+          "props": {
+            "path": "/",
+            "ua": "mac"
+          },
+          "ts": {
+            "$date": "2026-06-12T07:22:51.830Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b8db7e4c1a2f01a2b6d"
+          },
+          "type": "search",
+          "userId": {
+            "$oid": "6a0c8b25b7e4c1a2f01a2b05"
+          },
+          "props": {
+            "path": "/checkout",
+            "ua": "ios"
+          },
+          "ts": {
+            "$date": "2026-06-18T10:03:30.180Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b8eb7e4c1a2f01a2b6e"
+          },
+          "type": "checkout",
+          "userId": {
+            "$oid": "6a0c8b29b7e4c1a2f01a2b09"
+          },
+          "props": {
+            "path": "/checkout",
+            "ua": "android"
+          },
+          "ts": {
+            "$date": "2026-06-09T15:07:19.324Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b8fb7e4c1a2f01a2b6f"
+          },
+          "type": "login",
+          "userId": {
+            "$oid": "6a0c8b2ab7e4c1a2f01a2b0a"
+          },
+          "props": {
+            "path": "/search",
+            "ua": "mac"
+          },
+          "ts": {
+            "$date": "2026-06-05T12:16:46.034Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b90b7e4c1a2f01a2b70"
+          },
+          "type": "signup",
+          "userId": {
+            "$oid": "6a0c8b34b7e4c1a2f01a2b14"
+          },
+          "props": {
+            "path": "/p/aurora-65",
+            "ua": "android"
+          },
+          "ts": {
+            "$date": "2026-06-09T17:27:07.955Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b91b7e4c1a2f01a2b71"
+          },
+          "type": "page_view",
+          "userId": {
+            "$oid": "6a0c8b21b7e4c1a2f01a2b01"
+          },
+          "props": {
+            "path": "/p/aurora-65",
+            "ua": "android"
+          },
+          "ts": {
+            "$date": "2026-06-14T06:00:29.163Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b92b7e4c1a2f01a2b72"
+          },
+          "type": "signup",
+          "userId": {
+            "$oid": "6a0c8b37b7e4c1a2f01a2b17"
+          },
+          "props": {
+            "path": "/checkout",
+            "ua": "mac"
+          },
+          "ts": {
+            "$date": "2026-06-06T11:08:32.442Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b93b7e4c1a2f01a2b73"
+          },
+          "type": "page_view",
+          "userId": null,
+          "props": {
+            "path": "/cart",
+            "ua": "android"
+          },
+          "ts": {
+            "$date": "2026-06-14T10:29:13.811Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b94b7e4c1a2f01a2b74"
+          },
+          "type": "login",
+          "userId": {
+            "$oid": "6a0c8b37b7e4c1a2f01a2b17"
+          },
+          "props": {
+            "path": "/cart",
+            "ua": "win"
+          },
+          "ts": {
+            "$date": "2026-06-05T20:01:51.746Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b95b7e4c1a2f01a2b75"
+          },
+          "type": "signup",
+          "userId": {
+            "$oid": "6a0c8b23b7e4c1a2f01a2b03"
+          },
+          "props": {
+            "path": "/search",
+            "ua": "mac"
+          },
+          "ts": {
+            "$date": "2026-06-14T01:01:27.477Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b96b7e4c1a2f01a2b76"
+          },
+          "type": "add_to_cart",
+          "userId": {
+            "$oid": "6a0c8b26b7e4c1a2f01a2b06"
+          },
+          "props": {
+            "path": "/p/aurora-65",
+            "ua": "ios"
+          },
+          "ts": {
+            "$date": "2026-06-05T02:49:39.230Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b97b7e4c1a2f01a2b77"
+          },
+          "type": "checkout",
+          "userId": {
+            "$oid": "6a0c8b36b7e4c1a2f01a2b16"
+          },
+          "props": {
+            "path": "/search",
+            "ua": "mac"
+          },
+          "ts": {
+            "$date": "2026-06-11T14:33:21.093Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b98b7e4c1a2f01a2b78"
+          },
+          "type": "page_view",
+          "userId": {
+            "$oid": "6a0c8b36b7e4c1a2f01a2b16"
+          },
+          "props": {
+            "path": "/checkout",
+            "ua": "ios"
+          },
+          "ts": {
+            "$date": "2026-06-17T05:25:48.254Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b99b7e4c1a2f01a2b79"
+          },
+          "type": "page_view",
+          "userId": {
+            "$oid": "6a0c8b2db7e4c1a2f01a2b0d"
+          },
+          "props": {
+            "path": "/",
+            "ua": "win"
+          },
+          "ts": {
+            "$date": "2026-06-17T06:53:33.354Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b9ab7e4c1a2f01a2b7a"
+          },
+          "type": "page_view",
+          "userId": {
+            "$oid": "6a0c8b31b7e4c1a2f01a2b11"
+          },
+          "props": {
+            "path": "/",
+            "ua": "win"
+          },
+          "ts": {
+            "$date": "2026-06-09T06:41:27.335Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b9bb7e4c1a2f01a2b7b"
+          },
+          "type": "page_view",
+          "userId": {
+            "$oid": "6a0c8b30b7e4c1a2f01a2b10"
+          },
+          "props": {
+            "path": "/cart",
+            "ua": "win"
+          },
+          "ts": {
+            "$date": "2026-06-16T22:29:53.516Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b9cb7e4c1a2f01a2b7c"
+          },
+          "type": "checkout",
+          "userId": null,
+          "props": {
+            "path": "/",
+            "ua": "mac"
+          },
+          "ts": {
+            "$date": "2026-06-16T22:43:48.145Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b9db7e4c1a2f01a2b7d"
+          },
+          "type": "page_view",
+          "userId": null,
+          "props": {
+            "path": "/p/aurora-65",
+            "ua": "ios"
+          },
+          "ts": {
+            "$date": "2026-06-04T03:50:51.946Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b9eb7e4c1a2f01a2b7e"
+          },
+          "type": "checkout",
+          "userId": {
+            "$oid": "6a0c8b34b7e4c1a2f01a2b14"
+          },
+          "props": {
+            "path": "/search",
+            "ua": "android"
+          },
+          "ts": {
+            "$date": "2026-06-18T08:52:26.329Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8b9fb7e4c1a2f01a2b7f"
+          },
+          "type": "login",
+          "userId": {
+            "$oid": "6a0c8b29b7e4c1a2f01a2b09"
+          },
+          "props": {
+            "path": "/search",
+            "ua": "ios"
+          },
+          "ts": {
+            "$date": "2026-06-12T08:16:06.587Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8ba0b7e4c1a2f01a2b80"
+          },
+          "type": "checkout",
+          "userId": null,
+          "props": {
+            "path": "/search",
+            "ua": "mac"
+          },
+          "ts": {
+            "$date": "2026-06-03T15:14:04.151Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8ba1b7e4c1a2f01a2b81"
+          },
+          "type": "signup",
+          "userId": {
+            "$oid": "6a0c8b31b7e4c1a2f01a2b11"
+          },
+          "props": {
+            "path": "/",
+            "ua": "android"
+          },
+          "ts": {
+            "$date": "2026-06-04T11:21:51.048Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8ba2b7e4c1a2f01a2b82"
+          },
+          "type": "search",
+          "userId": {
+            "$oid": "6a0c8b33b7e4c1a2f01a2b13"
+          },
+          "props": {
+            "path": "/p/aurora-65",
+            "ua": "win"
+          },
+          "ts": {
+            "$date": "2026-06-11T13:52:10.347Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8ba3b7e4c1a2f01a2b83"
+          },
+          "type": "login",
+          "userId": null,
+          "props": {
+            "path": "/cart",
+            "ua": "win"
+          },
+          "ts": {
+            "$date": "2026-06-08T13:42:17.984Z"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "_id_",
+          "keys": {
+            "_id": 1
+          }
+        },
+        {
+          "name": "type_1_ts_-1",
+          "keys": {
+            "type": 1,
+            "ts": -1
+          }
+        },
+        {
+          "name": "userId_1",
+          "keys": {
+            "userId": 1
+          },
+          "sparse": true
+        }
+      ]
+    },
+    "sessions": {
+      "docs": [
+        {
+          "_id": {
+            "$oid": "6a0c8ba4b7e4c1a2f01a2b84"
+          },
+          "userId": null,
+          "device": "desktop",
+          "pages": 5,
+          "durationSec": 836,
+          "country": "NL",
+          "startedAt": {
+            "$date": "2026-06-12T07:00:20.175Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8ba5b7e4c1a2f01a2b85"
+          },
+          "userId": {
+            "$oid": "6a0c8b2bb7e4c1a2f01a2b0b"
+          },
+          "device": "tablet",
+          "pages": 18,
+          "durationSec": 3093,
+          "country": "BR",
+          "startedAt": {
+            "$date": "2026-06-07T04:24:29.913Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8ba6b7e4c1a2f01a2b86"
+          },
+          "userId": {
+            "$oid": "6a0c8b34b7e4c1a2f01a2b14"
+          },
+          "device": "tablet",
+          "pages": 10,
+          "durationSec": 1161,
+          "country": "DE",
+          "startedAt": {
+            "$date": "2026-06-09T23:18:28.514Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8ba7b7e4c1a2f01a2b87"
+          },
+          "userId": {
+            "$oid": "6a0c8b2eb7e4c1a2f01a2b0e"
+          },
+          "device": "tablet",
+          "pages": 11,
+          "durationSec": 1518,
+          "country": "NL",
+          "startedAt": {
+            "$date": "2026-06-04T19:08:12.139Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8ba8b7e4c1a2f01a2b88"
+          },
+          "userId": {
+            "$oid": "6a0c8b27b7e4c1a2f01a2b07"
+          },
+          "device": "tablet",
+          "pages": 18,
+          "durationSec": 3271,
+          "country": "GB",
+          "startedAt": {
+            "$date": "2026-06-13T18:09:34.015Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8ba9b7e4c1a2f01a2b89"
+          },
+          "userId": {
+            "$oid": "6a0c8b2cb7e4c1a2f01a2b0c"
+          },
+          "device": "tablet",
+          "pages": 18,
+          "durationSec": 2475,
+          "country": "NL",
+          "startedAt": {
+            "$date": "2026-06-11T08:06:50.692Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8baab7e4c1a2f01a2b8a"
+          },
+          "userId": null,
+          "device": "tablet",
+          "pages": 10,
+          "durationSec": 176,
+          "country": "JP",
+          "startedAt": {
+            "$date": "2026-06-04T13:38:17.369Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8babb7e4c1a2f01a2b8b"
+          },
+          "userId": {
+            "$oid": "6a0c8b2cb7e4c1a2f01a2b0c"
+          },
+          "device": "tablet",
+          "pages": 5,
+          "durationSec": 3183,
+          "country": "FR",
+          "startedAt": {
+            "$date": "2026-06-06T19:44:16.043Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8bacb7e4c1a2f01a2b8c"
+          },
+          "userId": {
+            "$oid": "6a0c8b2fb7e4c1a2f01a2b0f"
+          },
+          "device": "desktop",
+          "pages": 8,
+          "durationSec": 1956,
+          "country": "US",
+          "startedAt": {
+            "$date": "2026-06-17T04:12:08.594Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8badb7e4c1a2f01a2b8d"
+          },
+          "userId": {
+            "$oid": "6a0c8b20b7e4c1a2f01a2b00"
+          },
+          "device": "tablet",
+          "pages": 21,
+          "durationSec": 2465,
+          "country": "FR",
+          "startedAt": {
+            "$date": "2026-06-06T16:22:01.595Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8baeb7e4c1a2f01a2b8e"
+          },
+          "userId": {
+            "$oid": "6a0c8b37b7e4c1a2f01a2b17"
+          },
+          "device": "desktop",
+          "pages": 5,
+          "durationSec": 3205,
+          "country": "CA",
+          "startedAt": {
+            "$date": "2026-06-06T01:17:31.972Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8bafb7e4c1a2f01a2b8f"
+          },
+          "userId": null,
+          "device": "mobile",
+          "pages": 8,
+          "durationSec": 2846,
+          "country": "NL",
+          "startedAt": {
+            "$date": "2026-06-16T06:52:24.488Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8bb0b7e4c1a2f01a2b90"
+          },
+          "userId": null,
+          "device": "desktop",
+          "pages": 7,
+          "durationSec": 2066,
+          "country": "AU",
+          "startedAt": {
+            "$date": "2026-06-05T21:54:37.280Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8bb1b7e4c1a2f01a2b91"
+          },
+          "userId": {
+            "$oid": "6a0c8b25b7e4c1a2f01a2b05"
+          },
+          "device": "mobile",
+          "pages": 22,
+          "durationSec": 2447,
+          "country": "CA",
+          "startedAt": {
+            "$date": "2026-06-05T09:03:56.735Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8bb2b7e4c1a2f01a2b92"
+          },
+          "userId": {
+            "$oid": "6a0c8b28b7e4c1a2f01a2b08"
+          },
+          "device": "desktop",
+          "pages": 15,
+          "durationSec": 417,
+          "country": "GB",
+          "startedAt": {
+            "$date": "2026-06-16T11:25:31.953Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8bb3b7e4c1a2f01a2b93"
+          },
+          "userId": null,
+          "device": "tablet",
+          "pages": 5,
+          "durationSec": 75,
+          "country": "US",
+          "startedAt": {
+            "$date": "2026-06-16T07:35:09.726Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8bb4b7e4c1a2f01a2b94"
+          },
+          "userId": null,
+          "device": "tablet",
+          "pages": 7,
+          "durationSec": 972,
+          "country": "US",
+          "startedAt": {
+            "$date": "2026-06-10T19:36:59.661Z"
+          }
+        },
+        {
+          "_id": {
+            "$oid": "6a0c8bb5b7e4c1a2f01a2b95"
+          },
+          "userId": {
+            "$oid": "6a0c8b23b7e4c1a2f01a2b03"
+          },
+          "device": "tablet",
+          "pages": 4,
+          "durationSec": 2916,
+          "country": "FR",
+          "startedAt": {
+            "$date": "2026-06-04T03:00:47.729Z"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "_id_",
+          "keys": {
+            "_id": 1
+          }
+        },
+        {
+          "name": "startedAt_-1",
+          "keys": {
+            "startedAt": -1
+          }
+        },
+        {
+          "name": "country_1",
+          "keys": {
+            "country": 1
+          }
+        }
+      ]
+    }
+  }
+}

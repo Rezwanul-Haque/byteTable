@@ -1,0 +1,147 @@
+/* Tour caption bar: floats above the dock, glass like the rest of the shell. */
+
+/* Sits in the dock's slot (the dock slides away while a tour runs), so it
+   never covers the app window. Same height as the dock: one row. */
+.tour {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 50;
+  width: min(720px, calc(100vw - 48px));
+  height: calc(var(--demo-dock-h) - 14px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px 0 18px;
+  border-radius: 20px;
+  overflow: hidden;
+  color: #e8ebf0;
+  background:
+    linear-gradient(rgb(8 11 17 / 0.62), rgb(8 11 17 / 0.62)), var(--demo-wallpaper-gradient);
+  background-attachment: fixed;
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.16),
+    0 18px 50px rgb(0 0 0 / 0.5);
+  animation: tour-in 0.3s var(--demo-ease);
+}
+
+.tour-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.tour-meta {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: #5eead4;
+}
+
+.tour-caption {
+  font-size: 13px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tour-caption code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.tour-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tour-controls button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: rgb(232 235 240 / 0.8);
+}
+
+.tour-controls button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+
+.tour-controls button:disabled {
+  opacity: 0.35;
+}
+
+.tour-controls .tour-play {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #2dd4a7;
+  color: #06231b;
+}
+
+.tour-controls .tour-play:hover {
+  background: #4fe0b9;
+  color: #06231b;
+}
+
+.tour-controls .msym {
+  font-size: 20px;
+  --msym-fill: 1;
+}
+
+.tour-controls button:focus-visible {
+  outline: 2px solid #2dd4a7;
+  outline-offset: 2px;
+}
+
+/* Time left on the current feature. */
+.tour-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  background: #2dd4a7;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+.tour-progress.is-running {
+  animation: tour-progress linear forwards;
+}
+
+@keyframes tour-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Rises into the dock's slot as the dock drops away. */
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour {
+    animation: none;
+  }
+}

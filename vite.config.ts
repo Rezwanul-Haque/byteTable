@@ -43,6 +43,10 @@ export default defineConfig({
   // Vitest reads this file too. The suites are PURE LOGIC (`*.test.ts` next to
   // the module they cover) — no components, no DOM — so the default `node`
   // environment is right; a component test would have to opt into jsdom.
+  // SQLite fixture files are binary assets (the live demo's tests load
+  // `test-fixtures/byteshop.db?inline`).
+  assetsInclude: ["**/*.db"],
+
   test: {
     include: ["src/**/*.test.ts"],
   },

@@ -1,0 +1,142 @@
+// The demo's saved-connection registry: three fixed connections, one per engine
+// the demo runs. Opening one hands back the same `OpenResult` shape the Rust
+// `connection_open` command does, with a fixed handle id per engine.
+
+import type { OpenResult, SavedConnection } from "../../features/connections/api";
+import { mongoOpenResult, resetMongo } from "./mongo";
+import { openMysql, resetMysql } from "./mysql";
+import { redisOpenResult, resetRedis } from "./redis";
+import { openSqlite, resetSqlite, sqliteVersion } from "./sqlite";
+import { CONN_ID, desktopOnly, fail, HANDLE, type HandlerTable } from "./types";
+
+const CREATED = Date.UTC(2026, 0, 12);
+
+export const DEMO_CONNECTIONS: SavedConnection[] = [
+  {
+    id: CONN_ID.sqlite,
+    name: "ByteShop",
+    engine: "sqlite",
+    params: { engine: "sqlite", path: "~/demo/byteshop.db" },
+    env: "dev",
+    project: "ByteShop",
+    createdAt: CREATED,
+  },
+  {
+    id: CONN_ID.mysql,
+    name: "Billing",
+    engine: "mysql",
+    params: {
+      engine: "mysql",
+      host: "billing.byteshop.local",
+      port: 3306,
+      database: "billing",
+      user: "app",
+      tlsMode: "prefer",
+    },
+    env: "production",
+    project: "ByteShop",
+    createdAt: CREATED,
+  },
+  {
+    id: CONN_ID.redis,
+    name: "Cache",
+    engine: "redis",
+    params: {
+      engine: "redis",
+      host: "cache.byteshop.local",
+      port: 6379,
+      dbIndex: 0,
+      tlsMode: "disable",
+    },
+    env: "staging",
+    project: "ByteShop",
+    createdAt: CREATED,
+  },
+  {
+    id: CONN_ID.mongo,
+    name: "Catalog",
+    engine: "mongodb",
+    params: {
+      engine: "mongodb",
+      host: "catalog.byteshop.local",
+      port: 27017,
+      database: "byteshop",
+      tlsMode: "disable",
+    },
+    env: "production",
+    project: "ByteShop",
+    createdAt: CREATED,
+  },
+];
+
+/** Session read-only flags, keyed by handle id (the backend's "teeth"). */
+const readOnly = new Map<string, boolean>();
+
+export function isReadOnly(handleId: unknown): boolean {
+  return typeof handleId === "string" && readOnly.get(handleId) === true;
+}
+
+async function open(id: string | undefined, wantReadOnly: boolean): Promise<OpenResult> {
+  switch (id) {
+    case CONN_ID.sqlite: {
+      const d = await openSqlite();
+      readOnly.set(HANDLE.sqlite, wantReadOnly);
+      const tableCount = d.exec(
+        "select count(*) from sqlite_master where type = 'table' and name not like 'sqlite_%'",
+      )[0]?.values[0]?.[0];
+      return {
+        handleId: HANDLE.sqlite,
+        engineInfo: { engine: "sqlite", serverVersion: sqliteVersion() },
+        kind: "sql",
+        schemas: [
+          {
+            name: "main",
+            tableCount: typeof tableCount === "number" ? tableCount : null,
+            isSystem: false,
+          },
+        ],
+        readOnly: wantReadOnly,
+      };
+    }
+    case CONN_ID.mysql:
+      readOnly.set(HANDLE.mysql, wantReadOnly);
+      return openMysql(wantReadOnly);
+    case CONN_ID.redis:
+      readOnly.set(HANDLE.redis, wantReadOnly);
+      return redisOpenResult(wantReadOnly);
+    case CONN_ID.mongo:
+      readOnly.set(HANDLE.mongo, wantReadOnly);
+      return mongoOpenResult(wantReadOnly);
+    default:
+      return desktopOnly("Opening your own databases");
+  }
+}
+
+/** Put every backend back to its fixture state (menu bar "Reset demo"). */
+export function resetBackends(): void {
+  resetSqlite();
+  resetMysql();
+  resetRedis();
+  resetMongo();
+  readOnly.clear();
+}
+
+export const connectionHandlers: HandlerTable = {
+  connection_list: () => DEMO_CONNECTIONS,
+  connection_list_unsupported: () => [],
+  connection_open: (a) => open(a.id, a.readOnly === true),
+  connection_close: (a) => {
+    readOnly.delete(a.handleId);
+  },
+  connection_set_read_only: (a) => {
+    if (!readOnly.has(a.handleId)) fail("notFound", "Connection is not open.");
+    readOnly.set(a.handleId, a.readOnly === true);
+  },
+  connection_test: () => desktopOnly("Connecting to your own databases"),
+  connection_save: () => desktopOnly("Saving connections"),
+  connection_duplicate: () => desktopOnly("Saving connections"),
+  connection_delete: () => desktopOnly("Deleting connections"),
+  connection_bundle_export: () => desktopOnly("Exporting connections"),
+  connection_bundle_import: () => desktopOnly("Importing connections"),
+  connection_bundle_inspect: () => desktopOnly("Importing connections"),
+};

@@ -212,6 +212,19 @@ export function writeSession(connectionId: string, ui: WorkspaceUiState): void {
   writeAll(sessions);
 }
 
+/**
+ * Forget one connection's stored session, so its next open starts with no
+ * tabs. Used by the landing-page demo after it closes a workspace it opened
+ * for a "Show me" (sessionSync only writes connections that are still open,
+ * so closing alone leaves the earlier tab set on record).
+ */
+export function forgetSession(connectionId: string): void {
+  const sessions = readAll();
+  if (!(connectionId in sessions)) return;
+  delete sessions[connectionId];
+  writeAll(sessions);
+}
+
 /** Forget every stored session — used when the user turns the setting off. */
 export function clearSessions(): void {
   try {

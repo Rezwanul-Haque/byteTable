@@ -78,13 +78,12 @@ let latestCache: Promise<LatestRelease> | null = null;
  * The latest published release's version + changelog, for the About modal.
  * Read from the updater manifest by the backend, so it works whether or not
  * this build is behind. Cached for the session after the first success; a
- * failure is not cached, so reopening About retries. Rejects in plain-browser
- * dev (no Tauri shell).
+ * failure is not cached, so reopening About retries. In plain-browser dev
+ * (no Tauri shell) `invoke` itself rejects, so the modal shows its fallback;
+ * a host that answers `release_latest` (the landing page's demo) gets real
+ * notes.
  */
 export function latestRelease(): Promise<LatestRelease> {
-  if (!("__TAURI_INTERNALS__" in window)) {
-    return Promise.reject(new Error("no desktop shell"));
-  }
   if (!latestCache) {
     latestCache = invoke<LatestRelease>("release_latest").catch((err: unknown) => {
       latestCache = null;

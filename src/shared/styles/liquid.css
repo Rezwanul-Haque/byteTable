@@ -234,6 +234,22 @@
 [data-material="liquid"] .ddb-tabbar {
   background: rgba(255, 255, 255, 0.03);
   border-bottom-color: rgba(255, 255, 255, 0.07);
+  /* The pane's 18px corners clip whatever touches its edges. Inset the right
+     end so the last toolbar icon clears the curve. The left end stays flush:
+     the first tab's hover/active fill must reach the corner, as on the flat
+     themes, rather than leave a strip of bar beside it. */
+  padding-right: 10px;
+  /* Match the pane's top corners on the bar itself. Its glass layer (::before,
+     a backdrop-filter) is otherwise clipped only by the pane's rounded
+     overflow, and Chromium drops that clip for backdrop layers whenever an
+     ancestor of the app root is also rounded-clipped (a non-maximized
+     Windows/Linux window, or the landing page's demo window): the bar then
+     shows square top corners. */
+  border-radius: 18px 18px 0 0;
+}
+[data-material="liquid"] .tabbar::before,
+[data-material="liquid"] .ddb-tabbar::before {
+  border-radius: inherit;
 }
 
 /* ================= Content =================

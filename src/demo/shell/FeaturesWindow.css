@@ -1,0 +1,393 @@
+/* Features drawer: slides in from the desktop's left edge, over the app
+   window, with a margin below the menu bar and above the bottom edge. */
+
+:root {
+  --fw-w: 404px;
+}
+
+.fw {
+  position: absolute;
+  z-index: 45; /* above the window and the dock, below menu bar menus */
+  /* Floats a little below the menu bar and above the screen's bottom edge;
+     stays flush with the left edge it slides out from. */
+  top: calc(var(--demo-menubar-h) + 12px);
+  bottom: 12px;
+  left: 0;
+  width: var(--fw-w);
+  max-width: calc(100vw - 48px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 0 14px 14px 0;
+  overflow: hidden;
+  color: #e8ebf0;
+  /* The desktop's own gradient, pinned to the screen (fixed) so it lines up
+     with the wallpaper around the drawer, under a light veil for contrast. */
+  background:
+    linear-gradient(rgb(8 11 17 / 0.42), rgb(8 11 17 / 0.42)), var(--demo-wallpaper-gradient);
+  background-attachment: fixed;
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.14),
+    18px 0 60px rgb(0 0 0 / 0.45);
+  font-size: 13px;
+  user-select: none;
+  transform: translateX(calc(-100% - 24px));
+  visibility: hidden;
+  transition:
+    transform 0.32s var(--demo-ease),
+    visibility 0s linear 0.32s;
+}
+
+.fw.is-open {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.32s var(--demo-ease);
+}
+
+.fw-titlebar {
+  position: relative;
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 16px;
+}
+
+.fw-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fw-play {
+  margin-left: auto;
+  margin-right: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(45 212 167 / 0.16);
+  color: #5eead4;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.fw-play:hover {
+  background: rgb(45 212 167 / 0.26);
+}
+
+.fw-play .msym {
+  font-size: 18px;
+  --msym-fill: 1;
+}
+
+.fw-close {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: rgb(232 235 240 / 0.7);
+  cursor: default;
+}
+
+.fw-close:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: #e8ebf0;
+}
+
+.fw-close .msym {
+  font-size: 18px;
+}
+
+.fw-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 10px;
+  padding: 0 10px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.08);
+}
+
+.fw-search .msym {
+  font-size: 16px;
+  color: rgb(232 235 240 / 0.5);
+}
+
+.fw-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.fw-search input::placeholder {
+  color: rgb(232 235 240 / 0.45);
+}
+
+.fw-search:focus-within {
+  box-shadow: 0 0 0 2px rgb(45 212 167 / 0.6);
+}
+
+.fw-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  border-top: 0.5px solid rgb(255 255 255 / 0.08);
+}
+
+.fw-rail {
+  overflow-y: auto;
+  padding: 8px 6px;
+  border-right: 0.5px solid rgb(255 255 255 / 0.08);
+}
+
+.fw-rail-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: default;
+}
+
+.fw-rail-item:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+
+.fw-rail-item.is-active {
+  background: #2a8f74;
+}
+
+.fw-rail-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  color: #0b1016;
+}
+
+.fw-rail-icon .msym {
+  font-size: 14px;
+  --msym-fill: 1;
+}
+
+.fw-rail-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-pane {
+  overflow-y: auto;
+  padding: 12px 12px 16px;
+}
+
+.fw-pane-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 2px 2px 10px;
+}
+
+.fw-list {
+  list-style: none;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.04);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.07);
+}
+
+.fw-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+}
+
+.fw-item + .fw-item {
+  border-top: 0.5px solid rgb(255 255 255 / 0.07);
+}
+
+/* The feature whose Show me ran last: an accent edge and a "Last shown" tag,
+   so it's easy to find again when the drawer reopens. */
+.fw-item.is-last {
+  border-radius: 10px;
+  background: rgb(45 212 167 / 0.08);
+  box-shadow: inset 2px 0 0 #2dd4a7;
+}
+
+.fw-item.is-last + .fw-item,
+.fw-item + .fw-item.is-last {
+  border-top-color: transparent;
+}
+
+.fw-item-last {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 3px;
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #2dd4a7;
+}
+
+.fw-item-last .msym {
+  font-size: 13px;
+}
+
+.fw-item-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+  font-size: 12.5px;
+  color: rgb(232 235 240 / 0.88);
+  user-select: text;
+}
+
+.fw-item-text code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.fw-item-group {
+  display: block;
+  font-size: 11px;
+  color: rgb(232 235 240 / 0.5);
+  margin-bottom: 1px;
+}
+
+.fw-item-error {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #fca5a5;
+}
+
+.fw-show {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 9px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(45 212 167 / 0.16);
+  color: #5eead4;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.fw-show .msym {
+  font-size: 16px;
+  --msym-fill: 1;
+}
+
+.fw-show:hover:not(:disabled) {
+  background: rgb(45 212 167 / 0.26);
+}
+
+/* While one feature opens, the others wait quietly (dimmed, no motion);
+   only the pressed one spins. */
+.fw-show:disabled:not(.is-opening) {
+  opacity: 0.45;
+}
+
+.fw-show.is-opening .msym {
+  animation: fw-spin 0.9s linear infinite;
+}
+
+.fw-tag {
+  flex: none;
+  margin-top: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: rgb(232 235 240 / 0.5);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.18);
+}
+
+.fw-empty {
+  padding: 10px 2px;
+  color: rgb(232 235 240 / 0.65);
+}
+
+.fw-empty a {
+  color: #5eead4;
+}
+
+.fw-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-top: 0.5px solid rgb(255 255 255 / 0.08);
+  font-size: 11.5px;
+  color: rgb(232 235 240 / 0.6);
+}
+
+.fw-foot-hint {
+  color: rgb(232 235 240 / 0.45);
+}
+
+.fw-foot button {
+  border: 0;
+  font: inherit;
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #2dd4a7;
+  color: #06231b;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.fw :focus-visible {
+  outline: 2px solid #2dd4a7;
+  outline-offset: 2px;
+}
+
+@keyframes fw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fw,
+  .fw.is-open {
+    transition: none;
+  }
+  .fw-show.is-opening .msym {
+    animation: none;
+  }
+}

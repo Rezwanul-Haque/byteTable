@@ -278,6 +278,17 @@
   gap: 7px;
 }
 
+/* What a positional `?` stands for (`action`, `limit`), read off the SQL. */
+.qp-declare-for {
+  width: 72px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .qp-declare-hint {
   font-size: 9.5px;
   color: var(--text-faint);

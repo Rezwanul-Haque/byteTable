@@ -25,6 +25,7 @@ import { Modal, ModalActions, ModalTitle } from "../../../shared/ui/Modal";
 import { Select, type SelectOption } from "../../../shared/ui/Select";
 import {
   applyParams,
+  effectiveKind,
   effectiveValues,
   findDef,
   kindNeedsValue,
@@ -95,7 +96,7 @@ function ParamValueInput({
   inputRef?: React.Ref<HTMLInputElement>;
 }) {
   const t = useT();
-  const kind = def?.kind ?? "text";
+  const kind = effectiveKind(param, def ? [def] : []);
   const ariaLabel = t("ws.params.valueFor", { name: paramToken(param) });
 
   if (!kindNeedsValue(kind)) {
@@ -144,7 +145,7 @@ function ParamValueInput({
         type={kind === "date" ? "date" : "text"}
         inputMode={kind === "number" ? "decimal" : undefined}
         value={value}
-        placeholder={t("ws.params.value")}
+        placeholder={param.hint ? `${param.hint}…` : t("ws.params.value")}
         aria-label={ariaLabel}
         aria-invalid={invalid}
         spellCheck={false}
@@ -197,6 +198,7 @@ export function ParamBar({
   sql,
   onChange,
   onDefsChange,
+  onRun,
 }: {
   params: DetectedParam[];
   defs: ParamDef[];
@@ -206,6 +208,8 @@ export function ParamBar({
   sql: string;
   onChange: (values: Record<string, string>) => void;
   onDefsChange: (defs: ParamDef[]) => void;
+  /** ⌘↵ / Ctrl↵ from any control in the bar — the editor's run shortcut. */
+  onRun?: () => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(true);
@@ -220,7 +224,20 @@ export function ParamBar({
   if (params.length === 0) return null;
 
   return (
-    <div className="qp-bar" role="group" aria-label={t("ws.params.bar")}>
+    <div
+      className="qp-bar"
+      role="group"
+      aria-label={t("ws.params.bar")}
+      onKeyDown={(e) => {
+        // Filling in a value and pressing ⌘↵ must run, as it does in the editor —
+        // focus sitting in the bar instead of the editor is no reason to differ.
+        if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+        if (!onRun) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onRun();
+      }}
+    >
       <div className="qp-bar-head">
         <button
           type="button"
@@ -408,6 +425,9 @@ function ParamDeclare({
 
   const patch = (name: string, change: Partial<ParamDef>) =>
     onChange(mergeDefs(defs, name, change));
+  // The hint column is fixed-width so the kind selects line up; it is only
+  // reserved when some row has a hint to show.
+  const anyHint = params.some((p) => p.hint);
 
   return (
     <div className="qp-declare">
@@ -417,12 +437,17 @@ function ParamDeclare({
       </div>
       {params.map((param) => {
         const def = findDef(defs, param.name);
-        const kind = def?.kind ?? "text";
+        const kind = effectiveKind(param, defs);
         const token = paramToken(param);
         return (
           <div className="qp-declare-row" key={paramKey(param)}>
             <div className="qp-declare-head">
               <span className="qp-token">{token}</span>
+              {anyHint ? (
+                <span className="qp-declare-for" title={param.hint}>
+                  {param.hint}
+                </span>
+              ) : null}
               <Select
                 value={kind}
                 options={kindOptions}

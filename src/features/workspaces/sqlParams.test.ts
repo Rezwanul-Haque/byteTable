@@ -10,6 +10,7 @@ import {
   applyParams,
   defsToStore,
   detectParams,
+  effectiveKind,
   effectiveValues,
   mergeDefs,
   missingParams,
@@ -70,8 +71,8 @@ describe("scanParams", () => {
   it("numbers positional placeholders in order, never collapsing them", () => {
     const found = detectParams("WHERE a = ? AND b = ?", "mysql");
     expect(found).toEqual([
-      { name: "1", positional: true, count: 1 },
-      { name: "2", positional: true, count: 1 },
+      { name: "1", positional: true, count: 1, hint: "a" },
+      { name: "2", positional: true, count: 1, hint: "b" },
     ]);
   });
 
@@ -243,6 +244,36 @@ describe("applyParams", () => {
     expect(out).toBe("SELECT 'aaaaaaaa', 'bbbbbbbb', 'cccccccc'");
   });
 
+  it("renders an undeclared parameter bare where only a number is valid", () => {
+    expect(applyParams("SELECT * FROM t WHERE c LIMIT ?;", { "1": "10" }, [], "mysql")).toBe(
+      "SELECT * FROM t WHERE c LIMIT 10;",
+    );
+    expect(
+      applyParams("SELECT * FROM t LIMIT :n OFFSET :o", { n: "10", o: "20" }, [], "sqlite"),
+    ).toBe("SELECT * FROM t LIMIT 10 OFFSET 20");
+    expect(applyParams("SELECT * FROM t LIMIT 5, ?", { "1": "10" }, [], "mysql")).toBe(
+      "SELECT * FROM t LIMIT 5, 10",
+    );
+    expect(applyParams("SELECT TOP (?) * FROM t", { "1": "3" }, [], "mssql")).toBe(
+      "SELECT TOP (3) * FROM t",
+    );
+    expect(
+      applyParams("SELECT * FROM t FETCH FIRST :n ROWS ONLY", { n: "3" }, [], "postgres"),
+    ).toBe("SELECT * FROM t FETCH FIRST 3 ROWS ONLY");
+  });
+
+  it("still quotes a non-numeric value, and a declared kind beats the slot", () => {
+    expect(applyParams("SELECT 1 LIMIT ?", { "1": "ten" }, [], "mysql")).toBe(
+      "SELECT 1 LIMIT 'ten'",
+    );
+    expect(
+      applyParams("SELECT 1 LIMIT :n", { n: "10" }, [{ name: "n", kind: "text" }], "mysql"),
+    ).toBe("SELECT 1 LIMIT '10'");
+    expect(applyParams("WHERE a = ? LIMIT ?", { "1": "10", "2": "5" }, [], "mysql")).toBe(
+      "WHERE a = '10' LIMIT 5",
+    );
+  });
+
   it("builds a usable IN list", () => {
     const out = applyParams(
       "SELECT * FROM orders WHERE status IN (:statuses)",
@@ -397,5 +428,61 @@ describe("valuesToStore", () => {
 
   it("ignores values for parameters the query no longer has", () => {
     expect(valuesToStore(detected, [], { a: "x", removed: "stale" })).toEqual({ a: "x" });
+  });
+});
+
+describe("positional hints", () => {
+  const hints = (sql: string) => detectParams(sql, "mysql").map((p) => p.hint);
+
+  it("names a ? after the column it is compared with", () => {
+    expect(hints("SELECT * FROM t WHERE t.status = ? AND `Total` >= ? AND name LIKE ?")).toEqual([
+      "status",
+      "Total",
+      "name",
+    ]);
+  });
+
+  it("names every item of an IN list and both BETWEEN bounds", () => {
+    expect(hints("WHERE action IN (?, ?) AND at BETWEEN ? AND ?")).toEqual([
+      "action",
+      "action",
+      "at",
+      "at",
+    ]);
+  });
+
+  it("names a ? in a numeric clause by the clause", () => {
+    expect(hints("SELECT * FROM t LIMIT ? OFFSET ?")).toEqual(["limit", "offset"]);
+  });
+
+  it("maps INSERT values to their columns", () => {
+    expect(hints("INSERT INTO t (id, [name], note) VALUES (?, ?, ?)")).toEqual([
+      "id",
+      "name",
+      "note",
+    ]);
+  });
+
+  it("leaves a ? with no recognisable context unhinted", () => {
+    expect(hints("SELECT ?")).toEqual([undefined]);
+    expect(detectParams("WHERE a = :x", "mysql")[0]!.hint).toBeUndefined();
+  });
+});
+
+describe("effectiveKind", () => {
+  it("is number for a parameter used only in numeric slots", () => {
+    const [where, limit] = detectParams("WHERE a = ? LIMIT ?", "mysql");
+    expect(effectiveKind(where!, [])).toBe("text");
+    expect(effectiveKind(limit!, [])).toBe("number");
+  });
+
+  it("is text when a named parameter is also used outside a numeric slot", () => {
+    const [n] = detectParams("SELECT :n LIMIT :n", "mysql");
+    expect(effectiveKind(n!, [])).toBe("text");
+  });
+
+  it("prefers a declared kind", () => {
+    const [limit] = detectParams("SELECT 1 LIMIT :n", "mysql");
+    expect(effectiveKind(limit!, [{ name: "n", kind: "raw" }])).toBe("raw");
   });
 });

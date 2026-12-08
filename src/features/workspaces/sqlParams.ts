@@ -97,6 +97,18 @@ export interface DetectedParam {
   positional: boolean;
   /** How many placeholders in the buffer refer to this name. */
   count: number;
+  /**
+   * For a positional `?`, what it stands for as read from the SQL around it
+   * (`action` in `action IN (?, ?)`, `limit` in `LIMIT ?`), so the prompt can
+   * say more than a bare `?`. Absent when nothing recognisable precedes it.
+   */
+  hint?: string;
+  /**
+   * True when every occurrence sits where only a number is valid (`LIMIT ?`),
+   * so an undeclared kind means `number` rather than `text` — see
+   * `inNumericSlot`.
+   */
+  numeric?: boolean;
 }
 
 const NAME_START = /[A-Za-z_]/;
@@ -200,17 +212,83 @@ export function detectParams(sql: string, engine: Engine): DetectedParam[] {
     const at = index.get(key);
     if (at === undefined) {
       index.set(key, out.length);
-      out.push({ name: ref.name, positional: ref.positional, count: 1 });
+      const hint = ref.positional ? positionalHint(sql, ref.from) : undefined;
+      out.push({
+        name: ref.name,
+        positional: ref.positional,
+        count: 1,
+        ...(hint ? { hint } : {}),
+        ...(inNumericSlot(sql, ref.from) ? { numeric: true } : {}),
+      });
     } else {
-      out[at]!.count++;
+      const param = out[at]!;
+      param.count++;
+      if (param.numeric && !inNumericSlot(sql, ref.from)) delete param.numeric;
     }
   }
   return out;
 }
 
+// An identifier as written, optionally qualified and quoted (`t.action`,
+// `"Action"`, `[action]`, `` `action` ``).
+const IDENT = String.raw`((?:[\w$]+|"[^"]+"|\x60[^\x60]+\x60|\[[^\]]+\])(?:\.(?:[\w$]+|"[^"]+"|\x60[^\x60]+\x60|\[[^\]]+\]))*)`;
+
+// Context patterns, tried in order against the text just before a `?`. Each
+// captures the column (or clause) the placeholder belongs to.
+const HINT_BEFORE: RegExp[] = [
+  // `LIMIT ?`, `OFFSET ?`, `TOP (?)`, `FETCH FIRST ?`
+  /\b(LIMIT|OFFSET|TOP|FETCH\s+(?:FIRST|NEXT))\s*\(?\s*$/i,
+  // `col IN (?, ?)` — any item of the list
+  new RegExp(IDENT + String.raw`\s+(?:NOT\s+)?IN\s*\([^()]*$`, "i"),
+  // `col BETWEEN ? AND ?` — either bound
+  new RegExp(IDENT + String.raw`\s+(?:NOT\s+)?BETWEEN\s+(?:\S+\s+AND\s+)?$`, "i"),
+  // `col = ?`, `col >= ?`, `col LIKE ?`, `SET col = ?`
+  new RegExp(IDENT + String.raw`\s*(?:=|<>|!=|<=|>=|<|>|(?:NOT\s+)?I?LIKE\b)\s*$`, "i"),
+];
+
+const INSERT_BEFORE = /\bINSERT\s+INTO\s+\S+\s*\(([^()]*)\)\s*VALUES\s*\(([^()]*)$/i;
+
+/** An identifier's last segment without its quotes: `t."Action"` → `Action`. */
+function bareIdent(ident: string): string {
+  const last = ident.split(".").pop() ?? ident;
+  return last.replace(/^["`[]|["`\]]$/g, "");
+}
+
+/**
+ * What the positional `?` at `from` stands for, read off the SQL just before it.
+ * A best-effort label for the prompt only — it never changes what runs.
+ */
+export function positionalHint(sql: string, from: number): string | undefined {
+  const before = sql.slice(Math.max(0, from - 200), from);
+  const insert = INSERT_BEFORE.exec(before);
+  if (insert) {
+    const columns = insert[1]!.split(",").map((c) => c.trim());
+    const index = insert[2]!.split(",").length - 1;
+    const column = columns[index];
+    return column ? bareIdent(column) : undefined;
+  }
+  for (const re of HINT_BEFORE) {
+    const m = re.exec(before);
+    if (!m) continue;
+    const word = m[1]!;
+    if (re === HINT_BEFORE[0]) return word.replace(/\s+/g, " ").toLowerCase();
+    return bareIdent(word);
+  }
+  return undefined;
+}
+
 /** The definition for `name`, or undefined. */
 export function findDef(defs: ParamDef[], name: string): ParamDef | undefined {
   return defs.find((d) => d.name === name);
+}
+
+/**
+ * The kind a detected parameter runs as: its declared kind, else `number` when
+ * it only appears in numeric slots, else `text`. What the UI shows, so the
+ * inputs agree with what `applyParams` will render.
+ */
+export function effectiveKind(param: DetectedParam, defs: ParamDef[]): ParamKind {
+  return findDef(defs, param.name)?.kind ?? (param.numeric ? "number" : DEFAULT_PARAM_KIND);
 }
 
 /** The kind declared for `name`, defaulting to `text`. */
@@ -401,6 +479,29 @@ export function renderParam(raw: string, kind: ParamKind, engine: Engine): strin
   }
 }
 
+// Slots where SQL accepts only a numeric literal, matched against the text
+// immediately before a placeholder: `LIMIT ?`, `OFFSET ?`, `TOP ?` / `TOP (?)`,
+// `FETCH FIRST|NEXT ?`, and the second operand of MySQL's `LIMIT 5, ?`.
+const NUMERIC_SLOT_BEFORE = [
+  /\b(?:LIMIT|OFFSET|TOP)\s*\(?\s*$/i,
+  /\bFETCH\s+(?:FIRST|NEXT)\s*$/i,
+  /\bLIMIT\s+(?:\d+|\?|:\w+|\$\{\w+\})\s*,\s*$/i,
+];
+
+/**
+ * Whether the placeholder starting at `from` sits where only a number is valid.
+ *
+ * An undeclared parameter defaults to `text`, which quotes it — and `LIMIT '10'`
+ * is a syntax error on MySQL and SQLite. In these slots a quoted value can never
+ * be right, so an undeclared parameter renders as a `number` instead. A value
+ * that is not numeric still falls back to a quoted literal, so the engine
+ * reports the real error. An explicitly declared kind always wins.
+ */
+export function inNumericSlot(sql: string, from: number): boolean {
+  const before = sql.slice(Math.max(0, from - 64), from);
+  return NUMERIC_SLOT_BEFORE.some((re) => re.test(before));
+}
+
 /**
  * `sql` with every placeholder replaced by its resolved literal.
  *
@@ -426,7 +527,8 @@ export function applyParams(
   let out = sql;
   for (let k = refs.length - 1; k >= 0; k--) {
     const ref = refs[k]!;
-    const kind = kindOf(defs, ref.name);
+    const declared = findDef(defs, ref.name)?.kind;
+    const kind = declared ?? (inNumericSlot(sql, ref.from) ? "number" : DEFAULT_PARAM_KIND);
     const entered = values[ref.name];
     const raw =
       entered !== undefined && entered !== "" ? entered : (findDef(defs, ref.name)?.default ?? "");

@@ -1246,6 +1246,7 @@ export function SqlEditorTab({ workspace, tab }: { workspace: Workspace; tab: Sq
           sql={text}
           onChange={(values) => setSqlParams(tab.id, values)}
           onDefsChange={(defs) => setSqlParamDefs(tab.id, defs)}
+          onRun={() => run(editorRef.current?.pickStatement())}
         />
       ) : null}
 

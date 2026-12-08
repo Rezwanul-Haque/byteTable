@@ -1,7 +1,7 @@
 // State for the Features drawer, which slides in from the desktop's left edge
 // over the app window. Same tiny external-store shape as windowState.ts.
 //
-// - "pinned": opened from the dock (or on a first visit); stays until closed.
+// - "pinned": opened from the dock or the menu bar; stays until closed.
 // - "peek": opened by moving the pointer to the left screen edge; closes again
 //   when the pointer leaves the drawer.
 // - "closed".
@@ -10,17 +10,17 @@ export type FeaturesMode = "closed" | "peek" | "pinned";
 
 export interface FeaturesWindowState {
   mode: FeaturesMode;
+  /** Whether the drawer has been opened at all this visit — the menu bar's
+   *  Features button ripples until it has. */
+  everOpened: boolean;
 }
 
-/** Wide enough that a first visit opens the drawer straight away. */
-export const OPEN_ON_FIRST_VISIT = "(min-width: 1280px)";
-
-let state: FeaturesWindowState = { mode: "closed" };
+let state: FeaturesWindowState = { mode: "closed", everOpened: false };
 const listeners = new Set<() => void>();
 
 function set(mode: FeaturesMode): void {
   if (state.mode === mode) return;
-  state = { mode };
+  state = { mode, everOpened: state.everOpened || mode !== "closed" };
   for (const fn of listeners) fn();
 }
 

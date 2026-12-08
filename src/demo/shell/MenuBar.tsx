@@ -60,12 +60,19 @@ const TRAY = "tray";
 
 /** Toggles the Features drawer, like the dock icon (works maximized too). */
 function FeaturesButton() {
-  const { mode } = useSyncExternalStore(subscribeFeaturesWindow, getFeaturesWindow);
+  const { mode, everOpened } = useSyncExternalStore(subscribeFeaturesWindow, getFeaturesWindow);
   const open = mode !== "closed";
+  // Ripples to draw the first click, and stops for good once the drawer has
+  // been opened any way at all (this button, the dock, the screen edge).
+  const beckon = !everOpened;
   return (
     <button
       type="button"
-      className={"demo-menu-title demo-menubar-features" + (open ? " is-open" : "")}
+      className={
+        "demo-menu-title demo-menubar-features" +
+        (open ? " is-open" : "") +
+        (beckon ? " is-beckoning" : "")
+      }
       aria-expanded={open}
       onClick={toggleFeatures}
     >

@@ -107,6 +107,49 @@
   font-size: 15px;
 }
 
+/* Until the drawer has been opened once: two staggered accent rings expand out
+   of the button, so a first-time visitor finds the feature list. */
+.demo-menubar-features {
+  position: relative;
+}
+
+.demo-menubar-features.is-beckoning {
+  background: rgb(45 212 167 / 0.18);
+  color: #c9fbec;
+}
+
+.demo-menubar-features.is-beckoning::before,
+.demo-menubar-features.is-beckoning::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 0 rgb(45 212 167 / 0.7);
+  pointer-events: none;
+  animation: demo-features-ripple 2.4s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
+.demo-menubar-features.is-beckoning::after {
+  animation-delay: 1.2s;
+}
+
+@keyframes demo-features-ripple {
+  0% {
+    box-shadow: 0 0 0 0 rgb(45 212 167 / 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgb(45 212 167 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-menubar-features.is-beckoning::before,
+  .demo-menubar-features.is-beckoning::after {
+    animation: none;
+    box-shadow: 0 0 0 1.5px rgb(45 212 167 / 0.7);
+  }
+}
+
 .demo-menubar-spacer {
   flex: 1;
 }

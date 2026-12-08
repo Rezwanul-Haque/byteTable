@@ -58,6 +58,47 @@
   background: linear-gradient(180deg, #3a3f4a, #1c1f26);
 }
 
+/* Features beckon: violet rings expanding out of the tile until the drawer has
+   been opened once. A child element, not the tile's own pseudo-elements —
+   ::before is its hover hit area and ::after its name tooltip. */
+.demo-dock-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.demo-dock-ripple::before,
+.demo-dock-ripple::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 0 rgb(139 124 246 / 0.75);
+  animation: demo-dock-ripple 2.4s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
+.demo-dock-ripple::after {
+  animation-delay: 1.2s;
+}
+
+@keyframes demo-dock-ripple {
+  0% {
+    box-shadow: 0 0 0 0 rgb(139 124 246 / 0.75);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgb(139 124 246 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-dock-ripple::before,
+  .demo-dock-ripple::after {
+    animation: none;
+    box-shadow: 0 0 0 2px rgb(139 124 246 / 0.75);
+  }
+}
+
 /* The coffee: the rail's amber cup on a dark roast tile. */
 .demo-dock-item.tone-coffee {
   color: #e2b340;

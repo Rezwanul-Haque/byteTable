@@ -6,12 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { BOOTED_EVENT } from "../bridge";
 import { takeQuitFlag } from "../reset";
 import { getWindowState, setWindowState, subscribeWindowState } from "../windowState";
-import {
-  getFeaturesWindow,
-  OPEN_ON_FIRST_VISIT,
-  openFeatures,
-  subscribeFeaturesWindow,
-} from "../featuresWindow";
+import { getFeaturesWindow, openFeatures, subscribeFeaturesWindow } from "../featuresWindow";
 import { AppWindow } from "./AppWindow";
 import { DesktopIcons } from "./DesktopIcons";
 import { Dock } from "./Dock";
@@ -42,10 +37,9 @@ export function Desktop() {
     let timer: number | undefined;
     const launch = () => {
       timer = window.setTimeout(() => {
+        // The feature list stays shut so the app is the first impression; the
+        // menu bar's Features button ripples until the visitor opens it.
         setWindowState({ mode: "open" });
-        // First impression on a wide screen: the feature list is out. It goes
-        // away as soon as the visitor clicks into the app.
-        if (window.matchMedia(OPEN_ON_FIRST_VISIT).matches) openFeatures("pinned");
       }, LAUNCH_MS);
     };
     if (window.__demoBooted) launch();

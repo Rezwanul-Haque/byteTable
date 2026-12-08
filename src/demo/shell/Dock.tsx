@@ -47,6 +47,9 @@ export function Dock() {
           aria-expanded={features.mode !== "closed"}
           onClick={toggleFeatures}
         >
+          {/* Same cue as the menu bar's Features button: ripples until the
+              drawer has been opened once, by any route. */}
+          {!features.everOpened && <span className="demo-dock-ripple" aria-hidden />}
           <span className="msym" aria-hidden>
             checklist
           </span>

@@ -246,7 +246,16 @@ async fn race<T>(
     cancel: &CancellationToken,
     work: impl Future<Output = Result<T, AppError>>,
 ) -> Result<T, Stop> {
+    // A run cancelled before it starts must not touch the database at all.
+    if cancel.is_cancelled() {
+        return Err(Stop::Cancelled);
+    }
+    // `biased`: poll the cancel branch first. Unbiased, `select!` polls in
+    // random order, so when the work is ready on its first poll (an in-process
+    // SQLite query) it could win over a cancellation that was already there —
+    // the run reported a result instead of `cancelled`, intermittently.
     tokio::select! {
+        biased;
         _ = cancel.cancelled() => Err(Stop::Cancelled),
         r = tokio::time::timeout(STEP_TIMEOUT, work) => match r {
             Ok(Ok(v)) => Ok(v),

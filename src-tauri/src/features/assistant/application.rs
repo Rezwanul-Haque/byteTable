@@ -592,7 +592,10 @@ pub async fn send(
     match result {
         Err(e) => sink(StreamEvent::provider(e)),
         Ok(mut tokens) => loop {
+            // `biased`: a Stop that is already pending wins over a token that
+            // is ready in the same poll, instead of a random pick between them.
             tokio::select! {
+                biased;
                 _ = cancel.cancelled() => { sink(StreamEvent::Cancelled); break; }
                 item = tokens.next() => match item {
                     Some(Ok(text)) => sink(StreamEvent::Token { text }),

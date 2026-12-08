@@ -99,7 +99,11 @@ pub async fn notebook_query_run(
                 row_limit: MAX_CELL_ROWS,
                 schema,
             };
+            // `biased`: check the cancel first, so a cell cancelled before it
+            // starts never sends its query, and an in-process (SQLite) result
+            // ready on the first poll can't win over that cancellation at random.
             tokio::select! {
+                biased;
                 _ = token.cancelled() => Ok(CellRun { result: None, cancelled: true }),
                 r = conn.run_query(&sql, options) => r.map(|result| CellRun { result: Some(result), cancelled: false }),
             }

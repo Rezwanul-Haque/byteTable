@@ -301,7 +301,12 @@ export function SqlResultGrid({
   };
 
   // Row height tracks the live density token (--grid-row-h: 26/32), same as
-  // the browse grid, so SQL results match the rest of the app.
+  // the browse grid, so SQL results match the rest of the app. Settings sets the
+  // token as an INLINE style on <html> (settings/apply.ts), so the observer has
+  // to watch `style` — watching only `data-density` (the dev gallery's switch)
+  // missed a density change made while a result was open, leaving rows spaced
+  // at the old height while cells took the new one, and the selected cell's
+  // ring spilled across the neighbouring rows' lines.
   const [rowHeight, setRowHeight] = useState(FALLBACK_ROW_H);
   useLayoutEffect(() => {
     const read = () => {
@@ -311,7 +316,10 @@ export function SqlResultGrid({
     };
     read();
     const obs = new MutationObserver(read);
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-density"] });
+    obs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-density", "style"],
+    });
     return () => obs.disconnect();
   }, []);
 
@@ -325,6 +333,11 @@ export function SqlResultGrid({
     estimateSize: () => rowHeight,
     overscan: ROW_OVERSCAN,
   });
+  // Cached row sizes keep the old height until re-measured.
+  useEffect(() => {
+    rowVirtualizer.measure();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rowHeight]);
 
   // Measured px width per column (shared by the CSS grid tracks and the
   // horizontal virtualizer). Each = clamp(max(header intrinsic, widest sampled

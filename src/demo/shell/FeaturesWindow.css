@@ -12,7 +12,6 @@
      stays flush with the left edge it slides out from. */
   top: calc(var(--demo-menubar-h) + 12px);
   bottom: 12px;
-  left: 0;
   width: var(--fw-w);
   max-width: calc(100vw - 48px);
   display: flex;
@@ -30,17 +29,22 @@
     18px 0 60px rgb(0 0 0 / 0.45);
   font-size: 13px;
   user-select: none;
-  transform: translateX(calc(-100% - 24px));
+  /* Slides by animating `left`, NOT `transform`: a transformed element's
+     `background-attachment: fixed` falls back to `scroll`, so mid-slide the
+     wallpaper gradient was sized to this 404px box — its big teal glow crammed
+     in, bright — and snapped to the screen-aligned (dimmer) version the moment
+     the transform ended. With `left` the gradient stays fixed the whole way. */
+  left: calc(-1 * min(var(--fw-w), 100vw - 48px) - 24px);
   visibility: hidden;
   transition:
-    transform 0.32s var(--demo-ease),
+    left 0.32s var(--demo-ease),
     visibility 0s linear 0.32s;
 }
 
 .fw.is-open {
-  transform: none;
+  left: 0;
   visibility: visible;
-  transition: transform 0.32s var(--demo-ease);
+  transition: left 0.32s var(--demo-ease);
 }
 
 .fw-titlebar {

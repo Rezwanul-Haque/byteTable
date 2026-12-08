@@ -19,6 +19,8 @@ import type { DbObjectInfo, DbObjectKind, SortSpec } from "../../shared/api/engi
 import type { EditorOp } from "../structure/ops";
 import type { ParamDef } from "./sqlParams";
 import { t } from "../../shared/i18n";
+import { ENV_COLOR } from "../../shared/ui/envColors";
+import type { Env } from "../../shared/types";
 import type {
   DataFileRef,
   HistoryEntry,
@@ -80,6 +82,16 @@ export function withHistoryEntry(
  * The 8-color workspace palette — prototype data.js `workspaceColors`,
  * normative per spec §1 (--ws-1 … --ws-8 in tokens.css).
  */
+/**
+ * A connection's saved color when it is a deliberate pick, or undefined when it
+ * is just its env's default swatch (which every connection gets) or absent.
+ */
+export function customTileColor(color: string | undefined, env: Env): string | undefined {
+  if (!color) return undefined;
+  // `?.`: a registry written by an older build can hold an env outside `Env`.
+  return color.toLowerCase() === ENV_COLOR[env]?.toLowerCase() ? undefined : color;
+}
+
 export const WORKSPACE_COLORS = [
   "#2dd4a7",
   "#5aa7f5",
@@ -617,11 +629,15 @@ export const useWorkspacesStore = create<WorkspacesFeatureState>((set, get) => (
       const restored = useSettingsStore.getState().settings.restoreTabs
         ? readSession(connection.saved.id)
         : null;
-      // The connection's own color (m15 env picker) wins; otherwise cycle the
-      // 8-color palette. The cursor only advances when the palette is actually
-      // used, so a run of color-bearing connections doesn't skip palette slots
-      // for the un-colored ones interleaved with them.
-      const savedColor = connection.saved.color;
+      // Tiles cycle the 8-color palette so open workspaces are told apart at a
+      // glance. A connection's saved color only wins when the user picked a
+      // swatch OTHER than its env's default: the new-connection modal stores
+      // the env default on every connection, and honoring that painted every
+      // production tile the same red. The env color still marks env tags and
+      // sidebar bars, which read `saved.color` directly. The cursor only
+      // advances when the palette is used, so custom-colored connections don't
+      // skip palette slots for the ones interleaved with them.
+      const savedColor = customTileColor(connection.saved.color, connection.saved.env);
       const workspace: Workspace = {
         id: "ws-" + crypto.randomUUID(),
         ...connection,

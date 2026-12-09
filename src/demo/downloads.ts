@@ -2,10 +2,6 @@
 // files (.dmg, .exe, .deb, …) are not linked here; the dialog points to the
 // GitHub release page for those. Same commands as the v1 landing page's
 // download section. Pure data + helpers (no DOM), so it is unit-tested.
-//
-// Chocolatey is deliberately absent: the v1 page has it disabled while the
-// package clears moderation on the community repo. Add it to WINDOWS.commands
-// once `choco install bytetable` works.
 
 export type Os = "macos" | "windows" | "linux";
 
@@ -61,6 +57,11 @@ export const DOWNLOADS: Record<Os, OsDownloads> = {
         prompt: ">",
         command: `irm ${RAW}/install.ps1 | iex`,
         recommended: true,
+      },
+      {
+        label: "Chocolatey",
+        prompt: ">",
+        command: "choco install bytetable",
       },
     ],
   },

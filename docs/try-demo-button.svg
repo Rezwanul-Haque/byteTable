@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="50" viewBox="0 0 240 50" role="img" aria-label="Try the live demo">
+  <title>Try the live demo</title>
+  <!-- Same palette as the app icon (src-tauri/icon-source.svg): dark tile
+       gradient, a teal glow from the top, the bar mark. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#23262e"/>
+      <stop offset="1" stop-color="#16181d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0" r="0.9">
+      <stop offset="0" stop-color="#2dd4a7" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#2dd4a7" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- drop edge, so it reads as a raised button -->
+  <rect x="1" y="4" width="238" height="45" rx="13" fill="#0b0c0f"/>
+  <rect x="1" y="1" width="238" height="45" rx="13" fill="url(#tile)"/>
+  <rect x="1" y="1" width="238" height="45" rx="13" fill="url(#glow)"/>
+  <rect x="1.5" y="1.5" width="237" height="44" rx="12.5" fill="none" stroke="#2dd4a7" stroke-opacity="0.55"/>
+  <!-- the ByteTable bar mark -->
+  <g transform="translate(14,15.5)">
+    <rect x="0" y="0" width="8.5" height="4" rx="1.6" fill="#2dd4a7"/>
+    <rect x="10.5" y="0" width="7.5" height="4" rx="1.6" fill="#2dd4a7" opacity="0.45"/>
+    <rect x="0" y="6" width="18" height="4" rx="1.6" fill="#e3e6eb" opacity="0.55"/>
+    <rect x="0" y="12" width="11" height="4" rx="1.6" fill="#e3e6eb" opacity="0.35"/>
+    <rect x="13.5" y="12" width="4.5" height="4" rx="1.2" fill="#2dd4a7"/>
+  </g>
+  <text x="123" y="29.5" text-anchor="middle" fill="#e3e6eb" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="0.2">Try the live demo</text>
+  <!-- play -->
+  <path d="M213 16.5v14l11-7z" fill="#2dd4a7"/>
+</svg>

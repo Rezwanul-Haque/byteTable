@@ -4,6 +4,14 @@ A free, open-source, **local-first desktop database client** — a TablePlus / B
 like tool with first-class Linux, MacOS, Windows support, no pro tier, and no subscription. One window, Multiple workspace, ten engines:
 **SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense**. Many more engines to come.
 
+<p align="center">
+  <a href="https://rezwanul-haque.github.io/byteTable/v2/">
+    <img alt="Try the live demo" src="docs/try-demo-button.svg" width="240" height="50" />
+  </a>
+  <br />
+  <sub>ByteTable's interface running in your browser on sample databases. Nothing to install and no sign-up. It's best on a laptop or desktop.</sub>
+</p>
+
 ![ByteTable](docs/byteTable.png)
 ![Data Explorer](docs/data_explorer.png)
 
@@ -208,9 +216,11 @@ irm https://raw.githubusercontent.com/rezwanul-Haque/byteTable/main/install.ps1 
 
 Or grab the `.exe` from the [latest release](https://github.com/rezwanul-Haque/byteTable/releases/latest).
 
-<!-- Chocolatey install temporarily disabled while the package clears first-time
-     moderation on the community repo. Restore this once it's approved:
-     **Windows** — [Chocolatey](https://chocolatey.org): `choco install bytetable` -->
+Or with [Chocolatey](https://community.chocolatey.org/packages/bytetable):
+
+```powershell
+choco install bytetable
+```
 
 > Prefer not to pipe to a shell? Read [`install.sh`](install.sh) / [`install.ps1`](install.ps1)
 > first, or just download the installer for your OS from the releases page. The scripts need a

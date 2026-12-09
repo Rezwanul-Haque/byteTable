@@ -279,6 +279,16 @@
     .foot-links { margin-left:0; }
   }
   @media (prefers-reduced-motion:reduce){ .coffee .smoke{ animation:none; } .btn:hover{ transform:none; } }
+  /* Small-screen notice for the live demo button: a card that rises from the
+     bottom edge, polite rather than blocking — the page stays usable. */
+  .demo-note { position:fixed; left:12px; right:12px; bottom:12px; z-index:60; display:flex; gap:12px; align-items:flex-start; max-width:440px; margin:0 auto; padding:16px; background:var(--bg1); border:1px solid color-mix(in oklab,var(--accent) 35%, var(--border)); border-radius:14px; box-shadow:0 18px 50px rgb(0 0 0 / .5); animation:demo-note-in .22s ease-out; }
+  .demo-note[hidden] { display:none; }
+  .demo-note-ic { flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:color-mix(in oklab,var(--accent) 16%, var(--bg2)); color:var(--accent); font-size:20px; }
+  .demo-note-body b { display:block; font-size:15px; margin-bottom:4px; }
+  .demo-note-body p { color:var(--dim); font-size:13.5px; line-height:1.5; }
+  .demo-note-actions { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  @keyframes demo-note-in { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce){ .demo-note { animation:none; } }
 </style>
 <!-- Structured data for search engines: the app itself (rich result with price,
      OS and category) plus the site. softwareVersion is left out on purpose —
@@ -376,6 +386,7 @@
     <p class="sub">A fast, local-first GUI for SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse and Typesense. Cross-platform and fully native on macOS, Windows and Linux — no account, no subscription.</p>
     <div class="hero-cta">
       <a class="btn btn-primary" href="#download"><span class="msym"><svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg></span> Download free</a>
+      <a class="btn btn-ghost" id="demoBtn" href="v2/"><span class="msym"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span> Try the live demo</a>
       <a class="btn btn-ghost" href="https://github.com/rezwanul-Haque/byteTable" target="_blank" rel="noreferrer"><span class="msym"><svg viewBox="0 0 24 24"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg></span> View source</a>
     </div>
     <a href="https://www.bengallaunch.com/p/bytetable" target="_blank" rel="noreferrer" style="display:inline-block;margin-top:18px;line-height:0">
@@ -759,20 +770,17 @@
       </div>
 
       <div class="dl-panel" id="dlp-windows" role="tabpanel" aria-labelledby="dlt-windows" data-os="windows" hidden>
-        <!-- Chocolatey install temporarily disabled while the package clears first-time
-             moderation on the community repo. Restore this box once it's approved:
-        <div class="dl-cli-box">
-          <span class="dl-cli-prompt">&gt;</span>
-          <code>choco install bytetable</code>
-          <button class="dl-cli-copy" type="button" aria-label="Copy Windows Chocolatey command"><span class="msym"><svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg></span></button>
-        </div>
-        -->
         <div class="dl-cli-box">
           <span class="dl-cli-prompt">&gt;</span>
           <code>irm https://raw.githubusercontent.com/rezwanul-Haque/byteTable/main/install.ps1 | iex</code>
           <button class="dl-cli-copy" type="button" aria-label="Copy Windows PowerShell command"><span class="msym"><svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg></span></button>
         </div>
-        <span class="dl-cli-sub">PowerShell installer — or grab the <code>.exe</code> from GitHub Releases below.</span>
+        <div class="dl-cli-box">
+          <span class="dl-cli-prompt">&gt;</span>
+          <code>choco install bytetable</code>
+          <button class="dl-cli-copy" type="button" aria-label="Copy Windows Chocolatey command"><span class="msym"><svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg></span></button>
+        </div>
+        <span class="dl-cli-sub">PowerShell installer or Chocolatey — or grab the <code>.exe</code> from GitHub Releases below.</span>
       </div>
 
       <a class="dl-cli-releases" href="https://github.com/rezwanul-Haque/byteTable/releases/latest" target="_blank" rel="noreferrer"><span class="msym"><svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg></span> Or download from GitHub Releases</a>
@@ -809,6 +817,19 @@
 
 </main>
 
+<!-- Shown instead of opening the demo on a small screen (see the demo button script). -->
+<div class="demo-note" id="demoNote" role="dialog" aria-modal="false" aria-labelledby="demoNoteTitle" hidden>
+  <span class="demo-note-ic msym"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z"/></svg></span>
+  <div class="demo-note-body">
+    <b id="demoNoteTitle">The live demo is made for a bigger screen</b>
+    <p>It runs ByteTable's desktop interface in your browser, so it shines on a laptop or desktop. Come back on one for the full experience — or take a peek here anyway.</p>
+    <div class="demo-note-actions">
+      <button type="button" class="btn btn-primary" id="demoNoteOk">Got it</button>
+      <a class="btn btn-ghost" href="v2/">Open anyway</a>
+    </div>
+  </div>
+</div>
+
 <footer>
   <div class="wrap foot-in">
     <a class="brand" href="#top"><svg width="20" height="20"><use href="#bt"/></svg> ByteTable</a>
@@ -822,6 +843,28 @@
 </footer>
 
 <script>
+  // Live demo button. The demo is the desktop app in a browser window, so on a
+  // small screen it says so politely instead of opening a cramped experience,
+  // and still lets the visitor open it. The breakpoint matches the redirect in
+  // <head> (laptops, desktops and landscape tablets get the demo).
+  (function () {
+    var btn = document.getElementById('demoBtn');
+    var note = document.getElementById('demoNote');
+    if (!btn || !note) return;
+    var ok = document.getElementById('demoNoteOk');
+    function close() { note.hidden = true; btn.focus(); }
+    btn.addEventListener('click', function (e) {
+      if (matchMedia('(min-width: 900px)').matches) return;
+      e.preventDefault();
+      note.hidden = false;
+      if (ok) ok.focus();
+    });
+    if (ok) ok.addEventListener('click', close);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !note.hidden) close();
+    });
+  })();
+
   // Copy each per-OS install command to the clipboard, with a ✓ flash.
   (function () {
     var COPY_SVG = '<svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>';

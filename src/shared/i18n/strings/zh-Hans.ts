@@ -5182,6 +5182,7 @@ export const zhHans: StringTable = {
   "menu.view.mask": "遮蔽敏感数据",
   "menu.view.unmask": "停止遮蔽敏感数据",
   "uix.sc.general.mask": "遮蔽敏感数据",
+  "uix.sc.general.valueSearch": "搜索所有表",
   "mask.hidden": "已隐藏",
   "mask.cellHint": "已被遮蔽",
   "mask.editBlocked": "已遮蔽。先显示该列（列标题中的眼睛图标）才能编辑",

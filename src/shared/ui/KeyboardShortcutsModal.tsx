@@ -20,6 +20,7 @@ const GROUPS: Group[] = [
       { keys: "⇧⇧", label: "uix.sc.general.paletteShift" },
       { keys: "⌘,", label: "uix.sc.general.settings" },
       { keys: "⇧⌘M", label: "uix.sc.general.mask" },
+      { keys: "⇧⌘F", label: "uix.sc.general.valueSearch" },
       { keys: "Ctrl+`", label: "uix.sc.general.terminal" },
     ],
   },

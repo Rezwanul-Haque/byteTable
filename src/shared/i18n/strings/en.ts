@@ -5475,6 +5475,7 @@ export const en = {
   "menu.view.mask": "Mask Sensitive Data",
   "menu.view.unmask": "Stop Masking Sensitive Data",
   "uix.sc.general.mask": "Mask sensitive data",
+  "uix.sc.general.valueSearch": "Search all tables",
   "mask.hidden": "hidden",
   "mask.cellHint": "Hidden by masking",
   "mask.editBlocked": "Masked. Show the column (eye icon in its header) to edit it",

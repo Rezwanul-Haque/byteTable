@@ -20,6 +20,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { appErrorMessage } from "../../../shared/api/error";
 import { useT } from "../../../shared/i18n/useT";
+import { useBtCmd } from "../../../shared/ui/btCmd";
 import { Btn } from "../../../shared/ui/Btn";
 import { EngineMark } from "../../../shared/ui/EngineMark";
 import { dropWordSelection } from "../../../shared/ui/dropWordSelection";
@@ -208,6 +209,11 @@ export function Sidebar({ workspace }: { workspace: Workspace }) {
   // M16: open the Generate-data modal for this (handle, schema).
   const openGenerate = useGenerateStore((s) => s.openModal);
   const openValueSearch = useValueSearchStore((s) => s.openModal);
+  // ⇧⌘F and Edit → Search all tables. SQL workspaces only, like the palette
+  // command: the sweep rides on `fetch_rows`.
+  useBtCmd("value-search", () => {
+    if (workspace.kind === "sql") openValueSearch(handleId, schemaName);
+  });
   // Create-schema modal (from the schema switcher's "Create schema" item).
   const [createSchemaOpen, setCreateSchemaOpen] = useState(false);
   // Only reachable in `icon` mode; the dropdown has its own popover state.

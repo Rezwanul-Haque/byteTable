@@ -23,6 +23,9 @@ export type BtCmdId =
   | "new-query"
   | "open-sql-file"
   | "palette"
+  // Search all tables (⇧⌘F): claimed by the SQL sidebar, which owns the modal
+  // and knows the selected schema.
+  | "value-search"
   | "toggle-terminal"
   | "schema-map"
   | "brainstorm-board"

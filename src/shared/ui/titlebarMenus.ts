@@ -267,6 +267,14 @@ export function buildMenus(m: MenuCtx): Menu[] {
         { id: "cut", label: t("menu.edit.cut"), enabled: true, run: () => execEdit("cut") },
         { id: "copy", label: t("menu.edit.copy"), enabled: true, run: () => execEdit("copy") },
         { id: "paste", label: t("menu.edit.paste"), enabled: true, run: () => execEdit("paste") },
+        "—",
+        {
+          id: "value-search",
+          label: t("ws.sb.searchValues"),
+          hint: "⇧⌘F",
+          enabled: isSql,
+          run: () => emitCmd("value-search"),
+        },
       ],
     },
     {

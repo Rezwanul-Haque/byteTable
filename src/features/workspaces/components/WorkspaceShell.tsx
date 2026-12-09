@@ -19,7 +19,7 @@ import { shellLabel, usePanelStore } from "../../console/state";
 import { PROC_SOURCES } from "../../processes/api";
 import { useWorkspacesStore } from "../state";
 import { useTabMetaStore } from "../tabMeta";
-import { useBtCmd } from "../../../shared/ui/btCmd";
+import { emitCmd, useBtCmd } from "../../../shared/ui/btCmd";
 import { useDoubleShift } from "../../../shared/hooks/useDoubleShift";
 import type { Workspace } from "../types";
 import { homeSchema, unsavedTabIds } from "../types";
@@ -86,6 +86,14 @@ export function WorkspaceShell({ workspace }: { workspace: Workspace }) {
         return;
       }
       const key = event.key.toLowerCase();
+      // ⇧⌘F / Ctrl+Shift+F: search every table for a value. Routed through the
+      // bus so the sidebar, which owns the modal and the selected schema,
+      // opens it exactly as its menu item does.
+      if (event.shiftKey && !event.altKey && key === "f" && workspace.kind === "sql") {
+        event.preventDefault();
+        emitCmd("value-search");
+        return;
+      }
       // ⌃⇧P (⌘⇧P on macOS) opens the Processes tab — only for engines with a
       // server process list, matching the tab-bar toggle's gating.
       if (event.shiftKey && key === "p" && workspace.saved.engine in PROC_SOURCES) {

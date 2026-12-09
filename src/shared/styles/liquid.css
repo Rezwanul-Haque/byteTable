@@ -512,8 +512,14 @@
   box-shadow: var(--lg-rim);
   border-radius: 9px;
 }
-/* Inputs are recessed wells; standalone search fields are pills. */
-[data-material="liquid"] input,
+/* Inputs are recessed wells; standalone search fields are pills.
+   Text-like inputs only: a bare `input` also caught the custom checkboxes
+   (`.dg-check`, `.bt-check`, …) and, out-ranking their 4px radius, turned the
+   15px boxes into circles that read as radio buttons, with the well's dark fill
+   replacing their own. The exclusion sits in `:where()` so the selector keeps
+   the specificity a bare `input` had and no text-input rule changes rank. */
+[data-material="liquid"]
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])),
 [data-material="liquid"] textarea,
 [data-material="liquid"] .binary-input,
 [data-material="liquid"] .ri-input,

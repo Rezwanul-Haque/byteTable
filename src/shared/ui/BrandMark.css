@@ -9,6 +9,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in oklab, var(--accent) 18%, var(--bg2));
+  /* The app icon's own tile (src-tauri/icon-source.svg): dark gradient, a teal
+     glow from the top, a #2c3039 rim. Fixed colours, not theme tokens: mixed
+     from `--bg2`, which the glass/liquid materials make translucent white, the
+     tile came out a washed-out grey-teal behind the mark. */
+  background:
+    radial-gradient(120% 85% at 50% 0%, rgb(45 212 167 / 0.22), transparent 60%),
+    linear-gradient(180deg, #23262e, #16181d);
+  border: 1px solid #2c3039;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
   color: var(--accent);
 }

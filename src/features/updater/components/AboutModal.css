@@ -20,7 +20,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in oklab, var(--accent) 16%, var(--bg2));
+  /* Just a sizing wrapper: the tile itself is BrandMark's (BrandMark.css). */
   margin-bottom: 4px;
 }
 

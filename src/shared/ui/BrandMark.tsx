@@ -16,7 +16,9 @@ interface BrandMarkProps {
 export function BrandMark({ size = 26, blink = false }: BrandMarkProps) {
   return (
     <div className="brand-mark">
-      <BTLogo size={size} accent="var(--accent)" fg="var(--text)" blink={blink} />
+      {/* The tile is always the icon's dark one (BrandMark.css), so the bars
+          are too: `--text` would turn them dark on it in a light theme. */}
+      <BTLogo size={size} accent="var(--accent)" fg="#e3e6eb" blink={blink} />
     </div>
   );
 }

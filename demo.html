@@ -11,10 +11,33 @@
     <!-- Phones and portrait tablets get the classic page (v1), which reads
          better than a desktop squeezed onto a small screen; the same 900px
          breakpoint as boot.ts. Only on the published /v2/ path, so the dev
-         server (demo.html at its root) is left alone. -->
+         server (demo.html at its root) is left alone.
+
+         `?desktop` (v1's "Open anyway" link) opts a small screen in for the
+         rest of the visit: no bounce back to v1, and in landscape the page
+         lays out 1200px wide, so the desktop fits and boot.ts's breakpoint
+         matches. Portrait keeps the device width and shows #demo-rotate. -->
     <script>
       (function () {
         try {
+          var forced = /[?&]desktop\b/.test(location.search);
+          try {
+            if (forced) sessionStorage.setItem("bt-desktop", "1");
+            forced = forced || !!sessionStorage.getItem("bt-desktop");
+          } catch (e) {}
+          if (forced) {
+            var meta = document.querySelector('meta[name="viewport"]');
+            var landscape = matchMedia("(orientation: landscape)");
+            var fit = function () {
+              meta.content = landscape.matches
+                ? "width=1200"
+                : "width=device-width, initial-scale=1.0";
+            };
+            document.documentElement.classList.add("demo-forced");
+            fit();
+            landscape.addEventListener("change", fit);
+            return;
+          }
           if (
             /\/v2\/(index\.html)?$/.test(location.pathname) &&
             !matchMedia("(min-width: 900px)").matches
@@ -281,6 +304,83 @@
         background: #e8eaee;
         transition: width 0.45s ease;
       }
+      /* ===== Rotate prompt (small screens that opted in with ?desktop) =====
+         The desktop needs the long side of a phone, so portrait shows this
+         instead; turning the phone starts the demo. */
+      #demo-rotate {
+        display: none;
+      }
+      @media (orientation: portrait) and (max-width: 899px) {
+        .demo-forced #demo-rotate {
+          position: fixed;
+          inset: 0;
+          z-index: 1001;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 14px;
+          padding: 32px;
+          background: var(--st-bg);
+          color: var(--st-text);
+          font:
+            15px/1.5 system-ui,
+            -apple-system,
+            "Segoe UI",
+            sans-serif;
+          text-align: center;
+        }
+        .demo-forced,
+        .demo-forced body {
+          overflow: hidden;
+          height: 100%;
+        }
+      }
+      #demo-rotate svg {
+        color: var(--st-accent);
+        animation: rotate-hint 2.4s ease-in-out infinite;
+      }
+      #demo-rotate b {
+        font-size: 19px;
+      }
+      #demo-rotate p {
+        max-width: 300px;
+        margin: 0;
+        color: var(--st-dim);
+      }
+      #demo-rotate button,
+      #demo-rotate a {
+        min-height: 44px;
+        padding: 0 20px;
+        border-radius: 10px;
+        font: inherit;
+        font-weight: 600;
+      }
+      #demo-rotate button {
+        margin-top: 8px;
+        border: 0;
+        background: var(--st-accent);
+        color: #06241b;
+      }
+      #demo-rotate button[hidden] {
+        display: none;
+      }
+      #demo-rotate a {
+        display: inline-flex;
+        align-items: center;
+        color: var(--st-dim);
+        font-weight: 500;
+      }
+      @keyframes rotate-hint {
+        0%,
+        25% {
+          transform: rotate(0deg);
+        }
+        60%,
+        100% {
+          transform: rotate(-90deg);
+        }
+      }
       @media (prefers-reduced-motion: reduce) {
         .boot-logo .bl-row,
         .boot-logo .bl-cursor {
@@ -289,6 +389,9 @@
         .boot-bar span,
         #demo-boot {
           transition: none;
+        }
+        #demo-rotate svg {
+          animation: none;
         }
       }
     </style>
@@ -368,6 +471,47 @@
       </svg>
       <div class="boot-bar"><span></span></div>
     </div>
+    <div id="demo-rotate" role="dialog" aria-labelledby="demo-rotate-title">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect
+          x="7"
+          y="2.5"
+          width="10"
+          height="19"
+          rx="2.2"
+          stroke="currentColor"
+          stroke-width="1.6"
+        />
+        <path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+      </svg>
+      <b id="demo-rotate-title">Turn your phone sideways</b>
+      <p>The live demo is a desktop app, so it needs the long side of your screen.</p>
+      <button type="button" id="demo-rotate-go" hidden>Rotate for me</button>
+      <a href="../">Back to the page</a>
+    </div>
+    <script>
+      // Where the browser can do it (Android), one tap goes fullscreen and
+      // locks landscape. Elsewhere (iPhone) the button stays hidden and the
+      // visitor turns the phone themselves.
+      (function () {
+        var go = document.getElementById("demo-rotate-go");
+        var root = document.documentElement;
+        var orientation = screen.orientation;
+        if (!go || !root.requestFullscreen || !orientation || !orientation.lock) return;
+        go.hidden = false;
+        go.addEventListener("click", function () {
+          root
+            .requestFullscreen()
+            .then(function () {
+              return orientation.lock("landscape");
+            })
+            .catch(function () {
+              go.hidden = true; // not allowed here: fall back to turning the phone
+              if (document.fullscreenElement) document.exitFullscreen();
+            });
+        });
+      })();
+    </script>
     <div id="demo-root"></div>
     <script type="module" src="/src/demo/boot.ts"></script>
   </body>

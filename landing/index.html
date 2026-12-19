@@ -822,10 +822,10 @@
   <span class="demo-note-ic msym"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z"/></svg></span>
   <div class="demo-note-body">
     <b id="demoNoteTitle">The live demo is made for a bigger screen</b>
-    <p>It runs ByteTable's desktop interface in your browser, so it shines on a laptop or desktop. Come back on one for the full experience — or take a peek here anyway.</p>
+    <p>It runs ByteTable's desktop interface in your browser, so it shines on a laptop or desktop. Come back on one for the full experience — or turn your phone sideways and take a peek anyway.</p>
     <div class="demo-note-actions">
       <button type="button" class="btn btn-primary" id="demoNoteOk">Got it</button>
-      <a class="btn btn-ghost" href="v2/">Open anyway</a>
+      <a class="btn btn-ghost" href="v2/?desktop">Open anyway</a>
     </div>
   </div>
 </div>
@@ -845,7 +845,9 @@
 <script>
   // Live demo button. The demo is the desktop app in a browser window, so on a
   // small screen it says so politely instead of opening a cramped experience,
-  // and still lets the visitor open it. The breakpoint matches the redirect in
+  // and still lets the visitor open it: "Open anyway" passes ?desktop, which
+  // stops the demo sending a small screen back here and has it open in
+  // landscape. The breakpoint matches the redirect in
   // <head> (laptops, desktops and landscape tablets get the demo).
   (function () {
     var btn = document.getElementById('demoBtn');

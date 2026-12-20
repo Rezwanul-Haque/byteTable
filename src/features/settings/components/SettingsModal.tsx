@@ -939,11 +939,20 @@ export function SettingsModal({ tab: initialTab, onClose }: SettingsModalProps) 
               <div className="set-section-label">{t("set.sec.safety")}</div>
               <SetRow
                 label="Confirm writes on production"
-                hint="Require a typed confirm for UPDATE / DELETE / TRUNCATE on prod connections"
+                hint="On prod connections, type the name to confirm a truncate, drop, kill or revoke started from a menu"
               >
                 <SetToggle
                   on={settings.confirmProd}
                   onChange={(v) => setSetting("confirmProd", v)}
+                />
+              </SetRow>
+              <SetRow
+                label="Confirm risky statements"
+                hint="Ask before a typed UPDATE or DELETE with no WHERE, a TRUNCATE, or a DROP TABLE / DATABASE / SCHEMA runs"
+              >
+                <SetToggle
+                  on={settings.confirmRisky}
+                  onChange={(v) => setSetting("confirmRisky", v)}
                 />
               </SetRow>
               <div className="set-section-label">{t("set.sec.connecting")}</div>

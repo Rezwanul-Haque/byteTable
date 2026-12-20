@@ -16,6 +16,7 @@ import {
 } from "../../browse/cassandra/api";
 import { cqlRowCount, isCqlWrite } from "../../browse/cassandra/history";
 import { recordRun } from "../../query_history/record";
+import { useRiskGuard } from "../../workspaces/hooks/useRiskGuard";
 import type { Workspace } from "../../workspaces/types";
 import type { TermSession } from "../state";
 import { recordHistory, usePendingInput } from "../state";
@@ -75,6 +76,7 @@ export function CassandraShellSession({
   }, [lines]);
 
   const out = (arr: Line[]) => setLines((ls) => [...ls, ...arr]);
+  const risk = useRiskGuard();
 
   const runCmd = async (raw: string) => {
     const cmd = raw.trim();
@@ -126,6 +128,20 @@ export function CassandraShellSession({
       }
       return;
     }
+    // A TRUNCATE or DROP TABLE / KEYSPACE asks first; backing out says so in
+    // the transcript.
+    risk.guard(
+      [cmd],
+      "cql",
+      () => void execCql(cmd, record),
+      () => out([{ cls: "term-meta", text: "Cancelled." }]),
+    );
+  };
+
+  const execCql = async (
+    cmd: string,
+    record: (outcome: { error?: string; rowCount?: number }) => void,
+  ) => {
     try {
       const r = await cassRunCql(handleId, curKs, cmd);
       record({ rowCount: cqlRowCount(r) });
@@ -229,6 +245,7 @@ export function CassandraShellSession({
           ))}
         </div>
       </div>
+      {risk.modal}
     </div>
   );
 }

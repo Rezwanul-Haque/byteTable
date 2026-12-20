@@ -74,6 +74,7 @@ import {
   type Sampling,
 } from "../debugModel";
 import { useQueryDebug } from "../hooks/useQueryDebug";
+import { useRiskGuard } from "../hooks/useRiskGuard";
 import { detectedTable } from "../explainClauses";
 import { formatSql } from "../formatSql";
 import { previewHtml } from "../sqlPreview";
@@ -517,6 +518,9 @@ export function SqlEditorTab({ workspace, tab }: { workspace: Workspace; tab: Sq
     return (table: string) => byName.get(table) ?? null;
   }, [tableEntries]);
 
+  // Confirm before a run that would wipe a whole table or more.
+  const risk = useRiskGuard();
+
   // --- Query debug mode (M45) -------------------------------------------------
   // The steps run one at a time (useQueryDebug); `dbgIdx` is the step on show.
   // Until the user moves, the view follows the run and, once it is done, lands
@@ -670,6 +674,14 @@ export function SqlEditorTab({ workspace, tab }: { workspace: Workspace; tab: Sq
     // or when the caller forces it via the "Run as Batch" context-menu action
     // (pins even a lone statement onto one connection).
     const useBatch = opts?.forceBatch === true || statements.length > 1;
+    // A statement that wipes a whole table or more (UPDATE / DELETE with no
+    // WHERE, TRUNCATE, DROP TABLE …) asks first; everything else runs at once.
+    risk.guard(statements, "sql", () => execute(source, statements, useBatch));
+  };
+
+  // The run itself, once `run` has resolved the parameters and any risky
+  // statement has been confirmed.
+  const execute = (source: string, statements: string[], useBatch: boolean) => {
     setRunning(true);
     setPop(null);
     // A new run always re-expands the results pane (Prompt 5).
@@ -1249,6 +1261,8 @@ export function SqlEditorTab({ workspace, tab }: { workspace: Workspace; tab: Sq
           onRun={() => run(editorRef.current?.pickStatement())}
         />
       ) : null}
+
+      {risk.modal}
 
       {prompt ? (
         <ParamPrompt

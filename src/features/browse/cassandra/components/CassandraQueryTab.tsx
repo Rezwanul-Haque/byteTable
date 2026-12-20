@@ -18,6 +18,7 @@ import {
   type SqlCodeEditorHandle,
 } from "../../../workspaces/components/SqlCodeEditor";
 import { splitStatements, statementRanges } from "../../../workspaces/sqlStatement";
+import { useRiskGuard } from "../../../workspaces/hooks/useRiskGuard";
 import { libraryForEngine } from "../../../snippets/builtins";
 import { selectSnippetsForEngine, useSnippetsStore } from "../../../snippets/state";
 import { cassRunCql, type CassColumn, type CassCqlResult, type TableDescriptor } from "../api";
@@ -101,6 +102,9 @@ export function CassandraQueryTab({
     [tables],
   );
 
+  // Confirm before a run that would wipe a whole table or more.
+  const risk = useRiskGuard();
+
   // Run CQL. The source (a picked statement, a multi-statement selection, or the
   // whole buffer) is split into top-level statements and run IN ORDER — the
   // driver's prepared path takes one statement at a time. Every statement's
@@ -110,6 +114,10 @@ export function CassandraQueryTab({
     if (running || source === "") return;
     const statements = splitStatements(source);
     if (statements.length === 0) return;
+    // A TRUNCATE or DROP TABLE / KEYSPACE asks first.
+    risk.guard(statements, "cql", () => execute(statements));
+  };
+  const execute = (statements: string[]) => {
     setRunning(true);
     void (async () => {
       const out: CassRun[] = [];
@@ -346,6 +354,7 @@ export function CassandraQueryTab({
           ) : null}
         </div>
       ) : null}
+      {risk.modal}
     </div>
   );
 }

@@ -420,6 +420,10 @@ pub struct Settings {
     pub relative_time: bool,
     #[serde(default = "default_true")]
     pub confirm_prod: bool,
+    /// Ask before a typed statement that wipes a whole table or more runs
+    /// (`UPDATE` / `DELETE` with no `WHERE`, `TRUNCATE`, `DROP TABLE`, …).
+    #[serde(default = "default_true")]
+    pub confirm_risky: bool,
     /// Rows fetched before paging — 100, 300, or 1000 in the UI.
     #[serde(default = "default_default_limit")]
     pub default_limit: u32,
@@ -508,6 +512,7 @@ impl Default for Settings {
             highlight_row: true,
             relative_time: false,
             confirm_prod: true,
+            confirm_risky: true,
             default_limit: default_default_limit(),
             editor_keymap: default_editor_keymap(),
             restore_tabs: true,
@@ -549,6 +554,7 @@ mod tests {
         assert!(s.highlight_row);
         assert!(!s.relative_time);
         assert!(s.confirm_prod);
+        assert!(s.confirm_risky);
         assert_eq!(s.default_limit, 300);
         assert_eq!(s.editor_keymap, EditorKeymap::Default);
         assert!(s.restore_tabs);
@@ -622,6 +628,7 @@ mod tests {
             highlight_row: false,
             relative_time: true,
             confirm_prod: false,
+            confirm_risky: false,
             default_limit: 1000,
             editor_keymap: EditorKeymap::Vim,
             restore_tabs: false,

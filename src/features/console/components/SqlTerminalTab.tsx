@@ -35,6 +35,8 @@ import {
   type EditorSchema,
   type Suggestion,
 } from "../../workspaces/sqlSuggest";
+import { useRiskGuard } from "../../workspaces/hooks/useRiskGuard";
+import { splitStatements } from "../../workspaces/sqlStatement";
 import { useWorkspacesStore } from "../../workspaces/state";
 import type { Workspace } from "../../workspaces/types";
 import { usePanelStore, type TermLine, type TermSession, type TermTextLine } from "../state";
@@ -660,8 +662,21 @@ export function SqlTerminalTab({ workspace, session, onClose, embedded }: SqlTer
     return false;
   };
 
-  // Run a SQL statement against the real engine; append the formatted result.
+  // Run what was typed — after a confirm when it would wipe a whole table or
+  // more (UPDATE / DELETE with no WHERE, TRUNCATE, DROP TABLE …). Backing out
+  // says so in the transcript, the way a real shell's `^C` would.
+  const risk = useRiskGuard();
   const runSql = (sql: string) => {
+    risk.guard(
+      splitStatements(sql),
+      "sql",
+      () => execSql(sql),
+      () => appendLines([{ cls: "term-meta", text: "Cancelled." }]),
+    );
+  };
+
+  // Run a SQL statement against the real engine; append the formatted result.
+  const execSql = (sql: string) => {
     setRunning(true);
     const started = performance.now();
     queryRun(workspace.handleId, sql, { schema: schemaName })
@@ -1073,6 +1088,7 @@ export function SqlTerminalTab({ workspace, session, onClose, embedded }: SqlTer
             document.body,
           )
         : null}
+      {risk.modal}
     </div>
   );
 }

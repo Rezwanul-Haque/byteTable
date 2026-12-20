@@ -5696,6 +5696,21 @@ export const en = {
     "Numbers compare by value (1 equals 1.0), text exactly, and NULL equals NULL.",
   "compare.foot.racy":
     "The two queries run one after the other, so on a table that is being written to, a difference can come from new data.",
+  // Risky-statement confirm (RiskyRunModal + the notebook confirm strip): a
+  // typed statement that wipes a whole table or more asks before it runs.
+  "risk.title": "{count, plural, one {Run this statement?} other {Run these statements?}}",
+  "risk.intro.one": "This statement affects a whole table or more. Check it before it runs.",
+  "risk.intro.some":
+    "{count, plural, one {# statement affects} other {# statements affect}} a whole table or more. All {total} statements will run.",
+  "risk.kind.updateNoWhere": "UPDATE with no WHERE: changes every row in the table",
+  "risk.kind.deleteNoWhere": "DELETE with no WHERE: removes every row in the table",
+  "risk.kind.truncate": "TRUNCATE: removes every row in the table",
+  "risk.kind.dropTable": "DROP TABLE: removes the table and all its data",
+  "risk.kind.dropDatabase": "DROP DATABASE: removes the database and everything in it",
+  "risk.kind.dropSchema": "DROP SCHEMA: removes the schema and everything in it",
+  "risk.kind.dropKeyspace": "DROP KEYSPACE: removes the keyspace and everything in it",
+  "risk.statementNo": "Statement {n}",
+  "risk.run": "Run anyway",
 } as const;
 
 /** Every key the app may ask for. Other locales type-check against this. */

@@ -5385,4 +5385,19 @@ export const zhHans: StringTable = {
   "compare.more": "显示前 {shown} 行，共 {total} 行。",
   "compare.foot.rule": "数字按值比较（1 等于 1.0），文本按原样比较，NULL 等于 NULL。",
   "compare.foot.racy": "两个查询先后运行，因此在正被写入的表上，差异可能来自新数据。",
+  // 高风险语句确认（RiskyRunModal + 笔记本确认条）：手动输入的语句若会清空
+  // 整张表或更大范围，运行前先询问。
+  "risk.title": "{count, plural, one {运行这条语句？} other {运行这些语句？}}",
+  "risk.intro.one": "这条语句会影响整张表或更大范围。运行前请先检查。",
+  "risk.intro.some":
+    "{count, plural, one {有 # 条语句会影响} other {有 # 条语句会影响}}整张表或更大范围。全部 {total} 条语句都会运行。",
+  "risk.kind.updateNoWhere": "没有 WHERE 的 UPDATE：会修改表中的每一行",
+  "risk.kind.deleteNoWhere": "没有 WHERE 的 DELETE：会删除表中的每一行",
+  "risk.kind.truncate": "TRUNCATE：会删除表中的每一行",
+  "risk.kind.dropTable": "DROP TABLE：会删除该表及其全部数据",
+  "risk.kind.dropDatabase": "DROP DATABASE：会删除该数据库及其中的一切",
+  "risk.kind.dropSchema": "DROP SCHEMA：会删除该模式及其中的一切",
+  "risk.kind.dropKeyspace": "DROP KEYSPACE：会删除该键空间及其中的一切",
+  "risk.statementNo": "第 {n} 条语句",
+  "risk.run": "仍然运行",
 };

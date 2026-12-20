@@ -17,6 +17,9 @@ import type { Snippet } from "../../snippets/api";
 import type { EditorSchema } from "../../workspaces/sqlCompletion";
 import { SqlCodeEditor } from "../../workspaces/components/SqlCodeEditor";
 import { SqlResultGrid } from "../../workspaces/components/SqlResultGrid";
+import { RISK_KIND_KEYS, risksIn } from "../../workspaces/riskyStatement";
+import { splitStatements } from "../../workspaces/sqlStatement";
+import { useSettingsStore } from "../../settings/state";
 import { MAX_SHOWN_ROWS, type QueryCell } from "../format";
 import { ranWhen } from "../when";
 import { openLatest } from "../../change_history/recording";
@@ -78,6 +81,14 @@ export function NbQuery({
     [r, columns],
   );
   const c = cell.confirm;
+  // A write that would wipe a whole table or more (UPDATE / DELETE with no
+  // WHERE, TRUNCATE, DROP TABLE …) says so in the strip's title, in place of
+  // the generic "changes data" line. Only the SQL-shaped languages have one.
+  const confirmRisky = useSettingsStore((s) => s.settings.confirmRisky);
+  const riskKind =
+    c && !c.scan && !c.readOnly && confirmRisky && (cell.lang === "sql" || cell.lang === "cql")
+      ? (risksIn(splitStatements(cell.sql), cell.lang)[0]?.kind ?? null)
+      : null;
 
   // A "scan" is DynamoDB's whole-table SELECT, or Redis's KEYS.
   const keys = cell.lang === "redis";
@@ -150,12 +161,17 @@ export function NbQuery({
 
         {c ? (
           <div className="nb-confirm" role="alert">
-            <Icon name={c.scan ? "warning" : c.readOnly ? "lock" : "edit_note"} size={17} />
+            <Icon
+              name={c.scan || riskKind ? "warning" : c.readOnly ? "lock" : "edit_note"}
+              size={17}
+            />
             <div className="nb-confirm-text">
               <b>
                 {c.scan
                   ? t(keys ? "notebook.keys.title" : "notebook.scan.title")
-                  : t("notebook.confirm.title")}
+                  : riskKind
+                    ? t(RISK_KIND_KEYS[riskKind])
+                    : t("notebook.confirm.title")}
               </b>
               <span>{confirmLine}</span>
             </div>

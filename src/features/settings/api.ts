@@ -83,6 +83,9 @@ export interface Settings {
   highlightRow: boolean;
   relativeTime: boolean;
   confirmProd: boolean;
+  /** Ask before a typed statement that wipes a whole table or more runs
+   *  (UPDATE / DELETE with no WHERE, TRUNCATE, DROP TABLE …). */
+  confirmRisky: boolean;
   defaultLimit: DefaultLimit;
   /**
    * How many statements a workspace's run history keeps (newest-first, deduped
@@ -222,6 +225,7 @@ export const DEFAULTS: Settings = {
   highlightRow: true,
   relativeTime: false,
   confirmProd: true,
+  confirmRisky: true,
   defaultLimit: 300,
   sqlHistoryMax: 30,
   editorKeymap: "default",

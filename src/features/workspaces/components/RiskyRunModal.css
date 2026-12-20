@@ -1,0 +1,44 @@
+/* Risky-statement confirm — layered on the truncate modal's destructive styling
+   (.truncate-modal / .truncate-body / .truncate-sql). */
+
+.risky-modal {
+  width: 500px;
+}
+.risky-modal .truncate-body p {
+  margin: 0;
+}
+.risky-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* A long batch scrolls inside the dialog instead of pushing the buttons off. */
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.risky-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.risky-reason {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.risky-no {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+.risky-sql {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 132px;
+  overflow-y: auto;
+}

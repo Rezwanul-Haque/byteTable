@@ -33,8 +33,9 @@ const MENUS: Menu[] = [
       { label: "Reset demo", run: resetDemo },
       "sep",
       // The classic, scrolling landing page (which keeps itself for the visit
-      // instead of forwarding a wide screen back here).
-      { label: "Classic page", run: () => window.location.assign("../?classic") },
+      // instead of forwarding a wide screen back here). On a phone the demo
+      // runs in a frame (#demo-stage in demo.html), so leave from the top page.
+      { label: "Classic page", run: () => (window.top ?? window).location.assign("../?classic") },
     ],
   },
 ];

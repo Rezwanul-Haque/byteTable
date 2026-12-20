@@ -13,10 +13,17 @@
          breakpoint as boot.ts. Only on the published /v2/ path, so the dev
          server (demo.html at its root) is left alone.
 
-         `?desktop` (v1's "Open anyway" link) opts a small screen in for the
-         rest of the visit: no bounce back to v1, and in landscape the page
-         lays out 1200px wide, so the desktop fits and boot.ts's breakpoint
-         matches. Portrait keeps the device width and shows #demo-rotate. -->
+         `?desktop` opts a small screen in for the rest of the visit: no bounce
+         back to v1. (Where v1's "Open anyway" tap can go fullscreen landscape
+         itself, it frames this page as `?embed` instead and never gets here;
+         this is the path for iPhones, reloads and shared links.) A phone's browser bars leave
+         too little height for the desktop, so #demo-rotate first asks for
+         fullscreen landscape (or, where the browser cannot do that, for the
+         phone to be turned). The demo then runs in #demo-stage: this same
+         page in a frame laid out at desktop size (about 560px tall) and
+         scaled down to fit. A wider <meta viewport> would be simpler, but
+         Android ignores it in fullscreen. Inside the frame the page is just
+         a desktop-size visit, so none of this runs there. -->
     <script>
       (function () {
         try {
@@ -25,20 +32,58 @@
             if (forced) sessionStorage.setItem("bt-desktop", "1");
             forced = forced || !!sessionStorage.getItem("bt-desktop");
           } catch (e) {}
-          if (forced) {
-            var meta = document.querySelector('meta[name="viewport"]');
+          if (forced && window === window.top) {
+            var root = document.documentElement;
             var landscape = matchMedia("(orientation: landscape)");
+            var small =
+              (navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches) &&
+              Math.min(screen.width, screen.height) < 900;
+            var stage = null;
+            // Fullscreen plus an orientation lock: Android browsers, not iPhones.
+            if (small && root.requestFullscreen && screen.orientation && screen.orientation.lock)
+              root.setAttribute("data-fullscreen", "");
             var fit = function () {
-              meta.content = landscape.matches
-                ? "width=1200"
-                : "width=device-width, initial-scale=1.0";
+              if (!small) return;
+              if (!document.body) {
+                document.addEventListener("DOMContentLoaded", fit, { once: true });
+                return;
+              }
+              var needsFullscreen =
+                root.hasAttribute("data-fullscreen") && !document.fullscreenElement;
+              var gated = needsFullscreen || !landscape.matches;
+              root.classList.toggle("demo-gated", gated);
+              root.classList.toggle("demo-gate-fullscreen", needsFullscreen);
+              root.classList.toggle("demo-staged", !gated);
+              if (gated) return;
+              // Scaling keeps the aspect ratio, so the width that yields the
+              // wanted height follows from the screen's.
+              var width = Math.round((560 * window.innerWidth) / (window.innerHeight || 1));
+              width = Math.min(1500, Math.max(1200, width || 1200));
+              var scale = window.innerWidth / width;
+              var created = !stage;
+              if (created) {
+                stage = document.createElement("iframe");
+                stage.id = "demo-stage";
+                stage.title = "ByteTable live demo";
+                stage.src = location.pathname + "?embed";
+              }
+              stage.style.width = width + "px";
+              stage.style.height = Math.ceil(window.innerHeight / scale) + "px";
+              stage.style.transform = "scale(" + scale + ")";
+              if (created) document.body.appendChild(stage);
             };
-            document.documentElement.classList.add("demo-forced");
+            root.classList.add("demo-forced");
             fit();
             landscape.addEventListener("change", fit);
+            window.addEventListener("resize", fit);
+            document.addEventListener("fullscreenchange", fit);
+            window.__demoFit = fit;
             return;
           }
+          // The frame is sized by the page around it, which may not have
+          // happened yet, so never judge it narrow.
           if (
+            window === window.top &&
             /\/v2\/(index\.html)?$/.test(location.pathname) &&
             !matchMedia("(min-width: 900px)").matches
           )
@@ -304,36 +349,68 @@
         background: #e8eaee;
         transition: width 0.45s ease;
       }
-      /* ===== Rotate prompt (small screens that opted in with ?desktop) =====
-         The desktop needs the long side of a phone, so portrait shows this
-         instead; turning the phone starts the demo. */
+      /* ===== Gate (small screens that opted in with ?desktop) =====
+         Shown by the script in <head> (.demo-gated) until the phone is in
+         landscape, and fullscreen where the browser allows it. */
       #demo-rotate {
         display: none;
       }
-      @media (orientation: portrait) and (max-width: 899px) {
-        .demo-forced #demo-rotate {
-          position: fixed;
-          inset: 0;
-          z-index: 1001;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 14px;
-          padding: 32px;
-          background: var(--st-bg);
-          color: var(--st-text);
-          font:
-            15px/1.5 system-ui,
-            -apple-system,
-            "Segoe UI",
-            sans-serif;
-          text-align: center;
+      .demo-gated #demo-rotate {
+        position: fixed;
+        inset: 0;
+        z-index: 1001;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        padding: 24px 32px;
+        overflow: auto;
+        background: var(--st-bg);
+        color: var(--st-text);
+        font:
+          15px/1.5 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        text-align: center;
+      }
+      .demo-gated,
+      .demo-gated body,
+      .demo-staged,
+      .demo-staged body {
+        overflow: hidden;
+        height: 100%;
+      }
+      /* The demo at desktop size, scaled to the screen by the script in <head>. */
+      #demo-stage {
+        display: none;
+      }
+      .demo-staged #demo-stage {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1000;
+        display: block;
+        border: 0;
+        background: var(--st-bg);
+        transform-origin: 0 0;
+      }
+      #demo-rotate .when-fullscreen,
+      .demo-gate-fullscreen #demo-rotate .when-rotate {
+        display: none;
+      }
+      .demo-gate-fullscreen #demo-rotate .when-fullscreen {
+        display: revert;
+      }
+      /* A phone already held sideways has little height to spare. */
+      @media (max-height: 420px) {
+        .demo-gated #demo-rotate {
+          gap: 8px;
+          justify-content: safe center;
         }
-        .demo-forced,
-        .demo-forced body {
-          overflow: hidden;
-          height: 100%;
+        #demo-rotate svg {
+          display: none;
         }
       }
       #demo-rotate svg {
@@ -361,9 +438,6 @@
         border: 0;
         background: var(--st-accent);
         color: #06241b;
-      }
-      #demo-rotate button[hidden] {
-        display: none;
       }
       #demo-rotate a {
         display: inline-flex;
@@ -484,31 +558,37 @@
         />
         <path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
       </svg>
-      <b id="demo-rotate-title">Turn your phone sideways</b>
-      <p>The live demo is a desktop app, so it needs the long side of your screen.</p>
-      <button type="button" id="demo-rotate-go" hidden>Rotate for me</button>
+      <b id="demo-rotate-title">
+        <span class="when-rotate">Turn your phone sideways</span>
+        <span class="when-fullscreen">Open the demo fullscreen</span>
+      </b>
+      <p class="when-rotate">
+        The live demo is a desktop app, so it needs the long side of your screen.
+      </p>
+      <p class="when-fullscreen">
+        The live demo is a desktop app, so it needs your whole screen, held sideways.
+      </p>
+      <button type="button" id="demo-rotate-go" class="when-fullscreen">Start the demo</button>
       <a href="../">Back to the page</a>
     </div>
     <script>
-      // Where the browser can do it (Android), one tap goes fullscreen and
-      // locks landscape. Elsewhere (iPhone) the button stays hidden and the
-      // visitor turns the phone themselves.
+      // One tap goes fullscreen and turns the screen to landscape. If the
+      // browser refuses fullscreen, fall back to asking for the phone to be
+      // turned; a refused lock still leaves the fullscreen it was given.
       (function () {
         var go = document.getElementById("demo-rotate-go");
         var root = document.documentElement;
-        var orientation = screen.orientation;
-        if (!go || !root.requestFullscreen || !orientation || !orientation.lock) return;
-        go.hidden = false;
+        if (!go) return;
         go.addEventListener("click", function () {
-          root
-            .requestFullscreen()
-            .then(function () {
-              return orientation.lock("landscape");
-            })
-            .catch(function () {
-              go.hidden = true; // not allowed here: fall back to turning the phone
-              if (document.fullscreenElement) document.exitFullscreen();
-            });
+          root.requestFullscreen().then(
+            function () {
+              screen.orientation.lock("landscape").catch(function () {});
+            },
+            function () {
+              root.removeAttribute("data-fullscreen");
+              if (window.__demoFit) window.__demoFit();
+            },
+          );
         });
       })();
     </script>

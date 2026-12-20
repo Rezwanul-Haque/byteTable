@@ -20,6 +20,8 @@ import "../shared/styles/global.css";
 import "../shared/styles/glass.css";
 import "../shared/styles/liquid.css";
 
+// Before any app module: fills in an API plain-http origins lack.
+import "./randomUuid";
 // Must come before the bootstrap: seeds the demo's default theme (Liquid Glass)
 // on a first visit, and ES modules evaluate in import order.
 import "./defaultTheme";

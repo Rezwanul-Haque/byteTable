@@ -287,6 +287,9 @@
   .demo-note-body b { display:block; font-size:15px; margin-bottom:4px; }
   .demo-note-body p { color:var(--dim); font-size:13.5px; line-height:1.5; }
   .demo-note-actions { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  /* The live demo on a phone: a desktop-size frame, scaled to the screen by the demo button script. */
+  #demoStage { position:fixed; top:0; left:0; z-index:100; border:0; background:#0b1016; transform-origin:0 0; }
+  .demo-staged, .demo-staged body { overflow:hidden; }
   @keyframes demo-note-in { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
   @media (prefers-reduced-motion: reduce){ .demo-note { animation:none; } }
 </style>
@@ -825,7 +828,7 @@
     <p>It runs ByteTable's desktop interface in your browser, so it shines on a laptop or desktop. Come back on one for the full experience — or turn your phone sideways and take a peek anyway.</p>
     <div class="demo-note-actions">
       <button type="button" class="btn btn-primary" id="demoNoteOk">Got it</button>
-      <a class="btn btn-ghost" href="v2/?desktop">Open anyway</a>
+      <a class="btn btn-ghost" id="demoNoteOpen" href="v2/?desktop">Open anyway</a>
     </div>
   </div>
 </div>
@@ -864,6 +867,58 @@
     if (ok) ok.addEventListener('click', close);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !note.hidden) close();
+    });
+
+    // "Open anyway" on a phone. The desktop needs the whole screen held
+    // sideways, and a browser only grants fullscreen and a rotation lock from
+    // a tap, which a page load is not. So where both exist (Android) this tap
+    // is spent here: go fullscreen landscape and show the demo in a frame laid
+    // out at desktop size (about 560px tall) and scaled to fit, without
+    // leaving the page. Leaving fullscreen closes it. Everywhere else
+    // (iPhones), or if the browser refuses, the link opens v2/?desktop, which
+    // asks for the phone to be turned.
+    var open = document.getElementById('demoNoteOpen');
+    var root = document.documentElement;
+    var stage = null;
+    function fitStage() {
+      if (!stage) return;
+      var w = Math.round(560 * window.innerWidth / (window.innerHeight || 1));
+      w = Math.min(1500, Math.max(1200, w || 1200));
+      var k = window.innerWidth / w;
+      stage.style.width = w + 'px';
+      stage.style.height = Math.ceil(window.innerHeight / k) + 'px';
+      stage.style.transform = 'scale(' + k + ')';
+    }
+    function closeStage() {
+      if (!stage) return;
+      stage.remove();
+      stage = null;
+      root.classList.remove('demo-staged');
+    }
+    if (open) open.addEventListener('click', function (e) {
+      var small = (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches) &&
+        Math.min(screen.width, screen.height) < 900;
+      if (!small || !root.requestFullscreen || !screen.orientation || !screen.orientation.lock) return;
+      e.preventDefault();
+      root.requestFullscreen().then(function () {
+        return screen.orientation.lock('landscape');
+      }).then(function () {
+        note.hidden = true;
+        stage = document.createElement('iframe');
+        stage.id = 'demoStage';
+        stage.title = 'ByteTable live demo';
+        stage.src = 'v2/?embed';
+        fitStage();
+        root.classList.add('demo-staged');
+        document.body.appendChild(stage);
+      }).catch(function () {
+        if (document.fullscreenElement) document.exitFullscreen();
+        location.href = open.href;
+      });
+    });
+    window.addEventListener('resize', fitStage);
+    document.addEventListener('fullscreenchange', function () {
+      if (!document.fullscreenElement) closeStage();
     });
   })();
 

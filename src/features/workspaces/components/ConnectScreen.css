@@ -540,6 +540,10 @@
   border-radius: 10px;
   background: var(--bg1);
   overflow: hidden;
+  /* `overflow: hidden` lets a flex item shrink below its content, so in a
+     short window the groups were squashed and clipped instead of overflowing
+     `.connect-list`, which then had nothing to scroll. */
+  flex-shrink: 0;
 }
 .proj-acc-head {
   display: flex;

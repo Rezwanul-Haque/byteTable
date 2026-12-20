@@ -344,6 +344,12 @@ pub fn run() {
         // M9 schema-map "Export diagram…" save dialog) are granted in
         // capabilities/default.json.
         .plugin(tauri_plugin_dialog::init())
+        // Clipboard plugin: a NATIVE clipboard read for the data-file sheet's
+        // "Paste from clipboard" button. The webview's own
+        // `navigator.clipboard.readText()` makes macOS pop a second "Paste"
+        // bubble the user has to click; reading through the OS does not. Only
+        // `clipboard-manager:allow-read-text` is granted.
+        .plugin(tauri_plugin_clipboard_manager::init())
         // Updater + process plugins: the renderer checks GitHub releases for a
         // newer signed build, downloads/installs it, and relaunches. Updater is
         // desktop-only (no-op target on mobile, which we don't ship).

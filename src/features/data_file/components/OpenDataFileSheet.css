@@ -72,6 +72,14 @@
   font-size: 11px;
 }
 
+/* The paste button sits centred under the drop zone, tucked up against it so
+   it reads as a third way in rather than as its own section. */
+.csvo-paste {
+  display: flex;
+  justify-content: center;
+  margin-top: -6px;
+}
+
 .csvo-samples-h {
   font-size: 10px;
   text-transform: uppercase;

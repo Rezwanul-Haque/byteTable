@@ -10,9 +10,13 @@
 //    and `FileReader` cover both click-to-browse and HTML5 drop.
 //
 // Both paths produce the same {@link PickedFile}, so the sheet never branches.
+//
+// A third source needs neither: text PASTED from the clipboard. It has no path
+// and no name of its own, so {@link pastedFile} gives it one.
 
 import { readTextFile } from "../../shared/api/engine";
 import { t } from "../../shared/i18n";
+import { sniff } from "./core";
 
 /** The extensions the picker filters to — delimited text, nothing binary. */
 const EXTENSIONS = ["csv", "tsv", "txt", "tab", "psv"];
@@ -71,4 +75,45 @@ export function readBrowserFile(file: File): Promise<PickedFile> {
     reader.onerror = () => reject(new Error(t("io.readFailName", { name: file.name })));
     reader.readAsText(file);
   });
+}
+
+/**
+ * Wrap pasted clipboard text as a file. It has no path, so the viewer treats it
+ * like a sample: unsaved, with Save As as the only way to disk.
+ *
+ * The name follows the sniffed delimiter because a copy out of a spreadsheet is
+ * tab-separated, and `pasted.csv` would be a lie about its contents. Throws
+ * when there is nothing to parse — an empty clipboard is a user-facing error,
+ * not an empty table.
+ */
+export function pastedFile(text: string): PickedFile {
+  if (text.trim() === "") throw new Error(t("dfile.clipboardEmpty"));
+  const name = sniff(text).delimiter === "\t" ? "pasted.tsv" : "pasted.csv";
+  return { name, path: null, size: new Blob([text]).size, text };
+}
+
+/**
+ * Read the clipboard as text and wrap it (the sheet's Paste button; ⌘V arrives
+ * as a paste event carrying its own text and never comes through here).
+ *
+ * On the desktop the read goes through the OS, NOT `navigator.clipboard`: a
+ * programmatic read from web content makes macOS show its own floating "Paste"
+ * bubble that has to be clicked before the text is released — a second paste
+ * button under the one just pressed. The web API is the plain-browser path only.
+ */
+export async function readClipboardFile(): Promise<PickedFile> {
+  let text: string;
+  try {
+    if (hasDesktopShell()) {
+      const { readText } = await import("@tauri-apps/plugin-clipboard-manager");
+      text = await readText();
+    } else {
+      text = await navigator.clipboard.readText();
+    }
+  } catch {
+    // Either API rejects when the clipboard holds no text (an image, say) as
+    // well as when access is refused, and neither message is fit for a toast.
+    throw new Error(t("dfile.clipboardBlocked"));
+  }
+  return pastedFile(text);
 }

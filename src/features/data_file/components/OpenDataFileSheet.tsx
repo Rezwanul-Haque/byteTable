@@ -1,6 +1,9 @@
 // "Open a data file" sheet (M35 Task 4) — ported from the prototype's
 // `OpenDataFileSheet` (csv-open.jsx).
 //
+// The file can also be PASTED (⌘V, or the button under the drop zone): the
+// clipboard text becomes a path-less `pasted.csv`, previewed like any other.
+//
 // ONE overlay, reachable from three places: the connect screen's "Open file"
 // menu, File ▸ Open ▸ Open CSV, and the viewer's own parse pill. It is not an
 // importer and it writes nothing itself — it produces a {@link DataFileRef}
@@ -28,8 +31,10 @@ import { analyze, delimLabel, fmtBytes, parse, sniff, TYPES } from "../core";
 import { DEMOS } from "../demos";
 import {
   hasDesktopShell,
+  pastedFile,
   pickDataFile,
   readBrowserFile,
+  readClipboardFile,
   readPath,
   type PickedFile,
 } from "../dialog";
@@ -141,6 +146,27 @@ export function OpenDataFileSheet({ onClose, onOpen }: OpenDataFileSheetProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file]);
 
+  // ⌘V / Ctrl+V anywhere in the sheet. Like the drop listener it is live only
+  // in the empty state, so a paste can never replace a file already being
+  // previewed. A file copied in the OS file manager arrives as a `File` rather
+  // than text and is read like a drop.
+  useEffect(() => {
+    if (file) return;
+    const onPaste = (event: ClipboardEvent) => {
+      const data = event.clipboardData;
+      if (!data) return;
+      const copied = data.files[0];
+      const text = data.getData("text/plain");
+      event.preventDefault();
+      if (copied) load(() => readBrowserFile(copied));
+      else load(() => Promise.resolve().then(() => pastedFile(text)));
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+    // Same reasoning as the drop effect above for leaving `load` out.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file]);
+
   const cols = analysis?.cols ?? [];
   const previewCols = cols.slice(0, PREVIEW_COLS);
   const errors = analysis ? analysis.issues.filter((i) => i.sev === "error").length : 0;
@@ -206,6 +232,17 @@ export function OpenDataFileSheet({ onClose, onOpen }: OpenDataFileSheetProps) {
                 if (chosen) load(() => readBrowserFile(chosen));
               }}
             />
+
+            <div className="csvo-paste">
+              <Btn
+                icon="content_paste"
+                variant="text"
+                disabled={busy}
+                onClick={() => load(readClipboardFile)}
+              >
+                {t("dfile.pasteClipboard")}
+              </Btn>
+            </div>
 
             <div className="csvo-samples-h">{t("dfile.samplesHeading")}</div>
             <div className="csvo-samples">

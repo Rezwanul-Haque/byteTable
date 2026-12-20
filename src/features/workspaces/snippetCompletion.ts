@@ -42,14 +42,16 @@ export function toSnippetCompletion(snippet: Snippet): Completion {
   const option = snippetCompletion(snippet.body, {
     label: snippet.abbreviation ?? snippet.name,
     displayLabel: snippet.abbreviation ?? snippet.name,
-    // The name as the row's hint, so an abbreviation row says what it expands
-    // to without the user having to accept it to find out.
-    detail: snippet.name,
+    // No `detail`: CodeMirror renders it as a second, italic copy of the name
+    // beside the hint slot below, and the pair squeezed the label itself out
+    // of the row.
   });
   const enriched: BtCompletion = {
     ...option,
     btKind: "snippet",
     btIcon: "bolt",
+    // The name as the row's hint, so an abbreviation row says what it expands
+    // to without the user having to accept it to find out.
     btSource: snippet.abbreviation ? snippet.name : undefined,
   };
   return enriched;

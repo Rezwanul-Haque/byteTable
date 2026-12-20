@@ -669,7 +669,7 @@ export const en = {
   "ws.snip.b.join": "Join two tables",
   "ws.snip.b.groupBy": "Group and count",
   "ws.snip.b.cte": "Common table expression",
-  "ws.snip.b.upsert": "Insert or update",
+  "ws.snip.b.upsert": "Upsert",
   "ws.snip.b.find": "Find documents",
   "ws.snip.b.findOne": "Find one document",
   "ws.snip.b.count": "Count documents",

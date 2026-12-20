@@ -51,7 +51,9 @@
 
 /* CM's default label slot, styled as the design's flexible .ac-label. */
 .ac-popup .cm-completionLabel {
-  flex: 1;
+  /* Basis `auto`, not 0: with a 0 basis a long hint beside it took the whole
+     row and the label — the thing being completed — collapsed to nothing. */
+  flex: 1 1 auto;
   min-width: 0;
   color: var(--text);
   overflow: hidden;
@@ -67,10 +69,16 @@
   color: var(--accent);
 }
 
+/* The hint gives way first: it shrinks (and ellipsizes) long before the label
+ * does, so a long table or snippet name never pushes the label out. */
 .ac-popup .ac-hint {
-  flex-shrink: 0;
-  font-size: 10px;
-  color: var(--text-faint);
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--text-dim);
 }
 
 .ac-popup .ac-kind {

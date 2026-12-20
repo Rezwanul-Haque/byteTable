@@ -44,6 +44,7 @@ import { NotebookTab } from "../../notebooks/components/NotebookTab";
 import { AiSqlAskTool } from "../../assistant/components/AiSqlAskTool";
 import { isAssistantEngine } from "../../assistant/logic";
 import { ChangeHistoryTab } from "../../change_history/components/ChangeHistoryTab";
+import { AgentActivityTab } from "../../agent_access/components/AgentActivityTab";
 import { LineageTab } from "../../lineage/components/LineageTab";
 import { UnsavedNotebooksModal } from "../../notebooks/components/UnsavedNotebooksModal";
 import {
@@ -95,6 +96,8 @@ function TabBody({
       return <NotebookTab workspace={workspace} tab={tab} />;
     case "history":
       return <ChangeHistoryTab workspace={workspace} tab={tab} />;
+    case "agents":
+      return <AgentActivityTab workspace={workspace} />;
     case "lineage":
       return <LineageTab workspace={workspace} tab={tab} />;
     case "map":

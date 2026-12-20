@@ -280,6 +280,134 @@ fn migrate_legacy_config_dir(new_dir: &std::path::Path) {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Every engine's connector, registered once — the app's composition root and
+/// the headless MCP server (`bytetable mcp`) build the same set.
+fn connector_registry() -> ConnectorRegistry {
+    let mut registry = ConnectorRegistry::new();
+    registry.register(Engine::Sqlite, Arc::new(SqliteConnector));
+    registry.register(Engine::Postgres, Arc::new(PostgresConnector));
+    registry.register(Engine::Mysql, Arc::new(MysqlConnector));
+    // SQL Server (M21): a fourth relational engine (T-SQL, `tiberius`
+    // TDS driver). Its connector returns an `OpenConnection::Sql`, so it
+    // flows through the same relational workspace host as Postgres/MySQL/
+    // SQLite — only the dialect differs.
+    registry.register(Engine::Mssql, Arc::new(MssqlConnector));
+    // Redis (M13): a key-value engine. Its connector returns an
+    // `OpenConnection::Kv`, kept apart from the SQL connections by the
+    // manager's `get_sql` / `get_kv` kind seam.
+    registry.register(Engine::Redis, Arc::new(RedisConnector));
+    // DynamoDB (M17): a document-store engine. Its connector returns an
+    // `OpenConnection::Document`, kept apart from SQL and Redis by the
+    // manager's `get_document` kind seam.
+    registry.register(Engine::Dynamodb, Arc::new(DynamoConnector));
+    // MongoDB (M18): a document database. Its connector returns an
+    // `OpenConnection::Mongo`, kept apart from SQL / Redis / DynamoDB by
+    // the manager's `get_mongo` kind seam.
+    registry.register(Engine::Mongodb, Arc::new(MongoConnector));
+    // Cassandra (M19): a wide-column engine. Its connector returns an
+    // `OpenConnection::WideColumn`, kept apart from SQL / Redis /
+    // DynamoDB / MongoDB by the manager's `get_wide_column` kind seam.
+    registry.register(Engine::Cassandra, Arc::new(CassandraConnector));
+    // ClickHouse (M25): a columnar OLAP engine. Relational (SQL) — its
+    // connector returns an `OpenConnection::Sql`, so it flows through the
+    // same relational workspace host as Postgres/MySQL/SQLite/SQL Server;
+    // only the dialect differs (ENGINE + ORDER BY DDL, `system.*`
+    // catalog, `ALTER TABLE … UPDATE/DELETE` mutations). Reached over the
+    // ClickHouse HTTP interface by the `reqwest`-based adapter.
+    registry.register(Engine::Clickhouse, Arc::new(ClickhouseConnector));
+    // Typesense (M30): a search engine. Its connector returns an
+    // `OpenConnection::Search`, kept apart from every other family by
+    // the manager's `get_search` kind seam. Reached over the Typesense
+    // HTTP API by the `reqwest`-based adapter, like ClickHouse.
+    registry.register(Engine::Typesense, Arc::new(TypesenseConnector));
+    registry
+}
+
+/// The app's config directory, worked out without a running Tauri app — for
+/// the headless MCP server, which has no `AppHandle` to ask.
+///
+/// Must resolve to the same place as `app.path().app_config_dir()`, which is
+/// the platform config base joined with the bundle identifier:
+/// `~/Library/Application Support/` on macOS, `%APPDATA%` on Windows, and
+/// `$XDG_CONFIG_HOME` (or `~/.config`) elsewhere.
+fn headless_config_dir() -> Option<std::path::PathBuf> {
+    const IDENTIFIER: &str = "com.bytetable.desktop";
+    let env_dir = |key: &str| {
+        std::env::var_os(key)
+            .filter(|v| !v.is_empty())
+            .map(std::path::PathBuf::from)
+    };
+    let base = if cfg!(target_os = "macos") {
+        env_dir("HOME")?.join("Library").join("Application Support")
+    } else if cfg!(target_os = "windows") {
+        env_dir("APPDATA")?
+    } else {
+        // An XDG base must be absolute; a relative one is ignored, per the spec.
+        match env_dir("XDG_CONFIG_HOME").filter(|p| p.is_absolute()) {
+            Some(dir) => dir,
+            None => env_dir("HOME")?.join(".config"),
+        }
+    };
+    Some(base.join(IDENTIFIER))
+}
+
+/// `bytetable mcp`: serve the MCP protocol on stdio, with no window (ADR-0055).
+///
+/// A composition root of its own, beside the app's: the same connection
+/// registry, keychain and settings file, read by a process the agent's client
+/// started. It exits when the client closes stdin.
+///
+/// With agent access off it does not serve at all — it says where the switch
+/// is and exits, so a client configured while the feature is off is offered no
+/// tool rather than a list of tools that all refuse.
+fn run_mcp() -> std::process::ExitCode {
+    use features::agent_access::application::Gateway;
+    use features::agent_access::infrastructure::{
+        DirPendingStore, JsonFileLevelStore, JsonlActivityLog,
+    };
+    use features::agent_access::server;
+
+    let Some(config_dir) = headless_config_dir() else {
+        eprintln!("ByteTable: could not find the configuration directory.");
+        return std::process::ExitCode::FAILURE;
+    };
+    let gateway = Gateway::new(
+        Arc::new(JsonFileConnectionRepository::new(
+            config_dir.join("connections.json"),
+        )),
+        Box::new(JsonFileSettingsStore::new(config_dir.join("settings.json"))),
+        Arc::new(JsonFileLevelStore::new(
+            config_dir.join("agent_access.json"),
+        )),
+        Arc::new(JsonlActivityLog::new(
+            config_dir.join("agent_activity.jsonl"),
+        )),
+        Arc::new(DirPendingStore::new(config_dir.join("agent_pending"))),
+        connector_registry(),
+        Arc::new(KeyringSecretStore::new()),
+    );
+    if !gateway.settings().agent.mcp_on {
+        eprintln!(
+            "ByteTable: agent access is turned off. Turn it on in ByteTable under \
+             Settings > Agent access, then start this again."
+        );
+        return std::process::ExitCode::FAILURE;
+    }
+    gateway.prune_log();
+    server::serve(&gateway);
+    std::process::ExitCode::SUCCESS
+}
+
+/// The process entry point: the MCP server when started as `bytetable mcp`,
+/// the desktop app otherwise.
+pub fn main_entry() -> std::process::ExitCode {
+    if std::env::args().nth(1).as_deref() == Some("mcp") {
+        return run_mcp();
+    }
+    run();
+    std::process::ExitCode::SUCCESS
+}
+
 pub fn run() {
     // WebKitGTK (Linux Tauri webview) on X11 has a broken accelerated-compositing
     // path: virtualized data-grid rows are absolutely positioned and moved with
@@ -438,43 +566,51 @@ pub fn run() {
                 JsonFileConnectionRepository::new(config_dir.join("connections.json")),
             );
             let secret_store: Arc<dyn SecretStore> = Arc::new(KeyringSecretStore::new());
-            let mut registry = ConnectorRegistry::new();
-            registry.register(Engine::Sqlite, Arc::new(SqliteConnector));
-            registry.register(Engine::Postgres, Arc::new(PostgresConnector));
-            registry.register(Engine::Mysql, Arc::new(MysqlConnector));
-            // SQL Server (M21): a fourth relational engine (T-SQL, `tiberius`
-            // TDS driver). Its connector returns an `OpenConnection::Sql`, so it
-            // flows through the same relational workspace host as Postgres/MySQL/
-            // SQLite — only the dialect differs.
-            registry.register(Engine::Mssql, Arc::new(MssqlConnector));
-            // Redis (M13): a key-value engine. Its connector returns an
-            // `OpenConnection::Kv`, kept apart from the SQL connections by the
-            // manager's `get_sql` / `get_kv` kind seam.
-            registry.register(Engine::Redis, Arc::new(RedisConnector));
-            // DynamoDB (M17): a document-store engine. Its connector returns an
-            // `OpenConnection::Document`, kept apart from SQL and Redis by the
-            // manager's `get_document` kind seam.
-            registry.register(Engine::Dynamodb, Arc::new(DynamoConnector));
-            // MongoDB (M18): a document database. Its connector returns an
-            // `OpenConnection::Mongo`, kept apart from SQL / Redis / DynamoDB by
-            // the manager's `get_mongo` kind seam.
-            registry.register(Engine::Mongodb, Arc::new(MongoConnector));
-            // Cassandra (M19): a wide-column engine. Its connector returns an
-            // `OpenConnection::WideColumn`, kept apart from SQL / Redis /
-            // DynamoDB / MongoDB by the manager's `get_wide_column` kind seam.
-            registry.register(Engine::Cassandra, Arc::new(CassandraConnector));
-            // ClickHouse (M25): a columnar OLAP engine. Relational (SQL) — its
-            // connector returns an `OpenConnection::Sql`, so it flows through the
-            // same relational workspace host as Postgres/MySQL/SQLite/SQL Server;
-            // only the dialect differs (ENGINE + ORDER BY DDL, `system.*`
-            // catalog, `ALTER TABLE … UPDATE/DELETE` mutations). Reached over the
-            // ClickHouse HTTP interface by the `reqwest`-based adapter.
-            registry.register(Engine::Clickhouse, Arc::new(ClickhouseConnector));
-            // Typesense (M30): a search engine. Its connector returns an
-            // `OpenConnection::Search`, kept apart from every other family by
-            // the manager's `get_search` kind seam. Reached over the Typesense
-            // HTTP API by the `reqwest`-based adapter, like ClickHouse.
-            registry.register(Engine::Typesense, Arc::new(TypesenseConnector));
+            let registry = connector_registry();
+
+            // Agent access (ADR-0055): the app never serves an agent itself.
+            // It shares files with the `bytetable mcp` process — levels, the
+            // activity log, and the changes agents proposed — and it is the
+            // only place an approved change runs.
+            {
+                use features::agent_access::application::approval::Approver;
+                use features::agent_access::infrastructure::{
+                    DirPendingStore, JsonFileLevelStore, JsonlActivityLog,
+                };
+                use features::agent_access::ports::{ActivityLog, LevelStore};
+                let levels: Arc<dyn LevelStore> = Arc::new(JsonFileLevelStore::new(
+                    config_dir.join("agent_access.json"),
+                ));
+                let log: Arc<dyn ActivityLog> = Arc::new(JsonlActivityLog::new(
+                    config_dir.join("agent_activity.jsonl"),
+                ));
+                let settings_path = config_dir.join("settings.json");
+                let approver = Arc::new(Approver::new(
+                    Arc::clone(&repository),
+                    Box::new(JsonFileSettingsStore::new(settings_path.clone())),
+                    Arc::clone(&levels),
+                    Arc::clone(&log),
+                    Arc::new(DirPendingStore::new(config_dir.join("agent_pending"))),
+                    connector_registry(),
+                    Arc::clone(&secret_store),
+                ));
+                // A sign of life for the MCP server: with no app running there
+                // is nobody to approve a change, and it refuses to file one.
+                // A thread rather than a renderer timer, so a window hidden to
+                // the tray still counts as running.
+                let beating = Arc::clone(&approver);
+                std::thread::spawn(move || loop {
+                    beating.beat();
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                });
+                app.manage(features::agent_access::commands::AgentAccessState::new(
+                    Arc::clone(&repository),
+                    Box::new(JsonFileSettingsStore::new(settings_path)),
+                    levels,
+                    log,
+                    approver,
+                ));
+            }
             // Consul: a key-value store beside a service catalog. Its connector
             // returns an `OpenConnection::Registry`, kept apart from every
             // other family by the manager's `get_registry` kind seam. Reached
@@ -760,6 +896,15 @@ pub fn run() {
             features::schedules::commands::schedule_runs,
             features::schedules::commands::schedule_run_now,
             features::schedules::commands::schedule_reveal,
+            features::agent_access::commands::agent_levels,
+            features::agent_access::commands::agent_level_set,
+            features::agent_access::commands::agent_activity,
+            features::agent_access::commands::agent_activity_clear,
+            features::agent_access::commands::agent_server_path,
+            features::agent_access::commands::agent_pending,
+            features::agent_access::commands::agent_pending_preview,
+            features::agent_access::commands::agent_pending_approve,
+            features::agent_access::commands::agent_pending_deny,
             features::snippets::commands::snippet_list,
             features::snippets::commands::snippet_save,
             features::snippets::commands::snippet_delete,

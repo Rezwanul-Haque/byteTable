@@ -42,6 +42,9 @@ tauri-plugin-single-instance = "2"
 # — 133 denied warnings in `make clippy`, none of them ours.
 async-trait = "0.1.92"
 uuid = { version = "1.20.0", features = ["v4", "serde"] }
+# Agent access (ADR-0055) ports the renderer's masking rules, which are regular
+# expressions. Already in the tree through sqlx and others; this only names it.
+regex = "1"
 # `net` + `io-util` + `time` are added in M12 Task 3 for the SSH tunnel
 # (`TcpListener`/`TcpStream`, `copy_bidirectional`, connect timeouts); russh
 # also drives I/O on this runtime.

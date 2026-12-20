@@ -70,6 +70,13 @@ export type UndoKeepEntries = (typeof UNDO_KEEP_ENTRIES)[number];
 export const UNDO_MAX_ROWS = [100, 1000, 10000] as const;
 export type UndoMaxRows = (typeof UNDO_MAX_ROWS)[number];
 
+/** Rows an agent's read may return per call (ADR-0055). */
+export const MCP_ROW_CAPS = [100, 500, 2000] as const;
+export type McpRowCap = (typeof MCP_ROW_CAPS)[number];
+/** Seconds before an agent's read is cancelled. */
+export const MCP_TIMEOUTS = [5, 10, 30] as const;
+export type McpTimeout = (typeof MCP_TIMEOUTS)[number];
+
 export type ObjectLayout = "list" | "columns" | "map";
 
 export type KvLayout = "list" | "columns";
@@ -123,6 +130,18 @@ export interface Settings {
   maskPerson: boolean;
   /** Extra column names, comma separated; `*` = any text. */
   maskCustom: string;
+  /** Agent access (ADR-0055): let outside AI agents use the local MCP server. */
+  mcpOn: boolean;
+  /** Offer agents the change-proposing tool at all. Off by default. */
+  mcpWrites: boolean;
+  /** Mask sensitive values for agents, whatever `maskOn` says for the screen. */
+  mcpMask: boolean;
+  /** Rows per call. */
+  mcpRowCap: McpRowCap;
+  /** Seconds before a read is cancelled. */
+  mcpTimeout: McpTimeout;
+  /** Refuse a full scan of a very large table before running it. */
+  mcpGuard: boolean;
   restoreTabs: boolean;
   /** Periodically refresh the sidebar object list (+ Redis keyspace). */
   autoRefresh: boolean;
@@ -249,6 +268,12 @@ export const DEFAULTS: Settings = {
   maskSecret: true,
   maskPerson: false,
   maskCustom: "",
+  mcpOn: false,
+  mcpWrites: false,
+  mcpMask: true,
+  mcpRowCap: 500,
+  mcpTimeout: 10,
+  mcpGuard: true,
   restoreTabs: true,
   autoRefresh: true,
   autoRefreshSec: 10,
@@ -336,6 +361,8 @@ export function mergeSettings(stored: unknown): Settings {
   if (!UNDO_KEEP_ENTRIES.includes(merged.undoKeepEntries))
     merged.undoKeepEntries = DEFAULTS.undoKeepEntries;
   if (!UNDO_MAX_ROWS.includes(merged.undoMaxRows)) merged.undoMaxRows = DEFAULTS.undoMaxRows;
+  if (!MCP_ROW_CAPS.includes(merged.mcpRowCap)) merged.mcpRowCap = DEFAULTS.mcpRowCap;
+  if (!MCP_TIMEOUTS.includes(merged.mcpTimeout)) merged.mcpTimeout = DEFAULTS.mcpTimeout;
   // The assistant's choice keys are closed sets, and `aiAllowed` must be a
   // plain map: `typeof null === "object"` would otherwise let a null through.
   if (!AI_PROVIDERS.has(merged.aiProvider)) merged.aiProvider = DEFAULTS.aiProvider;

@@ -62,6 +62,7 @@ import { useSettingsStore, type SettingsTabId } from "../state";
 import { AiSettingsPane } from "../../assistant/components/AiSettingsPane";
 import { AiAlphaTag } from "../../assistant/components/AiBits";
 import { HistorySettingsPane } from "../../change_history/components/HistorySettingsPane";
+import { AgentSettingsPane } from "../../agent_access/components/AgentSettingsPane";
 import { MaskSettingsPane } from "../../masking/components/MaskSettingsPane";
 import { SetRow, SetSeg, SetToggle } from "./SetControls";
 import "./SettingsModal.css";
@@ -77,6 +78,7 @@ const TABS: { id: SettingsTabId; key: StringKey; icon: string }[] = [
   { id: "masking", key: "set.tab.masking", icon: "visibility_off" },
   { id: "history", key: "set.tab.history", icon: "history" },
   { id: "ai", key: "set.tab.ai", icon: "auto_awesome" },
+  { id: "agents", key: "set.tab.agents", icon: "smart_toy" },
 ];
 
 // The region picker reads its labels through the locale (`set.region.*`) rather
@@ -625,7 +627,7 @@ export function SettingsModal({ tab: initialTab, onClose }: SettingsModalProps) 
               onClick={() => setTab(tb.id)}
             >
               <Icon name={tb.icon} size={16} />{" "}
-              {tb.id === "ai" ? (
+              {tb.id === "ai" || tb.id === "agents" ? (
                 <span className="ai-alpha-host">
                   {t(tb.key)}
                   <AiAlphaTag />
@@ -919,6 +921,8 @@ export function SettingsModal({ tab: initialTab, onClose }: SettingsModalProps) 
           {tab === "masking" ? <MaskSettingsPane /> : null}
 
           {tab === "history" ? <HistorySettingsPane /> : null}
+
+          {tab === "agents" ? <AgentSettingsPane /> : null}
 
           {tab === "behavior" ? (
             <>

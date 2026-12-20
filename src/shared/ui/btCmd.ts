@@ -36,6 +36,8 @@ export type BtCmdId =
   // Change history (M48).
   | "history"
   | "undo-data"
+  // Agent access (ADR-0055): open the agent activity tab.
+  | "agents"
   | "run"
   | "format"
   | "explain"

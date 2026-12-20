@@ -26,6 +26,7 @@ import type { Workspace } from "../types";
 import { homeSchema, isDataFileWorkspace } from "../types";
 import { HistoryStatusChip } from "../../change_history/components/HistoryStatusChip";
 import { MaskStatusChip } from "../../masking/components/MaskSwitches";
+import { AgentStatusChip } from "../../agent_access/components/AgentStatusChip";
 import { AiStatusChip } from "../../assistant/components/AiStatusChip";
 import { isAssistantEngine } from "../../assistant/logic";
 import "../../processes/components/ProcessList.css";
@@ -96,6 +97,12 @@ export function StatusBar({ workspace }: { workspace: Workspace }) {
       ) : null}
       {workspace.kind === "sql" && !isDataFileWorkspace(workspace) ? (
         <HistoryStatusChip connectionId={workspace.saved.id} />
+      ) : null}
+      {/* Agent access (ADR-0055): whether outside AI agents can use this
+          connection. Saved connections only — a file opened ad hoc has no
+          entry agents could name. */}
+      {workspace.kind === "sql" && !isDataFileWorkspace(workspace) ? (
+        <AgentStatusChip connection={workspace.saved} />
       ) : null}
       {/* Data masking (M49): the switch, in every SQL workspace. */}
       {workspace.kind === "sql" ? <MaskStatusChip /> : null}

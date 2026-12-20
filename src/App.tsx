@@ -9,6 +9,7 @@ import { ReadOnlyProvider } from "./shared/ui/ReadOnlyProvider";
 import { useRepaintOnRestore } from "./shared/hooks/useRepaintOnRestore";
 import { usePreferencesStore } from "./features/preferences/state";
 import { useSettingsStore } from "./features/settings/state";
+import { AgentApprovals } from "./features/agent_access/components/AgentApprovals";
 import { SettingsModal } from "./features/settings/components/SettingsModal";
 import { subscribeSettings } from "./features/settings/sync";
 import { ConnectScreen } from "./features/workspaces/components/ConnectScreen";
@@ -348,6 +349,8 @@ export function App() {
           check toasts must work with the schedules manager closed. Inside the
           provider because it toasts; renders nothing. */}
       <ScheduleEventsBridge />
+      {/* Changes outside AI agents proposed, waiting for an answer (ADR-0055). */}
+      <AgentApprovals />
       {/* File ▸ Open ▸ Open CSV / Open DB. Inside the provider because both
           flows toast; renders the sheet (CSV) or nothing (the native picker). */}
       <FileOpenBridge request={fileOpenRequest} onDone={() => setFileOpenRequest(null)} />

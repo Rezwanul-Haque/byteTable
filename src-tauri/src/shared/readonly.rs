@@ -161,6 +161,17 @@ pub fn statement_count(sql: &str) -> usize {
         .count()
 }
 
+/// The first keyword of `sql`, lowercased, with comments and quoted spans
+/// ignored — `None` for blank or comment-only input. For a caller that must
+/// tell *which* kind of statement it holds rather than only whether it reads
+/// (agent access accepts a `SELECT` but not a `SHOW`).
+pub fn leading_keyword(sql: &str) -> Option<String> {
+    tokenize(&strip_literals_and_comments(sql))
+        .into_iter()
+        .next()
+        .map(|t| t.word)
+}
+
 /// One identifier/keyword from a statement, lowercased, plus whether it is
 /// immediately followed by `(` — i.e. used as a function call.
 struct Token {

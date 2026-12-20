@@ -662,12 +662,14 @@ pub async fn record(
                             Ok(_) => {
                                 let mut p = Pending::new();
                                 p.add(sql, &verb_of(sql), c);
-                                entries.extend(p.finish(
-                                    connection_id,
-                                    schema,
-                                    Source::Statement,
-                                    &limits,
-                                ));
+                                // An agent's approved change keeps its own
+                                // source, so the history says who asked.
+                                let source = if source == Source::Agent {
+                                    Source::Agent
+                                } else {
+                                    Source::Statement
+                                };
+                                entries.extend(p.finish(connection_id, schema, source, &limits));
                                 outcomes.push(ok(sql, r));
                             }
                             Err(e) => outcomes.push(err(sql, e)),

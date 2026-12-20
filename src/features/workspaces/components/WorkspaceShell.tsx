@@ -30,6 +30,7 @@ export function WorkspaceShell({ workspace }: { workspace: Workspace }) {
   const openMapTab = useWorkspacesStore((state) => state.openMapTab);
   const openBoardTab = useWorkspacesStore((state) => state.openBoardTab);
   const openHistoryTab = useWorkspacesStore((state) => state.openHistoryTab);
+  const openAgentsTab = useWorkspacesStore((state) => state.openAgentsTab);
   const openProcessesTab = useWorkspacesStore((state) => state.openProcessesTab);
   const openPrivilegesTab = useWorkspacesStore((state) => state.openPrivilegesTab);
   const togglePanel = usePanelStore((state) => state.togglePanel);
@@ -56,6 +57,8 @@ export function WorkspaceShell({ workspace }: { workspace: Workspace }) {
   // Change history (M48).
   useBtCmd("history", () => openHistoryTab());
   useBtCmd("undo-data", () => openHistoryTab({ focus: "undoable" }));
+  // Agent access (ADR-0055).
+  useBtCmd("agents", () => openAgentsTab());
   useBtCmd("privileges", () => {
     openPrivilegesTab(home);
   });

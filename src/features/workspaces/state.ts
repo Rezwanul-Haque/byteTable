@@ -320,6 +320,8 @@ interface WorkspacesFeatureState {
     filter?: HistoryFilter | null;
     focus?: "latest" | "undoable" | null;
   }) => void;
+  /** Open (or focus) the workspace's Agent activity tab (ADR-0055). */
+  openAgentsTab: () => void;
   /** Open (or focus) the lineage tab that started from `table`'s row `key`
    *  (M50). One tab per starting row. */
   openLineageTab: (schema: string, table: string, key: CellValue) => void;
@@ -1112,6 +1114,17 @@ export const useWorkspacesStore = create<WorkspacesFeatureState>((set, get) => (
           };
         }
         const tab: Tab = { id: newTabId("history"), kind: "history", ...patch };
+        return { tabs: [...tabs, tab], activeTabId: tab.id };
+      }),
+    })),
+
+  openAgentsTab: () =>
+    set((state) => ({
+      workspaces: patchActiveUi(state, (ui) => {
+        const tabs = ui.tabs ?? [];
+        const existing = tabs.find((t) => t.kind === "agents");
+        if (existing) return { activeTabId: existing.id };
+        const tab: Tab = { id: newTabId("agents"), kind: "agents" };
         return { tabs: [...tabs, tab], activeTabId: tab.id };
       }),
     })),

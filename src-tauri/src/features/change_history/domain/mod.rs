@@ -27,6 +27,8 @@ pub enum Source {
     Transaction,
     /// A table action (Truncate).
     Action,
+    /// A change an outside AI agent proposed and the user approved (ADR-0055).
+    Agent,
 }
 
 /// Why an entry is listed but cannot be undone (rule 4).

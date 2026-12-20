@@ -353,6 +353,9 @@ export type Tab =
       focus?: "latest" | "undoable" | null;
       nonce?: number;
     }
+  // Agent activity (ADR-0055): every call an outside AI agent made on this
+  // connection through the MCP server. Singleton per workspace.
+  | { id: string; kind: "agents" }
   // Row lineage (M50): one row and the rows linked to it by declared foreign
   // keys. One tab per STARTING row (`trail[0]`); walking appends to `trail` and
   // moves `at`, and lives on the tab because only the active tab is mounted.

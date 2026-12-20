@@ -279,6 +279,55 @@ impl Default for MaskSettings {
     }
 }
 
+/// Agent access (ADR-0055), flattened into [`Settings`] like [`AiSettings`]:
+/// whether outside AI agents may reach ByteTable's connections through the
+/// local MCP server at all, whether they may propose changes, and the limits
+/// on what a read sends back.
+///
+/// Both switches default **off**. `mcp_writes` is separate from `mcp_on` on
+/// purpose: with it off the write tool is not even offered, so turning agent
+/// access on can never, by itself, let an agent change data.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentSettings {
+    #[serde(default)]
+    pub mcp_on: bool,
+    #[serde(default)]
+    pub mcp_writes: bool,
+    /// Mask sensitive values for agents, whatever `mask_on` says for the screen.
+    #[serde(default = "default_true")]
+    pub mcp_mask: bool,
+    /// Rows per call: 100 | 500 | 2000.
+    #[serde(default = "default_mcp_row_cap")]
+    pub mcp_row_cap: u32,
+    /// Seconds before a read is cancelled: 5 | 10 | 30.
+    #[serde(default = "default_mcp_timeout")]
+    pub mcp_timeout: u32,
+    /// Refuse a full scan of a very large table before running it.
+    #[serde(default = "default_true")]
+    pub mcp_guard: bool,
+}
+
+fn default_mcp_row_cap() -> u32 {
+    500
+}
+fn default_mcp_timeout() -> u32 {
+    10
+}
+
+impl Default for AgentSettings {
+    fn default() -> Self {
+        Self {
+            mcp_on: false,
+            mcp_writes: false,
+            mcp_mask: true,
+            mcp_row_cap: default_mcp_row_cap(),
+            mcp_timeout: default_mcp_timeout(),
+            mcp_guard: true,
+        }
+    }
+}
+
 /// The change history's settings (M48), flattened into [`Settings`] like
 /// [`AiSettings`]: whether to record, and how long / how much / how large.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -521,6 +570,9 @@ pub struct Settings {
     /// Data masking (M49), flattened — see [`MaskSettings`].
     #[serde(flatten, default)]
     pub mask: MaskSettings,
+    /// Agent access (ADR-0055), flattened — see [`AgentSettings`].
+    #[serde(flatten, default)]
+    pub agent: AgentSettings,
 }
 
 impl Default for Settings {
@@ -559,6 +611,7 @@ impl Default for Settings {
             ai: AiSettings::default(),
             history: HistorySettings::default(),
             mask: MaskSettings::default(),
+            agent: AgentSettings::default(),
         }
     }
 }
@@ -582,6 +635,13 @@ mod tests {
         assert!(!s.relative_time);
         assert!(s.confirm_prod);
         assert!(s.confirm_risky);
+        // Agent access is off, and so are agent writes, until the user says so.
+        assert!(!s.agent.mcp_on);
+        assert!(!s.agent.mcp_writes);
+        assert!(s.agent.mcp_mask);
+        assert_eq!(s.agent.mcp_row_cap, 500);
+        assert_eq!(s.agent.mcp_timeout, 10);
+        assert!(s.agent.mcp_guard);
         assert_eq!(s.default_limit, 300);
         assert_eq!(s.editor_keymap, EditorKeymap::Default);
         assert!(s.restore_tabs);
@@ -691,6 +751,14 @@ mod tests {
                 mask_on: true,
                 mask_custom: "salary, *_note".to_string(),
                 ..MaskSettings::default()
+            },
+            agent: AgentSettings {
+                mcp_on: true,
+                mcp_writes: true,
+                mcp_mask: false,
+                mcp_row_cap: 2000,
+                mcp_timeout: 30,
+                mcp_guard: false,
             },
         };
         let json = serde_json::to_string(&s).expect("serialize");

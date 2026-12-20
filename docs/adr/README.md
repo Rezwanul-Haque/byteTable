@@ -63,6 +63,7 @@ New ADRs: copy [`template.md`](template.md), take the next number, and add a row
 | [0052](0052-auto-updater-and-release-pipeline.md) | Signed in-app updates from GitHub Releases, cut by `make tag` | App shell | 2026-06-15 |
 | [0053](0053-app-shell-tray-single-instance-splash.md) | App shell: close-to-tray, single instance, splash, own-resource readout, report issue | App shell | 2026-06-13 |
 | [0054](0054-command-palette-and-menus.md) | In-window app menus, a `bt:cmd` bus, the command palette and shared context menus | App shell | 2026-06-13 |
+| [0055](0055-agent-access-mcp-server.md) | Agent access: a local MCP server with a small tool set, writes off by default, changes approved in the app (alpha) | Architecture | 2026-12-20 |
 | [0056](0056-consul-engine.md) | Consul engine: registry port family over HTTP, key-value first, undo through the change history | Engines | 2026-12-21 |
 | [0057](0057-updater-signing-key-and-release-setup.md) | One updater signing key, held as GitHub secrets, and the one-time setup around it | App shell | 2026-06-15 |
 | [0058](0058-design-system-tokens-and-ui-primitives.md) | Design system: CSS custom-property tokens, in-house UI primitives, bundled fonts and icons | Architecture | 2026-06-12 |

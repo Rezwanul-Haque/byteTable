@@ -1,0 +1,490 @@
+/* Agent access (ADR-0055): the Settings pane, the status chip, and what the
+   activity tab adds on top of the change history's layout (`.ul-*`). */
+
+/* ---- Settings pane ---- */
+
+/* Everything under the main switch: dimmed and inert while agent access is off. */
+.agt-rest {
+  transition: opacity 0.15s ease-out;
+}
+.agt-rest.off {
+  opacity: 0.45;
+}
+.agt-where {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+.agt-code {
+  position: relative;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg0);
+}
+.agt-code pre {
+  margin: 0;
+  padding: 10px 40px 10px 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.agt-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+.agt-conns {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 232px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.agt-conns li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 5px 10px 5px 12px;
+  font-size: 12.5px;
+}
+.agt-conns li + li {
+  border-top: 1px solid var(--border);
+}
+.agt-conn-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.agt-grow {
+  flex: 1;
+}
+.agt-level {
+  flex: none;
+  width: 150px;
+}
+.agt-unsupported {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+
+.agt-legend {
+  margin: 12px 0 0;
+  display: grid;
+  gap: 5px;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.agt-legend > div {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 10px;
+}
+.agt-legend dt {
+  color: var(--text);
+}
+.agt-legend dd {
+  margin: 0;
+  color: var(--text-faint);
+}
+
+.agt-tools {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.agt-tools th,
+.agt-tools td {
+  padding: 7px 10px 7px 0;
+  text-align: start;
+  vertical-align: top;
+  border-top: 1px solid var(--border);
+}
+.agt-tools tr:first-child th,
+.agt-tools tr:first-child td {
+  border-top: 0;
+}
+.agt-tools th {
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+}
+.agt-tools td {
+  color: var(--text-dim);
+}
+.agt-tools-level {
+  white-space: nowrap;
+  text-align: end;
+  padding-right: 0;
+}
+.agt-tools tr.unavailable th,
+.agt-tools tr.unavailable td {
+  color: var(--text-faint);
+}
+
+/* ---- Status chip ---- */
+
+.status-btn.agt-chip-on .msym {
+  color: var(--accent);
+}
+
+/* ---- Activity tab ---- */
+
+.agt-may {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.agt-tool {
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+.ul-badge.agt-refused {
+  color: var(--error);
+  border-color: color-mix(in oklab, var(--error) 45%, var(--border));
+}
+.ul-badge.agt-failed {
+  color: var(--warn);
+  border-color: color-mix(in oklab, var(--warn) 45%, var(--border));
+}
+.agt-masked-n {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text-faint);
+}
+
+.agt-detail {
+  padding-bottom: 18px;
+}
+.agt-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.agt-stopped {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  border: 1px solid color-mix(in oklab, var(--error) 40%, var(--border));
+  background: color-mix(in oklab, var(--error) 9%, var(--bg1));
+}
+.agt-stopped.failed {
+  border-color: color-mix(in oklab, var(--warn) 40%, var(--border));
+  background: color-mix(in oklab, var(--warn) 9%, var(--bg1));
+}
+.agt-stopped .msym {
+  margin-top: 2px;
+  color: var(--error);
+}
+.agt-stopped.failed .msym {
+  color: var(--warn);
+}
+.agt-stopped div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.agt-stopped b {
+  font-weight: 600;
+  color: var(--text);
+}
+.agt-stopped span {
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.agt-sample-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.agt-sample {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.agt-sample th,
+.agt-sample td {
+  padding: 5px 12px;
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+}
+.agt-sample tr:last-child td {
+  border-bottom: 0;
+}
+.agt-sample th {
+  font-weight: 500;
+  color: var(--text-dim);
+  background: var(--bg1);
+}
+.agt-sample td {
+  color: var(--text);
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agt-sample td.null {
+  color: var(--text-faint);
+}
+/* Masked values and their column: the same "not the real value" tint. */
+.agt-sample th.masked,
+.agt-sample td.masked {
+  color: var(--warn);
+}
+.agt-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Narrow: the "Agents may" label goes, the dropdown stays. */
+@container (max-width: 760px) {
+  .agt-may {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agt-rest {
+    transition: none;
+  }
+}
+
+/* ---- A change waiting for approval ---- */
+
+.status-btn.agt-chip-waiting {
+  color: var(--warn);
+  font-weight: 600;
+}
+.status-btn.agt-chip-waiting .msym {
+  color: var(--warn);
+}
+
+.ul-badge.agt-approved {
+  color: var(--success);
+  border-color: color-mix(in oklab, var(--success) 45%, var(--border));
+}
+.ul-badge.agt-denied {
+  color: var(--text-dim);
+}
+.agt-stopped.approved {
+  border-color: color-mix(in oklab, var(--success) 40%, var(--border));
+  background: color-mix(in oklab, var(--success) 9%, var(--bg1));
+}
+.agt-stopped.approved .msym {
+  color: var(--success);
+}
+.agt-stopped.denied {
+  border-color: var(--border);
+  background: var(--bg1);
+}
+.agt-stopped.denied .msym {
+  color: var(--text-dim);
+}
+
+.agt-raise {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.agt-raise p {
+  margin: 0;
+}
+.agt-raise-conn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+
+.agt-approve-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.agt-approve-head:focus {
+  outline: none;
+}
+.agt-approve-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: min(62vh, 560px);
+  overflow-y: auto;
+  padding-right: 4px;
+  font-size: 13px;
+}
+.agt-approve-body section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.agt-approve-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+.agt-approve-facts div {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.agt-approve-facts dt {
+  flex: none;
+  width: 92px;
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+.agt-approve-facts dd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+}
+.agt-approve-dim {
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+.agt-approve-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.agt-approve-reason {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--border);
+  background: var(--bg1);
+  border-radius: 0 6px 6px 0;
+  color: var(--text-dim);
+  font-style: italic;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.agt-approve-sql {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 150px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg1);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.agt-approve-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  line-height: 1.5;
+  border: 1px solid color-mix(in oklab, var(--warn) 40%, var(--border));
+  background: color-mix(in oklab, var(--warn) 9%, var(--bg1));
+  color: var(--text);
+}
+.agt-approve-warn .msym {
+  margin-top: 2px;
+  color: var(--warn);
+}
+.agt-approve-warn.danger {
+  border-color: color-mix(in oklab, var(--error) 45%, var(--border));
+  background: color-mix(in oklab, var(--error) 10%, var(--bg1));
+}
+.agt-approve-warn.danger .msym {
+  color: var(--error);
+}
+.agt-approve-count {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text);
+}
+.agt-approve-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+.agt-approve-rows {
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.agt-approve-rows table {
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.agt-approve-rows th,
+.agt-approve-rows td {
+  padding: 4px 10px;
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agt-approve-rows th {
+  position: sticky;
+  top: 0;
+  background: var(--bg1);
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.agt-approve-rows tr:last-child td {
+  border-bottom: 0;
+}
+.agt-approve-rows td.null {
+  color: var(--text-faint);
+}
+.agt-approve-rows th.new,
+.agt-approve-rows td.new {
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  color: var(--text);
+}
+.agt-approve-queue {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--text-dim);
+}

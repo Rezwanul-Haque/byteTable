@@ -43,6 +43,8 @@ function tabTitle(tab: Tab, currentSchema: string, t: Translate): string {
       return t("ws.tabTitle.diff");
     case "history":
       return t("history.tabTitle");
+    case "agents":
+      return t("agents.tabTitle");
     case "lineage": {
       // "{table} {key}" of the row at the centre, following each walk.
       const stop = tab.trail[tab.at] ?? tab.trail[0];

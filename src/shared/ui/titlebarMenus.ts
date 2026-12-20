@@ -329,6 +329,12 @@ export function buildMenus(m: MenuCtx): Menu[] {
           run: () => emitCmd("history"),
         },
         {
+          id: "agents",
+          label: t("menu.view.agents"),
+          enabled: isSql,
+          run: () => emitCmd("agents"),
+        },
+        {
           id: "processes",
           label: t("menu.view.processes"),
           hint: "Ctrl+Shift+P",

@@ -24,7 +24,8 @@ export type SettingsTabId =
   | "behavior"
   | "masking"
   | "history"
-  | "ai";
+  | "ai"
+  | "agents";
 
 interface SettingsFeatureState {
   settings: Settings;

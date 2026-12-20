@@ -195,6 +195,26 @@ export function CommandPalette({ workspace, onClose }: CommandPaletteProps) {
             },
           ]
         : [];
+    // Agent access (ADR-0055): SQL workspaces only, like the feature itself.
+    const agentCmds: Command[] =
+      workspace.kind === "sql"
+        ? [
+            {
+              id: "cmd-agents",
+              icon: "smart_toy",
+              label: t("agents.palette.activity"),
+              hint: t("agents.palette.activityHint"),
+              run: () => emitCmd("agents"),
+            },
+            {
+              id: "cmd-agents-settings",
+              icon: "smart_toy",
+              label: t("agents.palette.settings"),
+              hint: t("agents.palette.settingsHint"),
+              run: () => useSettingsStore.getState().openSettings("agents"),
+            },
+          ]
+        : [];
     // Data masking (M49): names the opposite of the current state.
     const maskCmd: Command = {
       id: "cmd-mask",
@@ -386,6 +406,7 @@ export function CommandPalette({ workspace, onClose }: CommandPaletteProps) {
       processes,
       maskCmd,
       ...historyCmds,
+      ...agentCmds,
       ...privCmds,
       ...valueSearchCmds,
       ...diffCmds,

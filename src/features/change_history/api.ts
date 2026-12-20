@@ -7,7 +7,7 @@ import type { CellValue, StatementOutcome } from "../../shared/api/engine";
 import type { DeleteOutcome, DocRef, DocSave, SaveOutcome } from "../browse/elasticsearch/api";
 import type { Settings } from "../settings/api";
 
-export type Source = "grid" | "statement" | "transaction" | "action";
+export type Source = "grid" | "statement" | "transaction" | "action" | "agent";
 export type Cant = "structure" | "large" | "nokey" | "multitable" | "unsupported" | "secret";
 export type Kind = "insert" | "update" | "delete";
 export type RowState = "ok" | "conflict" | "noop" | "done";

@@ -68,7 +68,26 @@ let snippets: Snippet[] = [
   },
 ];
 
+// Agent access (ADR-0055): the demo has no MCP server, so no agent ever calls
+// in. Levels are kept in memory so the dropdowns behave; the log stays empty.
+// Stubbed (rather than left to the "needs the desktop app" notice) because the
+// status bar reads the levels on every workspace open.
+let agentLevels: Record<string, string> = {};
+
 export const miscHandlers: HandlerTable = {
+  agent_levels: () => agentLevels,
+  agent_level_set: (a) => {
+    const id = a.connectionId as string;
+    const next = { ...agentLevels };
+    if (a.level === "off") delete next[id];
+    else next[id] = a.level as string;
+    agentLevels = next;
+  },
+  agent_activity: () => [],
+  agent_activity_clear: () => undefined,
+  agent_server_path: () => "/Applications/ByteTable.app/Contents/MacOS/bytetable",
+  // No agent can reach the demo, so nothing ever waits for approval.
+  agent_pending: () => [],
   saved_query_list: () => savedQueries,
   saved_query_save: (a) => {
     const q = a.query as SavedQuery;

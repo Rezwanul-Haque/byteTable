@@ -251,7 +251,7 @@ pub fn earlier(
     key: &str,
 ) -> Result<Vec<Earlier>, AppError> {
     let mut entries = store.list(connection_id)?;
-    entries.sort_by(|a, b| b.at.cmp(&a.at));
+    entries.sort_by_key(|a| std::cmp::Reverse(a.at));
     let mut out = Vec::new();
     for e in entries.iter().filter(|e| e.schema_name == dc) {
         for c in e.changes.iter().filter(|c| key_of(c) == key) {

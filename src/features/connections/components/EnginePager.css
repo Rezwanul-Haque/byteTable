@@ -1,0 +1,95 @@
+/* The engine picker's pages (EnginePager.tsx), from ByteTable.html's
+   .eng-pg-* rules. Tiles keep .engine-picker / .engine-choice from
+   NewConnectionModal.css. */
+
+.eng-pg-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+.eng-pg-fams {
+  flex: 1;
+  min-width: 0;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: end;
+}
+.eng-pg-arrow {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.eng-pg-arrow:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.eng-pg-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.eng-pg-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.eng-pg-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border);
+}
+.eng-pg-dots i.on {
+  background: var(--accent);
+}
+
+/* One snap point per page, no visible scrollbar. Each page is its own height
+   (align-items: flex-start); the component sets the track's height to the page
+   showing, so a one-row last page leaves no empty row under it. */
+.eng-pg-track {
+  display: flex;
+  align-items: flex-start;
+  /* Space between pages, so one page's tiles never sit against the next's
+     while scrolling. EnginePager reads it to step a page at a time. */
+  column-gap: 24px;
+  transition: height 0.15s ease;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border-radius: 8px;
+  min-width: 0;
+}
+.eng-pg-track::-webkit-scrollbar {
+  display: none;
+}
+.eng-pg-page {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  align-content: start;
+  /* Room for the active tile's border and the focus ring at the edges. */
+  padding: 1px;
+  box-sizing: border-box;
+}
+.engine-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eng-pg-track {
+    transition: none;
+  }
+}
+body.bt-reduce-motion .eng-pg-track {
+  transition: none;
+}

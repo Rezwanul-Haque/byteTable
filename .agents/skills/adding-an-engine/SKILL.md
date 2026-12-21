@@ -72,6 +72,9 @@ error. Then, because several lists are not type-checked, do all of these:
   `src/features/export/components/CreateTableModal.tsx`, `src/features/assistant/logic.ts`.
 - `src/features/connections/api.ts` — the params variant, `ConnectionKind`,
   `connectionDetail`, `connectionUser`, the tunnel helpers.
+- `src/features/connections/enginePages.ts` — the engine's kind of store in `ENGINE_FAMILY` (a
+  total record), which names the picker page it lands on. Its place in the picker is its place
+  in `ENGINES`; add it at the end.
 - `src/features/connections/components/NewConnectionModal.tsx` — `ENGINES`, `DEFAULT_PORTS`,
   form state, `formStateFromConnection`, the params builder, the field set. Ask only for what
   the engine has.

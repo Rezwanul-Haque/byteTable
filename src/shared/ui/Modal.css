@@ -32,6 +32,18 @@
   animation: modal-in 0.18s ease-out;
 }
 
+/* The panel's own scrollbar stays inside its rounded frame: the track stops
+   short of the corners (margin-block = the corner radius), and a transparent
+   border insets the thumb from the edge instead of painting it against the
+   panel's border in a colour that matches no material. */
+.modal::-webkit-scrollbar-track {
+  margin-block: 14px;
+}
+.modal::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
 /* Visually hidden dialog name target for aria-labelledby (label prop). */
 .modal-sr-label {
   position: absolute;

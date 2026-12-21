@@ -43,7 +43,12 @@ addressable by every other slice.
 - **One connect budget.** Test and open share `connect_timeout`, read from the settings mirror
   on disk, falling back to the default when the file is missing or the value is zero.
 - **Renderer.** `src/features/connections/` holds the typed wrappers (`api.ts`), the store
-  (`state.ts`) and `NewConnectionModal`, whose field set varies per engine. The list itself is
+  (`state.ts`) and `NewConnectionModal`, whose field set varies per engine. Its engine picker
+  (`EnginePager`) is two rows of five tiles in pages, in the form's own engine order, with each
+  page labelled by the kinds of store on it (`enginePages.ts`), so the form never grows past two
+  rows of tiles as engines are added. The picker is as tall as the page showing, so a last page
+  of five or fewer engines is one row, with no empty row holding the form down. It opens on the chosen engine's page and follows
+  the engine when editing or Import URL changes it. The list itself is
   `ConnectScreen` in `src/features/workspaces/components/`, shown when no workspace is open.
 
 ## Alternatives considered

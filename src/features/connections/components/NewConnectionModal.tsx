@@ -30,7 +30,6 @@ import { expandTilde, tildify, useHomeDir } from "../../../shared/homeDir";
 import { useT } from "../../../shared/i18n/useT";
 import type { Engine, Env } from "../../../shared/types";
 import { Btn } from "../../../shared/ui/Btn";
-import { EngineMark } from "../../../shared/ui/EngineMark";
 import { Icon } from "../../../shared/ui/Icon";
 import { IconBtn } from "../../../shared/ui/IconBtn";
 import { InfoHint } from "../../../shared/ui/InfoHint";
@@ -52,9 +51,10 @@ import { useConnectionsStore } from "../state";
 import type { ImportedConnection } from "../urlImport";
 import { ImportUrlSheet } from "./ImportUrlSheet";
 import "./NewConnectionModal.css";
+import { EnginePager } from "./EnginePager";
 
-// Picker cards in the prototype's ENGINE_META order (labels match the badge).
-// Redis (M13, REDIS_SPEC §1) is the 4th choice — the picker grid is 4-up.
+// The engines the picker offers, in the order it shows them, with their tile
+// labels. The picker splits this list into pages of ten (`enginePages.ts`).
 const ENGINES: { engine: Engine; label: string }[] = [
   { engine: "sqlite", label: "SQLite" },
   { engine: "mysql", label: "MySQL" },
@@ -1148,25 +1148,9 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
         </div>
 
         <div className="ee-block">
-          <span className="form-section-label">Engine</span>
-          <div className="engine-picker" role="radiogroup" aria-label={t("conn.engineAria")}>
-            {ENGINES.map((e) => (
-              <button
-                key={e.engine}
-                type="button"
-                role="radio"
-                aria-checked={engine === e.engine}
-                className={"engine-choice" + (engine === e.engine ? " active" : "")}
-                onClick={() => pickEngine(e.engine)}
-              >
-                {/* The largest the mark is used anywhere — this is where the
-                    engine is being CHOSEN, so it is the one place the logo has
-                    to carry on its own, with the label only confirming it. */}
-                <EngineMark engine={e.engine} size={34} />
-                <span>{e.label}</span>
-              </button>
-            ))}
-          </div>
+          {/* Two rows of tiles, in pages: the form keeps its height however
+              many engines there are. */}
+          <EnginePager engines={ENGINES} engine={engine} onPick={pickEngine} />
         </div>
 
         <div className="ee-block">
@@ -1611,9 +1595,7 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
                   <div className="span-2 form-note">
                     <Icon name="key" size={14} />
                     <span>
-                      Consul is reached over its <strong>HTTP API</strong>. Point at any agent: a
-                      server or a client. There is no database, user or password. Access is
-                      controlled by an <strong>ACL token</strong>, if the cluster uses ACLs.
+                      Connects to any Consul agent over its <strong>HTTP API</strong>.
                     </span>
                   </div>
                   <div className="span-2 ts-endpoint">
@@ -1688,7 +1670,7 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
                   <label className="span-2">
                     <span className="lbl-row">
                       ACL token <span className="opt-tag">optional</span>
-                      <InfoHint text="Sent as the X-Consul-Token header on every request. What you can see and change follows the token's policies: a token with key read but no key write opens key-value as read-only. Leave empty when ACLs are off." />
+                      <InfoHint text="Sent as the X-Consul-Token header on every request. What you can see and change follows the token's policies: a token with key read but no key write opens key-value as read-only. Leave empty when ACLs are off. Kept in your system keychain and sent only to this agent." />
                     </span>
                     <input
                       type="password"
@@ -1717,12 +1699,6 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
                       </div>
                     </label>
                   ) : null}
-                  <div className="span-2 form-note">
-                    <Icon name="lock" size={14} />
-                    <span>
-                      The token is kept in your system keychain and sent only to this agent.
-                    </span>
-                  </div>
                 </>
               ) : isTypesense ? (
                 // Typesense field set (M30 Task 5b). Deliberately shows NOTHING

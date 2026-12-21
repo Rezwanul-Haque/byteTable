@@ -371,6 +371,10 @@
 [data-material="liquid"] .palette {
   border-radius: 24px;
 }
+/* Its scrollbar track clears the larger corners (Modal.css). */
+[data-material="liquid"] .modal::-webkit-scrollbar-track {
+  margin-block: 24px;
+}
 [data-material="liquid"] .schema-pop,
 [data-material="liquid"] .ctx-menu,
 [data-material="liquid"] .sql-ctx-menu,

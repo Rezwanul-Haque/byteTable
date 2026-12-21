@@ -202,6 +202,34 @@ describe("parseConnUri", () => {
           tls: "require",
         },
       ],
+      // http(s) on Consul's ports, or with Consul's paths and parameters, is Consul.
+      [
+        "http://consul.internal:8500",
+        { scheme: "http", engine: "consul", host: "consul.internal", port: "8500" },
+      ],
+      [
+        "https://consul.example.com:8501/ui/dc2/kv?dc=dc2&x-consul-token=s3cr3t",
+        {
+          scheme: "https",
+          engine: "consul",
+          host: "consul.example.com",
+          port: "8501",
+          datacenter: "dc2",
+          apiKey: "s3cr3t",
+          tls: "require",
+        },
+      ],
+      // No port: the scheme picks Consul's, not Typesense's.
+      [
+        "https://consul.example.com/v1/kv/app",
+        {
+          scheme: "https",
+          engine: "consul",
+          host: "consul.example.com",
+          port: "8501",
+          tls: "require",
+        },
+      ],
       [
         "cassandra://a:9042,b:9042/ks",
         {

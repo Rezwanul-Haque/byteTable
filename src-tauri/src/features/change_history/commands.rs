@@ -565,3 +565,42 @@ pub async fn history_typesense_delete(
     )
     .await
 }
+
+/// Consul: run one key-value action and record what it changed.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn history_consul_edit(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    dc: Option<String>,
+    edit: super::consul::ConsulEdit,
+    limits: Limits,
+) -> Result<super::consul::ConsulEditOutcome, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "write keys")
+        .await?;
+    super::consul::record_edit(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        dc,
+        edit,
+        limits,
+    )
+    .await
+}
+
+/// Consul: the values ByteTable replaced for one key, newest first.
+#[tauri::command]
+pub async fn history_consul_earlier(
+    history: State<'_, HistoryState>,
+    connection_id: String,
+    dc: String,
+    key: String,
+) -> Result<Vec<super::consul::Earlier>, AppError> {
+    super::consul::earlier(&history.store, &connection_id, &dc, &key)
+}

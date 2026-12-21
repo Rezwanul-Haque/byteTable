@@ -47,7 +47,7 @@ import {
   type SshConfig,
   type TlsMode,
 } from "../api";
-import { pickPrivateKeyFile, pickSqliteFile } from "../dialog";
+import { pickCertificateFile, pickPrivateKeyFile, pickSqliteFile } from "../dialog";
 import { useConnectionsStore } from "../state";
 import type { ImportedConnection } from "../urlImport";
 import { ImportUrlSheet } from "./ImportUrlSheet";
@@ -66,6 +66,7 @@ const ENGINES: { engine: Engine; label: string }[] = [
   { engine: "cassandra", label: "Cassandra" },
   { engine: "clickhouse", label: "ClickHouse" },
   { engine: "typesense", label: "Typesense" },
+  { engine: "consul", label: "Consul" },
 ];
 
 /** AWS regions offered in the DynamoDB connect form (prototype `AWS_REGIONS`). */
@@ -98,6 +99,8 @@ const DEFAULT_PORTS: Partial<Record<Engine, string>> = {
   clickhouse: "8123",
   // Typesense (M30): the HTTP API port.
   typesense: "8108",
+  // Consul: the HTTP API port. Choosing https moves it to 8501.
+  consul: "8500",
 };
 
 // The conventional superuser each engine ships with — prefilled into the User
@@ -185,6 +188,8 @@ interface FormState {
   protocol: Protocol;
   /** Typesense peers (comma-separated `host:port`) for the node table. */
   tsNodes: string;
+  /** Consul over https: a PEM file with the CA that signed the agent's certificate. */
+  caCert: string;
   // Transient secrets — sent to the backend, never part of saved params.
   password: string;
   // A password or API key that came in on an imported URL (M34). It is kept
@@ -241,6 +246,7 @@ const INITIAL: FormState = {
   datacenter: "dc1",
   protocol: "http",
   tsNodes: "",
+  caCert: "",
   password: "",
   importedSecret: "",
   useSsh: false,
@@ -303,6 +309,16 @@ function reducer(state: FormState, action: Action): FormState {
         section: "general",
         port: defaultPort !== undefined && !state.portTouched ? defaultPort : state.port,
         user: !state.userTouched ? (DEFAULT_USERS[action.engine] ?? "") : state.user,
+        // "Datacenter" means two things: Cassandra's local datacenter, which
+        // defaults to dc1, and Consul's, where empty means the agent's own.
+        datacenter:
+          action.engine === "consul"
+            ? ""
+            : state.engine === "consul"
+              ? INITIAL.datacenter
+              : state.datacenter,
+        // Consul's default port depends on the scheme, so start from http.
+        protocol: action.engine === "consul" ? "http" : state.protocol,
         test: IDLE,
       };
     }
@@ -404,6 +420,19 @@ function formStateFromConnection(c: SavedConnection): FormState {
       port: String(p.port),
       db: p.defaultCollection ?? "",
       tsNodes: p.nodes ?? "",
+      ...sshFields,
+    };
+  }
+  // Consul: no user, no TLS mode, no database. The ACL token is NOT prefilled —
+  // it lives in the keychain and the blank field means "keep the stored token".
+  if (p.engine === "consul") {
+    return {
+      ...base,
+      protocol: p.protocol,
+      host: p.host,
+      port: String(p.port),
+      datacenter: p.datacenter ?? "",
+      caCert: p.caCert ?? "",
       ...sshFields,
     };
   }
@@ -579,6 +608,7 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
     datacenter,
     protocol,
     tsNodes,
+    caCert,
     password,
     importedSecret,
     useSsh,
@@ -644,7 +674,9 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
       ...(p.tls ? { tls: p.tls } : {}),
       ...(p.datacenter ? { datacenter: p.datacenter } : {}),
       // Typesense has no TLS negotiation — the scheme *is* the protocol.
-      ...(p.engine === "typesense" ? { protocol: p.scheme === "https" ? "https" : "http" } : {}),
+      ...(p.engine === "typesense" || p.engine === "consul"
+        ? { protocol: p.scheme === "https" ? "https" : "http" }
+        : {}),
       // Mongo keeps the URI verbatim, which only means anything in URI mode.
       ...(p.uri ? { mongoUri: p.uri, mongoConnMode: "uri" as const } : {}),
       // Secrets never enter the form as plaintext: the password input keeps
@@ -703,6 +735,10 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
   // mode. The SSH tunnel tab is shared, since private nodes are commonly
   // reached through a bastion.
   const isTypesense = engine === "typesense";
+  // Consul: its own field set too — Protocol, Host, Port, Datacenter, ACL
+  // token and (for https) a CA certificate. No database, user, password or
+  // TLS mode, because Consul has none of them. The SSH tunnel tab is shared.
+  const isConsul = engine === "consul";
 
   const pickEngine = (next: Engine) => dispatch({ type: "engine", engine: next });
 
@@ -875,6 +911,23 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
       };
     }
 
+    // Consul: protocol + host + port, an optional datacenter and, for https, an
+    // optional CA certificate. The ACL token is a secret and travels via
+    // `secrets()`, never in params.
+    if (engine === "consul") {
+      return {
+        params: {
+          engine: "consul",
+          protocol,
+          host: host.trim(),
+          port: portNumber,
+          ...(datacenter.trim() ? { datacenter: datacenter.trim() } : {}),
+          ...(protocol === "https" && caCert.trim() ? { caCert: caCert.trim() } : {}),
+          ...(ssh ? { ssh } : {}),
+        },
+      };
+    }
+
     // Postgres and SQL Server each bind a connection to ONE database with no
     // in-session switch, so a blank database strands the user in the login's
     // default db (libpq's username-default for Postgres; `master` for SQL Server
@@ -1000,6 +1053,16 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
     try {
       const path = await pickSqliteFile();
       if (path !== null) field({ file: path });
+    } catch (error) {
+      if (isAppErrorPayload(error)) toast(error.message, "err");
+      else toast("Native file dialog requires the desktop app", "info");
+    }
+  };
+
+  const browseCaFile = async () => {
+    try {
+      const path = await pickCertificateFile();
+      if (path !== null) field({ caCert: path });
     } catch (error) {
       if (isAppErrorPayload(error)) toast(error.message, "err");
       else toast("Native file dialog requires the desktop app", "info");
@@ -1540,7 +1603,128 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
               aria-labelledby={generalTabId}
               hidden={section !== "general"}
             >
-              {isTypesense ? (
+              {isConsul ? (
+                // Consul field set. It asks only what Consul has: no database,
+                // user, password or TLS mode. Protocol + Host + Port are one
+                // URL, so they share a row, as for Typesense.
+                <>
+                  <div className="span-2 form-note">
+                    <Icon name="key" size={14} />
+                    <span>
+                      Consul is reached over its <strong>HTTP API</strong>. Point at any agent: a
+                      server or a client. There is no database, user or password. Access is
+                      controlled by an <strong>ACL token</strong>, if the cluster uses ACLs.
+                    </span>
+                  </div>
+                  <div className="span-2 ts-endpoint">
+                    <div className="form-field">
+                      <span className="form-field-label" id={protocolLabelId}>
+                        Protocol
+                      </span>
+                      <div
+                        className="seg proto-seg"
+                        role="radiogroup"
+                        aria-labelledby={protocolLabelId}
+                      >
+                        {(["http", "https"] as const).map((scheme) => (
+                          <button
+                            key={scheme}
+                            type="button"
+                            role="radio"
+                            aria-checked={protocol === scheme}
+                            className={"seg-btn" + (protocol === scheme ? " active" : "")}
+                            onClick={() =>
+                              // The port follows the scheme while it is still the
+                              // default: 8500 for http, 8501 for https.
+                              field({
+                                protocol: scheme,
+                                ...(scheme === "https" && port === "8500" ? { port: "8501" } : {}),
+                                ...(scheme === "http" && port === "8501" ? { port: "8500" } : {}),
+                              })
+                            }
+                          >
+                            {scheme}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <label>
+                      <span className="lbl-row">
+                        Host
+                        <InfoHint text="Any Consul agent answers for the whole datacenter. The usual ports are 8500 for http and 8501 for https." />
+                      </span>
+                      <input
+                        value={host}
+                        onChange={(e) => field({ host: e.target.value })}
+                        placeholder="localhost"
+                        spellCheck={false}
+                      />
+                    </label>
+                    <label>
+                      Port
+                      <input
+                        value={port}
+                        onChange={(e) => field({ port: e.target.value, portTouched: true })}
+                        spellCheck={false}
+                      />
+                    </label>
+                  </div>
+                  <label className="span-2">
+                    <span className="lbl-row">
+                      Datacenter <span className="opt-tag">optional</span>
+                      <InfoHint text="Leave empty to use the datacenter of the agent you connect to. You can switch datacenter inside the workspace." />
+                    </span>
+                    <input
+                      value={datacenter}
+                      onChange={(e) => field({ datacenter: e.target.value })}
+                      placeholder="the agent's own, for example dc1"
+                      spellCheck={false}
+                    />
+                  </label>
+                  {/* The token is sent transiently to test/open and stored in the
+                    OS keychain on Save — never in params, never re-rendered. In
+                    edit mode the field stays empty, so leaving it alone keeps
+                    the stored token. */}
+                  <label className="span-2">
+                    <span className="lbl-row">
+                      ACL token <span className="opt-tag">optional</span>
+                      <InfoHint text="Sent as the X-Consul-Token header on every request. What you can see and change follows the token's policies: a token with key read but no key write opens key-value as read-only. Leave empty when ACLs are off." />
+                    </span>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => field({ password: e.target.value })}
+                      placeholder="Leave empty if the cluster has no ACLs"
+                      autoComplete="off"
+                    />
+                  </label>
+                  {protocol === "https" ? (
+                    <label className="span-2">
+                      <span className="lbl-row">
+                        CA certificate <span className="opt-tag">optional</span>
+                        <InfoHint text="Needed when the agent's certificate is signed by your own CA, which is the usual setup. Leave empty for a certificate your system already trusts." />
+                      </span>
+                      <div className="file-row">
+                        <input
+                          value={tildify(caCert, home)}
+                          onChange={(e) => field({ caCert: expandTilde(e.target.value, home) })}
+                          placeholder="~/consul/consul-agent-ca.pem"
+                          spellCheck={false}
+                        />
+                        <Btn variant="tonal" small onClick={() => void browseCaFile()}>
+                          Browse…
+                        </Btn>
+                      </div>
+                    </label>
+                  ) : null}
+                  <div className="span-2 form-note">
+                    <Icon name="lock" size={14} />
+                    <span>
+                      The token is kept in your system keychain and sent only to this agent.
+                    </span>
+                  </div>
+                </>
+              ) : isTypesense ? (
                 // Typesense field set (M30 Task 5b). Deliberately shows NOTHING
                 // about users, passwords or TLS modes: Typesense has no user or
                 // password (one API key header) and no TLS negotiation (only a

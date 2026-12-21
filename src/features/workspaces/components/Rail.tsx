@@ -36,6 +36,7 @@ const ENGINE_META = {
   cassandra: { label: "Cassandra", short: "Cs" },
   clickhouse: { label: "ClickHouse", short: "CH" },
   typesense: { label: "Typesense", short: "Ts" },
+  consul: { label: "Consul", short: "Cl" },
   // Not an engine: the M35 data-file workspace.
   csv: { label: "Data file", short: "Cv" },
 } as const satisfies Record<BadgeEngine, { label: string; short: string }>;

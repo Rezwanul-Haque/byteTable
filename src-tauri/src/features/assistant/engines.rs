@@ -8,6 +8,8 @@
 //! locally; only paths and types go into the prompt). Redis has none either:
 //! its "schema" is the shape of its key names, with every id-like segment
 //! masked (see [`key_pattern`]) — and its values are never sent at all.
+//! Consul is the same: its key-value paths become patterns, its services are
+//! listed by name, and no value is ever read for the prompt.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -32,6 +34,10 @@ const MONGO_MAX_COLLECTIONS: usize = 100;
 const REDIS_SAMPLE_KEYS: usize = 1000;
 /// Key patterns listed, most common first.
 const REDIS_MAX_PATTERNS: usize = 60;
+/// Consul keys read (names only) to find the key patterns.
+const CONSUL_SAMPLE_KEYS: usize = 2000;
+/// Consul services listed by name.
+const CONSUL_MAX_SERVICES: usize = 60;
 
 /// An open handle, as the engine family it is.
 pub enum Conn {
@@ -41,6 +47,7 @@ pub enum Conn {
     Mongo(Arc<dyn crate::shared::mongo::MongoConnection>),
     Search(Arc<dyn crate::shared::search::SearchConnection>),
     Kv(Arc<dyn crate::shared::keyvalue::KeyValueConnection>),
+    Registry(Arc<dyn crate::shared::registry::RegistryConnection>),
 }
 
 impl Conn {
@@ -69,6 +76,9 @@ impl Conn {
         if let Ok(c) = manager.get_kv(handle).await {
             return Ok(Self::Kv(c));
         }
+        if let Ok(c) = manager.get_registry(handle).await {
+            return Ok(Self::Registry(c));
+        }
         Err(sql
             .err()
             .unwrap_or_else(|| AppError::NotFound("connection".into())))
@@ -82,6 +92,7 @@ impl Conn {
             Self::Mongo(_) => Language::Mongo,
             Self::Search(_) => Language::Typesense,
             Self::Kv(_) => Language::Redis,
+            Self::Registry(_) => Language::Consul,
         }
     }
 
@@ -94,13 +105,15 @@ impl Conn {
             Self::Mongo(c) => c.engine_info(),
             Self::Search(c) => c.engine_info(),
             Self::Kv(c) => c.engine_info(),
+            Self::Registry(c) => c.engine_info(),
         };
         dialect(info.engine, &info.server_version)
     }
 
     /// Every table / collection / key pattern of `scope` — a SQL schema, a
-    /// Cassandra keyspace, a MongoDB database, a Redis db number; DynamoDB and
-    /// Typesense have one namespace and ignore it.
+    /// Cassandra keyspace, a MongoDB database, a Redis db number, a Consul
+    /// datacenter (empty: the agent's own); DynamoDB and Typesense have one
+    /// namespace and ignore it.
     pub async fn snapshot(&self, scope: &str) -> Result<SchemaSnapshot, AppError> {
         let tables = match self {
             Self::Sql(c) => sql_tables(c, scope).await?,
@@ -109,11 +122,13 @@ impl Conn {
             Self::Mongo(c) => mongo_tables(c, scope).await?,
             Self::Search(c) => search_tables(c).await?,
             Self::Kv(c) => kv_patterns(c, db_of(scope)).await?,
+            Self::Registry(c) => consul_tables(c, scope).await?,
         };
         let name = match self {
             Self::Doc(_) => "DynamoDB".to_string(),
             Self::Search(_) => "Typesense".to_string(),
             Self::Kv(_) => format!("db{}", db_of(scope)),
+            Self::Registry(_) if scope.trim().is_empty() => "Consul".to_string(),
             _ => scope.to_string(),
         };
         Ok(SchemaSnapshot { name, tables })
@@ -175,6 +190,11 @@ impl Conn {
                     "Redis values are never sent to the assistant.".into(),
                 ))
             }
+            Self::Registry(_) => {
+                return Err(AppError::Unsupported(
+                    "Consul values are never sent to the assistant.".into(),
+                ))
+            }
         })
     }
 }
@@ -191,6 +211,7 @@ pub fn dialect(engine: Engine, server_version: &str) -> String {
         Engine::Dynamodb => "DynamoDB",
         Engine::Mongodb => "MongoDB",
         Engine::Typesense => "Typesense",
+        Engine::Consul => "Consul",
         Engine::Redis => "Redis",
         #[allow(unreachable_patterns)]
         _ => "SQL",
@@ -491,6 +512,61 @@ async fn search_tables(
 
 /// Redis: the shape of the key names, from a SCAN sample — `user:*:session`
 /// with its type and how many sampled keys share it. Values are never read.
+/// Consul's structure for the prompt: its key-value paths as patterns (each
+/// id-like segment masked, the most common first) and its services by name.
+/// Only key NAMES are read (`?keys`); values never are.
+async fn consul_tables(
+    conn: &Arc<dyn crate::shared::registry::RegistryConnection>,
+    scope: &str,
+) -> Result<Vec<TableSnap>, AppError> {
+    let dc = Some(scope.trim()).filter(|d| !d.is_empty());
+    let keys = conn.kv_keys(dc, "").await?;
+    let mut tables = consul_patterns(keys.iter().take(CONSUL_SAMPLE_KEYS).map(String::as_str));
+    // A token without service:read still gets the key-value half.
+    let services = conn.services(dc).await.unwrap_or_default();
+    tables.extend(
+        services
+            .into_iter()
+            .take(CONSUL_MAX_SERVICES)
+            .map(|s| TableSnap {
+                name: format!("service {}", s.name),
+                comment: None,
+                columns: Vec::new(),
+                indexes: Vec::new(),
+                note: (!s.tags.is_empty()).then(|| format!("tags: {}", s.tags.join(", "))),
+            }),
+    );
+    Ok(tables)
+}
+
+/// Key names → `kv <pattern>` entries with a count, most common first. A
+/// folder marker (a key ending in `/`) counts as a folder, not a key.
+fn consul_patterns<'k>(keys: impl Iterator<Item = &'k str>) -> Vec<TableSnap> {
+    let mut seen: BTreeMap<String, u64> = BTreeMap::new();
+    for k in keys {
+        *seen.entry(key_pattern(k)).or_default() += 1;
+    }
+    let mut patterns: Vec<(String, u64)> = seen.into_iter().collect();
+    patterns.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    patterns
+        .into_iter()
+        .take(REDIS_MAX_PATTERNS)
+        .map(|(name, n)| {
+            let what = if name.ends_with('/') { "folder" } else { "key" };
+            TableSnap {
+                note: Some(format!(
+                    "{n} {what}{} in the sample",
+                    if n == 1 { "" } else { "s" }
+                )),
+                name: format!("kv {name}"),
+                comment: None,
+                columns: Vec::new(),
+                indexes: Vec::new(),
+            }
+        })
+        .collect()
+}
+
 async fn kv_patterns(
     conn: &Arc<dyn crate::shared::keyvalue::KeyValueConnection>,
     db: u8,
@@ -536,6 +612,26 @@ async fn kv_patterns(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn consul_keys_become_patterns_without_their_ids() {
+        let keys = [
+            "app/config",
+            "app/users/1042/prefs",
+            "app/users/2210/prefs",
+            "app/flags/",
+        ];
+        let t = consul_patterns(keys.into_iter());
+        let names: Vec<&str> = t.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names[0], "kv app/users/*/prefs");
+        assert!(names.contains(&"kv app/config"));
+        assert!(names.contains(&"kv app/flags/"));
+        assert!(names.iter().all(|n| !n.contains("1042")));
+        assert_eq!(t[0].note.as_deref(), Some("2 keys in the sample"));
+        let folder = t.iter().find(|t| t.name == "kv app/flags/").unwrap();
+        assert_eq!(folder.note.as_deref(), Some("1 folder in the sample"));
+    }
+
     use super::*;
 
     #[test]

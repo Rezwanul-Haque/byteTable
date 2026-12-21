@@ -1,0 +1,76 @@
+/* The changed lines of a text value: removed in red, added in accent, the
+   unchanged runs between them as a count. */
+.line-diff {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--bg0);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.line-diff > div {
+  display: grid;
+  grid-template-columns: 30px 14px minmax(0, 1fr);
+  align-items: start;
+  padding: 1px 8px 1px 0;
+}
+.line-diff i {
+  font-style: normal;
+  text-align: right;
+  color: var(--text-dim);
+  padding-right: 6px;
+}
+.line-diff b {
+  font-weight: 600;
+  text-align: center;
+}
+.line-diff pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.line-diff .gone {
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+}
+.line-diff .gone b {
+  color: var(--danger);
+}
+.line-diff .gone pre {
+  color: var(--text-dim);
+}
+.line-diff .came {
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+.line-diff .came b {
+  color: var(--accent);
+}
+.line-diff .same {
+  display: block;
+  padding: 3px 10px;
+  font-family: var(--ui);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+/* Which side is which. The specificity beats `.line-diff > div`'s grid. */
+.line-diff > .legend {
+  display: flex;
+  gap: 16px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--ui);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.line-diff > .legend .gone,
+.line-diff > .legend .came {
+  background: none;
+}
+.line-diff > .legend .gone b {
+  color: var(--danger);
+}
+.line-diff > .legend .came b {
+  color: var(--accent);
+}

@@ -58,6 +58,10 @@ export interface MenuCtx {
   hasNotebooks: boolean;
   /** The active workspace has a command palette (SQL or Redis/kv). */
   hasPalette: boolean;
+  /** The active workspace's changes can be recorded, so it has a Change
+   *  history to open: every SQL workspace, and the document, key-value, search
+   *  and Consul engines. */
+  hasHistory: boolean;
   /** The active workspace exposes a server process list (SQL, Redis, Mongo). */
   hasProcesses: boolean;
   /** The active workspace's engine has a privilege catalog ByteTable reads
@@ -120,6 +124,7 @@ export function buildMenus(m: MenuCtx): Menu[] {
     isSql,
     hasNotebooks,
     hasPalette,
+    hasHistory,
     hasProcesses,
     hasPrivileges,
     hasTerminal,
@@ -320,7 +325,7 @@ export function buildMenus(m: MenuCtx): Menu[] {
         {
           id: "history",
           label: t("menu.view.history"),
-          enabled: isSql,
+          enabled: hasHistory,
           run: () => emitCmd("history"),
         },
         {

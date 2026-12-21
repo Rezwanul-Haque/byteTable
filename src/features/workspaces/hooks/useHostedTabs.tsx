@@ -113,6 +113,9 @@ export function useHostedTabs({
   const create = () => {
     newNotebook(workspace, schema);
   };
+  // View → Change History. The SQL shell answers this itself; here it is
+  // answered for every workspace that hosts the tab.
+  useBtCmd("history", () => useWorkspacesStore.getState().openHistoryTab());
   useBtCmd("new-notebook", create);
   useBtCmd("open-notebook", () => openFile(() => openNotebookDialog(workspace, schema)));
   useEffect(() => {

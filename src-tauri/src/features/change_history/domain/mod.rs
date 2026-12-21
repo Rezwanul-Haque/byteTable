@@ -45,6 +45,9 @@ pub enum Cant {
     /// an INSERT whose new rows cannot be identified, an engine without
     /// transactions, or anything not recognised as a single-table write.
     Unsupported,
+    /// Values that are deliberately not kept: a key that looks like a secret,
+    /// or one holding bytes that are not text (Consul).
+    Secret,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

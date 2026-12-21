@@ -17,7 +17,14 @@ import {
 import { useHistoryStore } from "./state";
 
 /** The non-SQL engines whose editor writes the change history records. */
-const RECORDING_ENGINES = new Set(["dynamodb", "mongodb", "cassandra", "redis", "typesense"]);
+const RECORDING_ENGINES = new Set([
+  "dynamodb",
+  "mongodb",
+  "cassandra",
+  "redis",
+  "typesense",
+  "consul",
+]);
 
 /**
  * Whether a workspace's changes CAN be recorded: a SQL workspace (not a CSV

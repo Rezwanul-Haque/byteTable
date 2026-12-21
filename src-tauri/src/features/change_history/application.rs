@@ -914,6 +914,10 @@ pub async fn check_entry(
     if let Ok(search) = manager.get_search(handle).await {
         return Ok(super::typesense::check_entry(&search, &entry).await);
     }
+    // Consul: the keys read by name, undone as one check-and-set transaction.
+    if let Ok(registry) = manager.get_registry(handle).await {
+        return Ok(super::consul::check_entry(&registry, &entry).await);
+    }
     let conn = manager.get_sql(handle).await?;
     let Some(d) = Dialect::of(conn.engine_info().engine) else {
         return Ok(CheckView {
@@ -1016,6 +1020,9 @@ pub async fn apply_entry(
     }
     if let Ok(search) = manager.get_search(handle).await {
         return super::typesense::apply_entry(&search, store, entry, reviewed).await;
+    }
+    if let Ok(registry) = manager.get_registry(handle).await {
+        return super::consul::apply_entry(&registry, store, entry, reviewed).await;
     }
     let conn = manager.get_sql(handle).await?;
     let d = Dialect::of(conn.engine_info().engine)

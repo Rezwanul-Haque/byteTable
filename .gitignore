@@ -55,3 +55,9 @@ graphify-out
 
 # Landing page v2 live demo — built in CI by `pnpm build:demo`
 landing/v2/
+
+# Local agent state, not project config.
+.claude/scheduled_tasks.lock
+
+# Third-party agent skill (Cloudflare, MIT); install it yourself, not vendored here
+.agents/skills/security-audit/

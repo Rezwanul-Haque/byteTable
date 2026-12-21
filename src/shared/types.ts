@@ -15,7 +15,8 @@ export type Engine =
   | "mongodb"
   | "cassandra"
   | "clickhouse"
-  | "typesense";
+  | "typesense"
+  | "consul";
 
 /**
  * What the UI can put a badge on: every {@link Engine}, plus `csv` — the

@@ -139,6 +139,17 @@ describe("non-SQL languages", () => {
     expect(languageOf("typesense")).toBe("typesense");
     expect(languageOf("redis")).toBe("redis");
     expect(isAssistantEngine("redis")).toBe(true);
+    expect(languageOf("consul")).toBe("consul");
+    expect(isAssistantEngine("consul")).toBe(true);
+    expect(
+      startersFor(
+        [
+          { name: "kv app/config", columns: [], indexes: [] },
+          { name: "service web", columns: [], indexes: [] },
+        ],
+        "consul",
+      ),
+    ).toEqual([{ kind: "keys", table: "app/config" }]);
     expect(actionsFor("mongo")).toEqual(["explain"]);
     expect(actionsFor("sql")).toEqual(["explain", "plan", "index"]);
   });
@@ -193,6 +204,29 @@ describe("non-SQL languages", () => {
     expect(validateFor("typesense", "DELETE /collections/products", TS, "typesense").write).toBe(
       true,
     );
+    const CS: SchemaTable[] = [
+      { name: "kv app/users/*/prefs", columns: [], indexes: [] },
+      { name: "kv app/config", columns: [], indexes: [] },
+      { name: "service checkout", columns: [], indexes: [] },
+    ];
+    expect(validateFor("consul", "GET /v1/kv/app/users/42/prefs", CS, "consul")).toMatchObject({
+      unknown: [],
+    });
+    expect(validateFor("consul", "GET /v1/kv/app/?keys", CS, "consul").unknown).toEqual([]);
+    expect(validateFor("consul", "GET /v1/kv/billing/rate", CS, "consul").unknown).toEqual([
+      "billing/rate",
+    ]);
+    expect(validateFor("consul", "PUT /v1/kv/app/config {}", CS, "consul").write).toBe(true);
+    expect(validateFor("consul", "GET /v1/health/service/payments", CS, "consul").unknown).toEqual([
+      "payments",
+    ]);
+    expect(
+      validateFor("consul", "GET /v1/kv/app/users/<id>/prefs", CS, "consul").parseError,
+    ).toMatch(/fill in <id>/);
+    expect(validateFor("consul", "catalog services", CS, "consul").parseError).toBeTruthy();
+    expect(
+      parseSqlAnswer("# assume: x\n```http\nGET /v1/catalog/services\n```", "consul").sql,
+    ).toBe("GET /v1/catalog/services");
     expect(validateFor("redis", "SCAN 0 MATCH a:*", [], "redis").write).toBeUndefined();
     expect(validateFor("redis", "GET a\nDEL a", [], "redis").write).toBe(true);
     expect(

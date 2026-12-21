@@ -106,6 +106,8 @@ const TYPES_BY_ENGINE: Record<Engine, string[]> = {
   // Typesense (M30): collections are created through the Typesense schema API,
   // not this SQL CREATE TABLE modal, which never opens for a search connection.
   typesense: [],
+  // Consul has no tables; this modal never opens for it.
+  consul: [],
 };
 
 /** The type a fresh column row defaults to per engine (the second-ish text type

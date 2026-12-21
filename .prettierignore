@@ -15,3 +15,6 @@ landing/
 # The bundled example notebook (M47) is the file format's reference: its exact
 # bytes are what the round-trip test checks, and Prettier would pad its tables.
 src/features/notebooks/example.md
+# Vendored third-party agent skill (cloudflare/security-audit-skill): its scripts
+# parse its Markdown line by line, so it stays byte-identical to upstream.
+.agents/skills/security-audit/

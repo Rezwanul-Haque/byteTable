@@ -27,6 +27,7 @@ import { DynamoPartiqlSession } from "./DynamoPartiqlSession";
 import { MongoShellSession } from "./MongoShellSession";
 import { RedisTerminalSession } from "./RedisTerminalSession";
 import { SqlTerminalTab } from "./SqlTerminalTab";
+import { ConsulHttpSession } from "./ConsulHttpSession";
 import { TypesenseHttpSession } from "./TypesenseHttpSession";
 import {
   TERM_DEFAULT_HEIGHT,
@@ -106,6 +107,10 @@ export function TerminalPanel({ workspace }: { workspace: Workspace }) {
     // API (M30 Task 8).
     if (workspace.saved.engine === "typesense") {
       return <TypesenseHttpSession workspace={workspace} session={s} />;
+    }
+    // Consul's console speaks its HTTP API too.
+    if (workspace.saved.engine === "consul") {
+      return <ConsulHttpSession workspace={workspace} session={s} />;
     }
     return (
       <SqlTerminalTab

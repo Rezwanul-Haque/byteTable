@@ -3,6 +3,7 @@
 // `connection_open` command does, with a fixed handle id per engine.
 
 import type { OpenResult, SavedConnection } from "../../features/connections/api";
+import { consulOpenResult, resetConsul } from "./consul";
 import { mongoOpenResult, resetMongo } from "./mongo";
 import { openMysql, resetMysql } from "./mysql";
 import { redisOpenResult, resetRedis } from "./redis";
@@ -67,6 +68,20 @@ export const DEMO_CONNECTIONS: SavedConnection[] = [
     project: "ByteShop",
     createdAt: CREATED,
   },
+  {
+    id: CONN_ID.consul,
+    name: "Mesh",
+    engine: "consul",
+    params: {
+      engine: "consul",
+      protocol: "http",
+      host: "consul.byteshop.local",
+      port: 8500,
+    },
+    env: "staging",
+    project: "ByteShop",
+    createdAt: CREATED,
+  },
 ];
 
 /** Session read-only flags, keyed by handle id (the backend's "teeth"). */
@@ -107,6 +122,9 @@ async function open(id: string | undefined, wantReadOnly: boolean): Promise<Open
     case CONN_ID.mongo:
       readOnly.set(HANDLE.mongo, wantReadOnly);
       return mongoOpenResult(wantReadOnly);
+    case CONN_ID.consul:
+      readOnly.set(HANDLE.consul, wantReadOnly);
+      return consulOpenResult(wantReadOnly);
     default:
       return desktopOnly("Opening your own databases");
   }
@@ -118,6 +136,7 @@ export function resetBackends(): void {
   resetMysql();
   resetRedis();
   resetMongo();
+  resetConsul();
   readOnly.clear();
 }
 

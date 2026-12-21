@@ -1,4 +1,4 @@
-// DynamoDB, MongoDB, Cassandra, Redis and Typesense writes through the change
+// DynamoDB, MongoDB, Cassandra, Redis, Typesense and Consul writes through the change
 // history (when recording).
 //
 // The same contract as `recordIfOn` for SQL: each helper writes through the
@@ -20,12 +20,14 @@ import {
   historyCassandraDelete,
   historyCassandraInsert,
   historyCassandraUpdate,
+  historyConsulEdit,
   historyNote,
   historyRedisEdit,
   historyTypesenseDelete,
   historyTypesenseUpsert,
   type CassRowMap,
   type CassRowUpdate,
+  type ConsulEdit,
   type KvEdit,
   type Source,
 } from "./api";
@@ -189,6 +191,23 @@ export async function redisEditIfOn(
   const conn = await recording(handleId);
   if (!conn) return null;
   const out = await historyRedisEdit(handleId, conn, db, edit, currentLimits());
+  done(out.entry);
+  return { result: out.result };
+}
+
+/**
+ * Consul: run one key-value action through the history. Resolves to the
+ * action's own result (what the plain wrapper would have returned), or null
+ * when not recording — the caller then runs its plain wrapper.
+ */
+export async function consulEditIfOn(
+  handleId: string,
+  dc: string | undefined,
+  edit: ConsulEdit,
+): Promise<{ result: unknown } | null> {
+  const conn = await recording(handleId);
+  if (!conn) return null;
+  const out = await historyConsulEdit(handleId, conn, dc, edit, currentLimits());
   done(out.entry);
   return { result: out.result };
 }

@@ -191,6 +191,15 @@ export function ChangeHistoryTab({ workspace, tab }: { workspace: Workspace; tab
                       <span className="ul-item-time">{timeOf(e.at)}</span>
                       <span className="ul-item-main">
                         <span className="ul-item-title">{titleOf(e)}</span>
+                        {/* An edit that says what it did (a Consul key write):
+                            the title only counts rows, so this is what tells
+                            two entries apart. A SQL statement's text is not
+                            repeated here; a grid edit has none. */}
+                        {e.source === "grid" && e.sql ? (
+                          <span className="ul-item-what" title={e.sql}>
+                            {e.sql}
+                          </span>
+                        ) : null}
                         <span className="ul-item-sub">
                           {e.verb ? (
                             <span className={"txn-verb " + e.verb.toLowerCase()}>{e.verb}</span>

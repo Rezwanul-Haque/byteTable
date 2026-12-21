@@ -723,3 +723,21 @@
 .ul-foot-note {
   flex: 1;
 }
+
+/* A long text value's change, as lines: the name above, the diff full width. */
+.ul-col.ul-col-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+/* What an edit did, in one line, under its title. */
+.ul-item-what {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

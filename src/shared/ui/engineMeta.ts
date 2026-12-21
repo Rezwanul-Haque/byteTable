@@ -47,6 +47,8 @@ export const ENGINE_META: Record<BadgeEngine, EngineMeta> = {
   // Typesense (M30): the Typesense amber (prototype ui.jsx ENGINE_META),
   // warmer than MySQL's gold and unlike ClickHouse's acid yellow.
   typesense: { label: "Typesense", short: "Ts", color: "#e0a458" },
+  // Consul: the HashiCorp Consul pink (prototype ui.jsx ENGINE_META).
+  consul: { label: "Consul", short: "Cl", color: "#dc477d" },
   // Data file (M35): not a database engine — the violet badge a CSV/TSV
   // workspace wears in the rail, title bar and sidebar (prototype ui.jsx
   // ENGINE_META.csv), distinct from Cassandra's cyan and Redis's vermilion.

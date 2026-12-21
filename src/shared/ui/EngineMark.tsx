@@ -103,6 +103,18 @@ const DRAWN_GLYPHS: Partial<Record<BadgeEngine, ReactNode>> = {
       <path d="M17.4 4.8l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z" />
     </g>
   ),
+  // A ring open to the right with the members it gathers beside it — a
+  // registry and the services registered in it. The ring is an annulus sector
+  // rather than a stroked arc so it scales with the rest.
+  consul: (
+    <g transform={DRAWN_FIT}>
+      <path d="M11.4 4.6a7.4 7.4 0 1 0 5.6 12.2l-1.9-1.5a5 5 0 1 1-.1-6.7l1.9-1.5a7.4 7.4 0 0 0-5.5-2.5z" />
+      <circle cx="11.4" cy="12" r="2.1" />
+      <circle cx="17.6" cy="12" r="1.15" />
+      <circle cx="19.9" cy="9.6" r="0.95" />
+      <circle cx="19.9" cy="14.4" r="0.95" />
+    </g>
+  ),
   // Not an engine: the M35 data-file workspace. A table, since that is all a
   // CSV is.
   csv: (

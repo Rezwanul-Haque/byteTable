@@ -53,6 +53,7 @@
     "react-dom": "^19.2.0",
     "simple-icons": "^16.35.0",
     "sql.js": "^1.17.0",
+    "yaml": "^2.9.0",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

@@ -38,6 +38,7 @@ import { DEMO_CONNECTIONS } from "./connections";
 import { mongoHandlers } from "./mongo";
 import { MYSQL_VERSION } from "./mysql";
 import { redisHandlers } from "./redis";
+import { consulHandlers } from "./consul";
 import { sqliteHandlers, sqliteVersion } from "./sqlite";
 import { CONN_ID, fail, HANDLE, type HandlerTable, type InvokeArgs } from "./types";
 
@@ -300,7 +301,7 @@ function appendLog(s: Ai, entry: Omit<LogEntry, "time">): void {
 // Schema snapshots (engines.rs): structure only, never values
 // ---------------------------------------------------------------------------
 
-type Lang = "sql" | "redis" | "mongo";
+type Lang = "sql" | "redis" | "mongo" | "consul";
 
 interface ColumnSnap {
   name: string;
@@ -335,6 +336,7 @@ const CONN_OF: Record<string, string> = {
   [HANDLE.mysql]: CONN_ID.mysql,
   [HANDLE.redis]: CONN_ID.redis,
   [HANDLE.mongo]: CONN_ID.mongo,
+  [HANDLE.consul]: CONN_ID.consul,
 };
 
 /** The saved connection behind a handle, and whether it is production —
@@ -351,6 +353,7 @@ function workspaceOf(handleId: unknown, fallback: unknown): Workspace {
 function languageOf(handleId: string): Lang {
   if (handleId === HANDLE.redis) return "redis";
   if (handleId === HANDLE.mongo) return "mongo";
+  if (handleId === HANDLE.consul) return "consul";
   return "sql";
 }
 
@@ -369,6 +372,7 @@ function dialectOf(handleId: string): string {
   if (handleId === HANDLE.mysql) return named("MySQL", MYSQL_VERSION);
   if (handleId === HANDLE.redis) return "Redis 7.4.1";
   if (handleId === HANDLE.mongo) return "MongoDB 7.0.14";
+  if (handleId === HANDLE.consul) return "Consul 1.20.6";
   return "SQL";
 }
 
@@ -416,6 +420,35 @@ export function keyPattern(key: string): string {
   }
   flush();
   return out;
+}
+
+/** Consul's structure (`consul_tables`): key paths as patterns, services by name. */
+function consulSnapshot(scope: string): SchemaSnapshot {
+  const dc = scope.trim() || undefined;
+  const keys = consulHandlers.consul_kv_keys!({ dc, prefix: "" }) as string[];
+  const seen = new Map<string, number>();
+  for (const k of keys.slice(0, 2000)) {
+    const p = keyPattern(k);
+    seen.set(p, (seen.get(p) ?? 0) + 1);
+  }
+  const snap = (name: string, note: string | null): TableSnap => ({
+    name,
+    comment: null,
+    columns: [],
+    indexes: [],
+    note,
+  });
+  const tables = [...seen.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 60)
+    .map(([p, n]) => {
+      const what = p.endsWith("/") ? "folder" : "key";
+      return snap(`kv ${p}`, `${n} ${what}${n === 1 ? "" : "s"} in the sample`);
+    });
+  const services = consulHandlers.consul_services!({ dc }) as { name: string; tags: string[] }[];
+  for (const s of services.slice(0, 60))
+    tables.push(snap(`service ${s.name}`, s.tags.length ? `tags: ${s.tags.join(", ")}` : null));
+  return { name: dc ?? "Consul", tables };
 }
 
 function redisSnapshot(scope: string): SchemaSnapshot {
@@ -475,6 +508,7 @@ function mongoSnapshot(handleId: string, db: string): SchemaSnapshot {
 function snapshot(handleId: string, schema: string): SchemaSnapshot {
   const lang = languageOf(handleId);
   if (lang === "redis") return redisSnapshot(schema);
+  if (lang === "consul") return consulSnapshot(schema);
   if (lang === "mongo") return mongoSnapshot(handleId, schema);
   return sqlSnapshot(handleId, schema);
 }
@@ -510,14 +544,23 @@ function systemOther(kind: AiKind, lang: Exclude<Lang, "sql">): string {
           "//",
           'Write it as db.<collection>.find(...), .countDocuments(...) or .aggregate([...]).\n[schema] has field names and types, never values: when the question needs one you\nweren\'t given, put a placeholder like ObjectId("<userId>") and say so in an assume line.',
         ]
-      : [
-          "Redis commands",
-          "redis",
-          "command",
-          "key patterns",
-          "#",
-          "One command per line. [schema] lists key patterns and their types, never values.\nPrefer SCAN with MATCH over KEYS.",
-        ];
+      : lang === "consul"
+        ? [
+            "Consul HTTP API requests",
+            "http",
+            "request",
+            "key patterns and services",
+            "#",
+            "Write it as: METHOD /v1/<path>, e.g. GET /v1/kv/<key>, GET /v1/kv/<folder>/?keys,\nGET /v1/health/service/<name>; a write is PUT /v1/kv/<key> <value>. [schema] lists key\npatterns (an id-like segment is *) and service names, never values: put a placeholder\nlike <id> where a real segment is needed and say so in an assume line.",
+          ]
+        : [
+            "Redis commands",
+            "redis",
+            "command",
+            "key patterns",
+            "#",
+            "One command per line. [schema] lists key patterns and their types, never values.\nPrefer SCAN with MATCH over KEYS.",
+          ];
   if (kind === "ask") {
     return `You write ${what} for ByteTable. Reply with exactly one ${unit} in a \`\`\`${fence} block.\nUse only the ${names} listed under [schema]. ${shape}\nBegin with "${assume} assume:" lines for every interpretation you made. Never write\ndata-modifying ${unit}s unless asked.`;
   }
@@ -640,8 +683,18 @@ export function buildPrompt(kind: AiKind, schema: SchemaSnapshot, c: PromptInput
   for (const line of systemText(kind, c.lang, engine).split("\n")) push("", line);
   push("", "");
 
-  const noun = c.lang === "mongo" ? "collections" : c.lang === "redis" ? "key patterns" : "tables";
-  const nounOne = c.lang === "mongo" ? "collection" : c.lang === "redis" ? "key pattern" : "table";
+  const noun =
+    c.lang === "mongo"
+      ? "collections"
+      : c.lang === "redis" || c.lang === "consul"
+        ? "key patterns"
+        : "tables";
+  const nounOne =
+    c.lang === "mongo"
+      ? "collection"
+      : c.lang === "redis" || c.lang === "consul"
+        ? "key pattern"
+        : "table";
   const counted = scope.length === all ? `${all} ${noun}` : `${scope.length} of ${all} ${noun}`;
   push("sec", `[schema] ${schema.name} · ${counted} · metadata only`);
   let cols = 0;
@@ -1015,6 +1068,41 @@ function askSql(c: ReplyContext): string {
   );
 }
 
+function askConsul(c: ReplyContext): string {
+  const r = c.request.toLowerCase();
+  const fence = (assume: string, req: string) =>
+    "```http\n# assume: " + assume + "\n" + req + "\n```";
+  const services = c.tables
+    .filter((t) => t.name.startsWith("service "))
+    .map((t) => t.name.slice(8));
+  const kv = c.tables.filter((t) => t.name.startsWith("kv ")).map((t) => t.name.slice(3));
+  if (/\b(unhealthy|failing|critical|down|health)\b/.test(r)) {
+    const svc = services.find((s) => r.includes(s.toLowerCase()));
+    return svc
+      ? fence(`"health" means ${svc}'s instances and their checks`, `GET /v1/health/service/${svc}`)
+      : fence("failing means checks in the critical state", "GET /v1/health/state/critical");
+  }
+  if (/\bservices?\b/.test(r)) {
+    const svc = services.find((s) => r.includes(s.toLowerCase()));
+    return svc
+      ? fence(`you meant the instances of ${svc}`, `GET /v1/catalog/service/${svc}`)
+      : fence("every registered service, with its tags", "GET /v1/catalog/services");
+  }
+  const words = r.split(/[^a-z0-9_-]+/).filter((w) => w.length > 2);
+  const pattern =
+    kv.find((p) => words.some((w) => p.toLowerCase().split("/").includes(w))) ?? kv[0];
+  if (!pattern) return fence("the store's top-level keys", "GET /v1/kv/?keys&separator=/");
+  const folder = pattern.includes("*")
+    ? pattern.slice(0, pattern.indexOf("*"))
+    : pattern.endsWith("/")
+      ? pattern
+      : pattern.slice(0, pattern.lastIndexOf("/") + 1);
+  return fence(
+    `the keys you asked about live under ${folder || "the top level"}; this lists their names`,
+    `GET /v1/kv/${folder}?keys`,
+  );
+}
+
 function askRedis(c: ReplyContext): string {
   const r = c.request.toLowerCase();
   const patterns = c.tables.map((t) => ({
@@ -1176,6 +1264,23 @@ function explainSql(c: ReplyContext): string {
 
 function explainOther(c: ReplyContext): string {
   const cmd = c.sql.trim().split("\n")[0] ?? "";
+  if (c.lang === "consul") {
+    const m = /^\s*(?:(GET|PUT|POST|DELETE|HEAD)\s+)?(\S+)/i.exec(cmd);
+    const method = (m?.[1] ?? "GET").toUpperCase();
+    const path = m?.[2] ?? cmd;
+    const what = path.startsWith("/v1/kv/")
+      ? path.includes("?keys")
+        ? "lists the key names under that folder, without their values"
+        : path.includes("?recurse")
+          ? "reads every key under that folder, with its value"
+          : "reads one key; the value comes back base64-encoded inside a JSON array"
+      : path.startsWith("/v1/health/")
+        ? "returns health checks and their status (passing, warning, critical)"
+        : path.startsWith("/v1/catalog/")
+          ? "reads the service catalog: what is registered, and on which nodes"
+          : "calls one Consul HTTP API endpoint";
+    return `- \`${method} ${path}\` ${what}.\n- ${method === "GET" || method === "HEAD" ? "It only reads — nothing in Consul changes." : "It writes: Consul changes when it runs."}`;
+  }
   if (c.lang === "redis") {
     const word = cmd.split(/\s+/)[0]?.toUpperCase() ?? "";
     const what: Record<string, string> = {
@@ -1385,7 +1490,13 @@ function fixSql(c: ReplyContext): string {
 export function replyFor(c: ReplyContext): string {
   switch (c.kind) {
     case "ask":
-      return c.lang === "redis" ? askRedis(c) : c.lang === "mongo" ? askMongo(c) : askSql(c);
+      return c.lang === "redis"
+        ? askRedis(c)
+        : c.lang === "mongo"
+          ? askMongo(c)
+          : c.lang === "consul"
+            ? askConsul(c)
+            : askSql(c);
     case "explain":
       return c.lang === "sql" ? explainSql(c) : explainOther(c);
     case "plan":
@@ -1499,6 +1610,8 @@ function prepare(a: InvokeArgs) {
   if (lang !== "sql" && (req.kind === "plan" || req.kind === "index")) {
     fail("invalid", "That question is only available in SQL workspaces.");
   }
+  if (wantsRows && lang === "consul")
+    fail("invalid", "Consul values are never sent to the assistant.");
   if (wantsRows && lang === "redis")
     fail("invalid", "Redis values are never sent to the assistant.");
 

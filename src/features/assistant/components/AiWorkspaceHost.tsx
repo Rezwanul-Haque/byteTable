@@ -1,5 +1,5 @@
 // The assistant in a non-SQL workspace (Cassandra, DynamoDB, MongoDB,
-// Typesense, Redis): the same drawer the SQL tab has, hosted once per
+// Typesense, Redis, Consul): the same drawer the SQL tab has, hosted once per
 // workspace over its content area. Whatever the assistant writes goes to the
 // workspace's own shell — "Use in terminal" opens the docked panel and puts the
 // command on its prompt line (`injectInput`); nothing runs until Enter.
@@ -28,7 +28,8 @@ export function AiWorkspaceHost({
 }: {
   workspace: Workspace;
   /** What the schema is read from: a keyspace, a database, a Redis db
-   *  number; empty for DynamoDB and Typesense. */
+   *  number, a Consul datacenter (empty: the agent's own); empty for DynamoDB
+   *  and Typesense. */
   scope: string;
   /** A workspace's own second destination (MongoDB's Aggregation tab). */
   altAction?: AiAltAction;

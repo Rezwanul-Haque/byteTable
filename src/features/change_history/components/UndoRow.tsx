@@ -3,6 +3,7 @@
 
 import { useT } from "../../../shared/i18n/useT";
 import { Icon } from "../../../shared/ui/Icon";
+import { LineDiff } from "../../../shared/ui/LineDiff";
 import type { CellValue } from "../../../shared/api/engine";
 import type { Change, Verdict } from "../api";
 import { MaskedText } from "../../masking/components/MaskedText";
@@ -27,6 +28,21 @@ function Val({ v, col, strike }: { v: CellValue | undefined; col: string; strike
       {text}
     </span>
   );
+}
+
+/** How many removed and added lines a long value's diff lists before "N more". */
+const DIFF_LINES = 40;
+
+/**
+ * Whether a changed value reads better as changed lines than as the whole old
+ * value struck through beside the whole new one: both sides are text, at least
+ * one runs over several lines, and neither is masked.
+ */
+function asLines(from: unknown, to: unknown, col: string): { from: string; to: string } | null {
+  if (typeof from !== "string" || typeof to !== "string") return null;
+  if (!from.includes("\n") && !to.includes("\n")) return null;
+  if (maskShow(from, col) || maskShow(to, col)) return null;
+  return { from, to };
 }
 
 /** A value as text for a line of prose (masked when sensitive). */
@@ -79,14 +95,32 @@ export function UndoRow({
         </div>
         {c.kind === "update" ? (
           <div className="ul-cols">
-            {c.cols.map((col) => (
-              <div key={col} className="ul-col">
-                <span className="ul-col-name">{col}</span>
-                <Val v={at(from, col)} col={col} strike />
-                <Icon name="arrow_forward" size={12} />
-                <Val v={at(to, col)} col={col} />
-              </div>
-            ))}
+            {c.cols.map((col) => {
+              const lines = asLines(at(from, col), at(to, col), col);
+              return lines ? (
+                // A long text value (a config file in one key): only the lines
+                // that change, not the whole value twice.
+                <div key={col} className="ul-col ul-col-lines">
+                  <span className="ul-col-name">{col}</span>
+                  <LineDiff
+                    before={lines.from}
+                    after={lines.to}
+                    cap={DIFF_LINES}
+                    legend={{
+                      gone: t("history.row.diffNow"),
+                      came: t(redo ? "history.row.diffAfterRedo" : "history.row.diffAfterUndo"),
+                    }}
+                  />
+                </div>
+              ) : (
+                <div key={col} className="ul-col">
+                  <span className="ul-col-name">{col}</span>
+                  <Val v={at(from, col)} col={col} strike />
+                  <Icon name="arrow_forward" size={12} />
+                  <Val v={at(to, col)} col={col} />
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div className="ul-preview">{preview}</div>

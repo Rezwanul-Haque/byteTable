@@ -51,6 +51,8 @@ pub enum Language {
     Typesense,
     /// Redis commands, as redis-cli takes them.
     Redis,
+    /// Consul's HTTP API, as ByteTable's Consul console takes it.
+    Consul,
 }
 
 impl Language {
@@ -58,7 +60,7 @@ impl Language {
     fn noun(self) -> &'static str {
         match self {
             Self::Mongo | Self::Typesense => "collections",
-            Self::Redis => "key patterns",
+            Self::Redis | Self::Consul => "key patterns",
             _ => "tables",
         }
     }
@@ -66,7 +68,7 @@ impl Language {
     fn noun_one(self) -> &'static str {
         match self {
             Self::Mongo | Self::Typesense => "collection",
-            Self::Redis => "key pattern",
+            Self::Redis | Self::Consul => "key pattern",
             _ => "table",
         }
     }
@@ -255,11 +257,17 @@ fn system_other(kind: PromptKind, lang: Language, engine: &str) -> String {
             "command",
             "key patterns",
         ),
+        Language::Consul => (
+            "Consul HTTP API requests".to_string(),
+            "http",
+            "request",
+            "key patterns and services",
+        ),
         Language::Sql => unreachable!("SQL has its own [system] text"),
     };
     let assume = match lang {
         Language::Mongo => "//",
-        Language::Typesense | Language::Redis => "#",
+        Language::Typesense | Language::Redis | Language::Consul => "#",
         _ => "--",
     };
     match kind {
@@ -270,6 +278,7 @@ fn system_other(kind: PromptKind, lang: Language, engine: &str) -> String {
                 Language::Mongo => "Write it as db.<collection>.find(...), .countDocuments(...) or .aggregate([...]).\n[schema] has field names and types, never values: when the question needs one you\nweren't given, put a placeholder like ObjectId(\"<userId>\") and say so in an assume line.",
                 Language::Typesense => "Write it as: GET /collections/<name>/documents/search?q=...&query_by=...\nquery_by takes string fields; filter_by and sort_by take facet / sortable fields.",
                 Language::Redis => "One command per line. [schema] lists key patterns and their types, never values.\nPrefer SCAN with MATCH over KEYS.",
+                Language::Consul => "Write it as: METHOD /v1/<path>, e.g. GET /v1/kv/<key>, GET /v1/kv/<folder>/?keys,\nGET /v1/health/service/<name>; a write is PUT /v1/kv/<key> <value>. [schema] lists key\npatterns (an id-like segment is *) and service names, never values: put a placeholder\nlike <id> where a real segment is needed and say so in an assume line.",
                 Language::Sql => unreachable!(),
             };
             format!(
@@ -1078,6 +1087,7 @@ mod tests {
             Language::Mongo,
             Language::Typesense,
             Language::Redis,
+            Language::Consul,
         ] {
             assert!(!lang.supports(PromptKind::Plan));
             assert!(!lang.supports(PromptKind::Index));

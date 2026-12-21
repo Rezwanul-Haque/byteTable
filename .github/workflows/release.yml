@@ -9,7 +9,7 @@ name: Release
 # create ONE draft release up front, have every platform upload into it by
 # `releaseId`, then publish it once all builds finish.
 #
-# Required repo secrets (see docs/AUTO_UPDATE.md):
+# Required repo secrets (see docs/adr/0057-updater-signing-key-and-release-setup.md):
 #   TAURI_SIGNING_PRIVATE_KEY           — the updater private key
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  — its password
 # And tauri.conf.json → plugins.updater.pubkey must hold the matching public key.

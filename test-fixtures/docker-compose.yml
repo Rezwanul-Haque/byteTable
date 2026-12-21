@@ -1,5 +1,5 @@
 # ByteTable test databases — Postgres, MySQL, SQL Server, Redis, DynamoDB Local,
-# MongoDB, Cassandra, ClickHouse, Typesense. Ports are non-standard (offset) so
+# MongoDB, Cassandra, ClickHouse, Typesense, Consul. Ports are non-standard (offset) so
 # they don't clash with any local installs, EXCEPT DynamoDB Local (8000),
 # MongoDB (27017), Cassandra (9042) and Typesense (8108), which keep their
 # standard ports so the connect modal's defaults work as-is.
@@ -11,6 +11,7 @@
 #   ./seed/seed-cassandra.sh      # seed Cassandra (after the node is ready)
 #   ./seed/seed-mssql.sh          # seed SQL Server (after it is ready)
 #   ./seed/seed-typesense.sh      # seed Typesense (collections + docs + curation)
+#   ./seed/seed-consul.sh         # seed Consul (keys, services, intentions, a lock)
 #   docker compose down -v        # stop + wipe (so a later `up` re-seeds)
 #
 # Credentials are in README.md. The Postgres + MySQL + Mongo seed files auto-run
@@ -261,6 +262,23 @@ services:
     networks:
       bt-typesense-net:
         ipv4_address: 172.28.1.13
+
+  # Consul — a key-value store beside a service catalog, reached over its HTTP
+  # API. A single dev-mode agent: in memory, its own leader, ACLs off, and the
+  # mesh on (so intentions can be seeded). Host port 58500 keeps the standard
+  # 8500 free for a Consul you may already run. No volume: a dev agent keeps
+  # nothing, so `seed-consul.sh` is re-run after every `up`.
+  consul:
+    image: hashicorp/consul:1.20
+    container_name: bt-consul
+    command: agent -dev -client=0.0.0.0 -datacenter=dc1
+    ports:
+      - "58500:8500"
+    healthcheck:
+      test: ["CMD", "consul", "info"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
 # Raft peering needs stable addresses, so the Typesense nodes get their own
 # subnet with fixed IPs rather than whatever the default bridge hands out.

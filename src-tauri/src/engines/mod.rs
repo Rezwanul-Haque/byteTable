@@ -40,11 +40,13 @@
 //! (keyvalue), `dynamo` (document), `mongo` and `cassandra` (widecolumn) all
 //! follow this, as does `typesense` (search), which swaps `value.rs` for
 //! `http.rs` (the reqwest transport) + `terms.rs` (the sampled term dictionary
-//! behind the empty-state diagnosis). Their live suites stay in the crate-root `tests/` directory
+//! behind the empty-state diagnosis), and `consul` (registry), which keeps
+//! `http.rs` and needs no `terms.rs`. Their live suites stay in the crate-root `tests/` directory
 //! (public-API integration), gated behind `BYTETABLE_TEST_*_URL`.
 
 pub mod cassandra;
 pub mod clickhouse;
+pub mod consul;
 pub mod dynamo;
 pub mod mongo;
 pub mod mssql;

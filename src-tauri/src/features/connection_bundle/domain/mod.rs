@@ -418,6 +418,19 @@ pub fn detail_line(params: &ConnectionParams) -> String {
                 None => url,
             }
         }
+        P::Consul {
+            protocol,
+            host,
+            port,
+            datacenter,
+            ..
+        } => {
+            let url = format!("{}://{host}:{port}", protocol.as_scheme());
+            match datacenter {
+                Some(dc) => format!("{url} · {dc}"),
+                None => url,
+            }
+        }
         P::Mysql {
             host,
             port,
@@ -468,7 +481,7 @@ pub fn endpoint_fingerprint(params: &ConnectionParams) -> String {
         | ConnectionParams::Mongodb { user, .. }
         | ConnectionParams::Cassandra { user, .. }
         | ConnectionParams::Clickhouse { user, .. } => user.as_deref(),
-        ConnectionParams::Typesense { .. } => None,
+        ConnectionParams::Typesense { .. } | ConnectionParams::Consul { .. } => None,
     };
     let ssh = match params.ssh() {
         Some(cfg) => format!(

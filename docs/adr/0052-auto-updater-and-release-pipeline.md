@@ -3,7 +3,7 @@
 - **Status:** Accepted (retroactive — documented 2026-11-26 from the shipped implementation)
 - **Date:** 2026-06-15 (`281d37f feat: updater & landing page added`)
 - **Area:** App shell
-- **Related:** ADR-0001, ADR-0053, `docs/AUTO_UPDATE.md`
+- **Related:** ADR-0001, ADR-0053, ADR-0057
 
 ## Context
 
@@ -30,7 +30,7 @@ commit.
   renders `update.body` (the release notes) as Markdown. It then runs `downloadAndInstall` with a
   progress bar and calls `relaunch()`.
 - **Single source for the repo slug.** `UPDATE_REPO` in `updater/api.ts` is reused by Report Issue
-  (`report_issue/api.ts`, ADR-0053). `docs/AUTO_UPDATE.md` notes it must match the endpoint.
+  (`report_issue/api.ts`, ADR-0053). ADR-0057 notes it must match the endpoint.
 - **Cutting a release: `make tag VERSION=x.y.z`** (`Makefile`). It refuses to run unless the
   current branch is `dev`, the tree is clean, local `dev` is not behind `origin/dev`, and
   `origin/main` is an ancestor of `origin/dev`. It then:
@@ -72,6 +72,5 @@ commit.
   losing them would strand installed clients on the old pubkey. Only the latest published release
   is ever offered, so there are no channels or staged rollout. The updater does nothing in plain
   browser dev.
-- **Follow-ups:** `docs/AUTO_UPDATE.md` §4 is out of date. It still says to tag by hand and
-  publish the draft manually, while `release.yml` now publishes automatically and `make tag` does
-  the bump and tag.
+- **Follow-ups:** The one-time setup this pipeline depends on (the signing key, its secrets, the
+  Pages source) is recorded in ADR-0057, along with its own open gaps.

@@ -318,7 +318,11 @@ export function AiPanel({
   const lang = languageOf(engine);
   const actions = ACTIONS.filter((a) => actionsFor(lang).includes(a.id));
   const noun: "tables" | "collections" | "keys" =
-    lang === "mongo" || lang === "typesense" ? "collections" : lang === "redis" ? "keys" : "tables";
+    lang === "mongo" || lang === "typesense"
+      ? "collections"
+      : lang === "redis" || lang === "consul"
+        ? "keys"
+        : "tables";
   // Tables the message being typed @-mentions: they, not the ticks, decide
   // what this message sends — the chip says so.
   const mentioned = mentionedTables(text, tableNames);
@@ -359,8 +363,8 @@ export function AiPanel({
   const suggestions: Suggestion[] = (() => {
     if (!trig) return [];
     if (trig.sign === "@") {
-      // Redis key patterns aren't names a message can mention.
-      if (lang === "redis") return [];
+      // Redis and Consul key patterns aren't names a message can mention.
+      if (lang === "redis" || lang === "consul") return [];
       return all
         .filter((tb) => tb.name.toLowerCase().includes(q))
         .sort((a, b) => +!a.name.toLowerCase().startsWith(q) - +!b.name.toLowerCase().startsWith(q))
@@ -1019,7 +1023,7 @@ export function AiPanel({
                     ? t("ai.compose.followUp")
                     : lang === "sql"
                       ? t("ai.compose.placeholder")
-                      : lang === "redis"
+                      : lang === "redis" || lang === "consul"
                         ? t("ai.compose.placeholderRedis")
                         : t("ai.compose.placeholderOther")
                 }
@@ -1102,6 +1106,10 @@ export function AiPanel({
                 {lang === "redis" ? (
                   <span className="ai-chip off" title={t("ai.rows.redisTitle")}>
                     <Icon name="lock" size={13} /> {t("ai.rows.redis")}
+                  </span>
+                ) : lang === "consul" ? (
+                  <span className="ai-chip off" title={t("ai.rows.consulTitle")}>
+                    <Icon name="lock" size={13} /> {t("ai.rows.consul")}
                   </span>
                 ) : canRows ? (
                   <button

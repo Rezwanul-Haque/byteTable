@@ -36,6 +36,7 @@ const RECOGNISED = [
   "mongodb+srv://",
   "cassandra://",
   "http:// (Typesense)",
+  "http://…:8500 (Consul)",
   "sqlite://",
   "jdbc:…",
   "Server=…;",
@@ -207,7 +208,7 @@ function mapRows(parsed: ImportedConnection, t: ReturnType<typeof useT>): MapRow
   if (parsed.apiKey) rows.push([t("conn.row.apiKey"), MASK, "secret"]);
   if (parsed.tls) {
     rows.push(
-      parsed.engine === "typesense"
+      parsed.engine === "typesense" || parsed.engine === "consul"
         ? [t("conn.row.protocol"), parsed.scheme]
         : [t("conn.row.tls"), parsed.tls],
     );

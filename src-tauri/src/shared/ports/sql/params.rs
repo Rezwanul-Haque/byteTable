@@ -63,6 +63,14 @@ pub enum Engine {
     /// pure-Rust HTTP transport the ClickHouse adapter uses — in
     /// [`crate::engines::typesense`].
     Typesense,
+    /// Consul — a key-value store beside a service catalog (services, nodes,
+    /// health checks, intentions, sessions, ACL), reached over an HTTP API
+    /// (default 8500). No SQL, no user/password: an optional ACL token travels
+    /// as `X-Consul-Token`. It implements its own port family in
+    /// [`crate::shared::registry`]; the [`OpenConnection`] kind seam keeps it
+    /// apart from every other family. Reached with `reqwest` in
+    /// [`crate::engines::consul`].
+    Consul,
 }
 
 impl Engine {
@@ -79,6 +87,7 @@ impl Engine {
             Self::Cassandra => "Cassandra",
             Self::Clickhouse => "ClickHouse",
             Self::Typesense => "Typesense",
+            Self::Consul => "Consul",
         }
     }
 }
@@ -417,6 +426,26 @@ pub enum ConnectionParams {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ssh: Option<SshConfig>,
     },
+    /// Consul — reached over its HTTP API (default 8500, or 8501 for https).
+    ///
+    /// Like Typesense there is **no `user`** and **no `tls_mode`**: the
+    /// [`Protocol`] scheme is the whole transport choice. The ACL token is
+    /// optional (a dev agent runs with ACLs off); when there is one it is the
+    /// secret and lives in the OS keychain (account `{id}`), never here.
+    /// `datacenter` is optional and only chooses which datacenter the workspace
+    /// opens on — empty means the agent's own. `ca_cert` is a path to a PEM
+    /// file, for an https agent whose certificate a private CA signed.
+    Consul {
+        protocol: Protocol,
+        host: String,
+        port: u16,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        datacenter: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ca_cert: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ssh: Option<SshConfig>,
+    },
 }
 
 impl ConnectionParams {
@@ -433,6 +462,7 @@ impl ConnectionParams {
             Self::Cassandra { .. } => Engine::Cassandra,
             Self::Clickhouse { .. } => Engine::Clickhouse,
             Self::Typesense { .. } => Engine::Typesense,
+            Self::Consul { .. } => Engine::Consul,
         }
     }
 
@@ -449,6 +479,7 @@ impl ConnectionParams {
             | Self::Mssql { ssh, .. }
             | Self::Clickhouse { ssh, .. }
             | Self::Typesense { ssh, .. }
+            | Self::Consul { ssh, .. }
             | Self::Redis { ssh, .. } => ssh.as_ref(),
         }
     }
@@ -459,7 +490,8 @@ impl ConnectionParams {
     /// shared credentials file, so it must NOT read the keychain (skipping the
     /// needless OS access prompt, exactly like SQLite). Typesense does: its
     /// `X-TYPESENSE-API-KEY` is the secret and rides the same keychain slot a
-    /// database password would.
+    /// database password would. So does Consul: its optional ACL token is the
+    /// secret (a connection saved without one simply finds the slot empty).
     pub fn uses_password(&self) -> bool {
         match self {
             Self::Sqlite { .. } => false,
@@ -769,6 +801,52 @@ impl<'de> Deserialize<'de> for ConnectionParams {
                     port,
                     default_collection,
                     nodes,
+                    ssh,
+                })
+            }
+            "consul" => {
+                // Consul carries a `protocol` scheme, an optional `datacenter`
+                // (the one the workspace opens on), an optional `caCert` path
+                // and an optional SSH tunnel. No `user`, no password field —
+                // the ACL token is a keychain secret. Host defaults to
+                // "localhost", protocol to `http`, and the port to the one
+                // Consul uses for that protocol.
+                let host = value
+                    .get("host")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("localhost")
+                    .to_string();
+                let protocol = match value.get("protocol") {
+                    Some(p) => Protocol::deserialize(p.clone()).map_err(D::Error::custom)?,
+                    None => Protocol::default(),
+                };
+                let port = value
+                    .get("port")
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|p| u16::try_from(p).ok())
+                    .unwrap_or(match protocol {
+                        Protocol::Http => 8500,
+                        Protocol::Https => 8501,
+                    });
+                let opt_str = |k: &str| {
+                    value
+                        .get(k)
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string)
+                };
+                let ssh = match value.get("ssh") {
+                    Some(serde_json::Value::Null) | None => None,
+                    Some(s) => Some(SshConfig::deserialize(s.clone()).map_err(D::Error::custom)?),
+                };
+                Ok(ConnectionParams::Consul {
+                    protocol,
+                    host,
+                    port,
+                    datacenter: opt_str("datacenter"),
+                    ca_cert: opt_str("caCert"),
                     ssh,
                 })
             }

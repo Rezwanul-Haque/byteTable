@@ -15,11 +15,14 @@
 //!   document on its own on a standalone server.
 //! - `cassandra`, `redis`, `typesense` — the same for those engines, undone
 //!   row (key, document) by row with each engine's own guard (`nosql`).
+//! - `consul` — the same for Consul's key-value store: undo / redo as one
+//!   check-and-set transaction.
 //! - `commands` — Tauri handlers.
 
 pub mod application;
 pub mod cassandra;
 pub mod commands;
+pub mod consul;
 pub mod domain;
 pub mod dynamo;
 pub mod mongo;

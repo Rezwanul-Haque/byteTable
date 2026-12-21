@@ -211,6 +211,22 @@ export type ConnectionParams =
        */
       nodes?: string;
       ssh?: SshConfig;
+    }
+  | {
+      // Consul. A key-value store beside a service catalog, reached over HTTP
+      // (default 8500, or 8501 for https). Like Typesense: NO `user` and NO
+      // `tlsMode`. The optional ACL token is a secret and lives in the OS
+      // keychain, never in params. `datacenter` only chooses which datacenter
+      // the workspace opens on (empty means the agent's own); `caCert` is a
+      // path to a PEM file for an https agent a private CA signed. SSH tunnel
+      // supported.
+      engine: "consul";
+      protocol: Protocol;
+      host: string;
+      port: number;
+      datacenter?: string;
+      caCert?: string;
+      ssh?: SshConfig;
     };
 
 /**
@@ -272,7 +288,14 @@ export interface SavedConnection {
  * renderer routes on: `"sql"` → the relational workspace, `"kv"` → the Redis
  * workspace. Lowercase on the wire, mirroring Rust's `ConnectionKind`.
  */
-export type ConnectionKind = "sql" | "kv" | "document" | "mongo" | "cassandra" | "typesense";
+export type ConnectionKind =
+  | "sql"
+  | "kv"
+  | "document"
+  | "mongo"
+  | "cassandra"
+  | "typesense"
+  | "consul";
 
 /**
  * Server identity for the Redis dashboard header — mirrors Rust's
@@ -534,6 +557,11 @@ export function connectionDetail(params: ConnectionParams): string {
     const url = params.protocol + "://" + params.host + ":" + params.port;
     return params.defaultCollection ? url + " · " + params.defaultCollection : url;
   }
+  // Consul: the agent URL, plus the datacenter the workspace opens on.
+  if (params.engine === "consul") {
+    const url = params.protocol + "://" + params.host + ":" + params.port;
+    return params.datacenter ? url + " · " + params.datacenter : url;
+  }
   // database is optional now; omit the " · db" suffix when absent.
   return params.database
     ? params.host + ":" + params.port + " · " + params.database
@@ -595,7 +623,13 @@ export function tunnelTitle(params: ConnectionParams): string {
 export function connectionUser(params: ConnectionParams): string | null {
   // Typesense joins the no-username set: it authenticates with a single API key
   // header and has no user concept whatsoever.
-  if (params.engine === "sqlite" || params.engine === "dynamodb" || params.engine === "typesense") {
+  // So does Consul: an ACL token, no user.
+  if (
+    params.engine === "sqlite" ||
+    params.engine === "dynamodb" ||
+    params.engine === "typesense" ||
+    params.engine === "consul"
+  ) {
     return null;
   }
   const user = params.user?.trim();

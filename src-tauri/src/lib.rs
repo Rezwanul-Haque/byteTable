@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, WindowEvent};
 
 use engines::cassandra::CassandraConnector;
 use engines::clickhouse::ClickhouseConnector;
+use engines::consul::ConsulConnector;
 use engines::dynamo::DynamoConnector;
 use engines::mongo::MongoConnector;
 use engines::mssql::MssqlConnector;
@@ -459,6 +460,11 @@ pub fn run() {
             // the manager's `get_search` kind seam. Reached over the Typesense
             // HTTP API by the `reqwest`-based adapter, like ClickHouse.
             registry.register(Engine::Typesense, Arc::new(TypesenseConnector));
+            // Consul: a key-value store beside a service catalog. Its connector
+            // returns an `OpenConnection::Registry`, kept apart from every
+            // other family by the manager's `get_registry` kind seam. Reached
+            // over the Consul HTTP API by the `reqwest`-based adapter.
+            registry.register(Engine::Consul, Arc::new(ConsulConnector));
             app.manage(ConnectionsState::new(
                 Arc::clone(&repository),
                 registry,
@@ -676,6 +682,8 @@ pub fn run() {
             features::change_history::commands::history_redis_edit,
             features::change_history::commands::history_typesense_upsert,
             features::change_history::commands::history_typesense_delete,
+            features::change_history::commands::history_consul_edit,
+            features::change_history::commands::history_consul_earlier,
             features::change_history::commands::history_list,
             features::change_history::commands::history_get,
             features::change_history::commands::history_check,
@@ -829,6 +837,30 @@ pub fn run() {
             features::search::commands::typesense_upsert_document,
             features::search::commands::typesense_delete_document,
             features::search::commands::typesense_raw_http,
+            features::registry::commands::consul_agent,
+            features::registry::commands::consul_datacenters,
+            features::registry::commands::consul_kv_keys,
+            features::registry::commands::consul_kv_get,
+            features::registry::commands::consul_kv_values,
+            features::registry::commands::consul_kv_search,
+            features::registry::commands::consul_kv_can_write,
+            features::registry::commands::consul_kv_locks,
+            features::registry::commands::consul_kv_export,
+            features::registry::commands::consul_services,
+            features::registry::commands::consul_service,
+            features::registry::commands::consul_checks,
+            features::registry::commands::consul_nodes,
+            features::registry::commands::consul_raft_peers,
+            features::registry::commands::consul_intentions,
+            features::registry::commands::consul_sessions,
+            features::registry::commands::consul_acl_tokens,
+            features::registry::commands::consul_acl_policies,
+            features::registry::commands::consul_acl_policy,
+            features::registry::commands::consul_kv_put,
+            features::registry::commands::consul_kv_delete,
+            features::registry::commands::consul_kv_move,
+            features::registry::commands::consul_kv_import,
+            features::registry::commands::consul_raw_http,
             features::generate::commands::generate_preview,
             features::generate::commands::generate_run,
             features::generate::commands::generate_cancel,

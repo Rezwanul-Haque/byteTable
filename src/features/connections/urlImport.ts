@@ -82,6 +82,16 @@ export const IMP_DBLABEL: Record<string, StringKey> = {
   sqlite: "conn.row.file",
 };
 
+/** Whether an http(s) URL points at a Consul agent rather than a Typesense node. */
+function impLooksLikeConsul(port: string | undefined, path: string, query: string): boolean {
+  if (port === "8500" || port === "8501") return true;
+  if (/^(v1|ui)(\/|$)/.test(path)) return true;
+  return query
+    .split("&")
+    .map((p) => impDecode(p.split("=")[0] ?? "").toLowerCase())
+    .some((k) => k === "dc" || k === "x-consul-token");
+}
+
 /** ODBC / ADO.NET key (lowercased) → the field it maps onto. */
 const IMP_KV_KEYS: Record<string, string> = {
   server: "host",
@@ -319,6 +329,16 @@ export function parseConnUri(raw: string): ImportResult {
     out.warnings.push(t("conn.import.warnHosts", { count: hosts.length }));
   }
 
+  // http(s) is Typesense's scheme and Consul's too. Consul's ports (8500, and
+  // 8501 for https), its `/v1/` and `/ui/` paths and its `dc` and token
+  // parameters tell them apart. A Consul URL has no database, so its path is
+  // not read as one.
+  if ((scheme === "http" || scheme === "https") && impLooksLikeConsul(out.port, path, query)) {
+    out.engine = "consul";
+    if (!hp?.[2]) out.port = scheme === "https" ? "8501" : "8500";
+    path = "";
+  }
+
   if (path) {
     const seg = path.split("/").filter(Boolean);
     if (seg.length) out.db = impDecode(seg[0]!);
@@ -345,6 +365,16 @@ export function parseConnUri(raw: string): ImportResult {
     if (lk === "x-typesense-api-key" || lk === "api_key" || lk === "apikey") {
       out.apiKey = v;
       continue;
+    }
+    if (out.engine === "consul") {
+      if (lk === "x-consul-token" || lk === "token") {
+        out.apiKey = v;
+        continue;
+      }
+      if (lk === "dc") {
+        out.datacenter = v;
+        continue;
+      }
     }
     if (lk === "user" || lk === "username") {
       out.user = v;

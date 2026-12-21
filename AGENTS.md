@@ -29,7 +29,7 @@ make fmt          # prettier + rustfmt auto-format
 make build        # production Tauri bundle (pnpm tauri build)
 make dev-cert     # macOS: one-time self-signed cert for keychain prompt avoidance
 make tag VERSION=x.y.z  # bump, commit, tag, push (triggers release workflow)
-make db-up        # Docker: Postgres/MySQL/SQL Server/Redis/Redis Cluster/DynamoDB/MongoDB/Cassandra/ClickHouse/Typesense + seed
+make db-up        # Docker: Postgres/MySQL/SQL Server/Redis/Redis Cluster/DynamoDB/MongoDB/Cassandra/ClickHouse/Typesense/Consul + seed
 make db-down      # stop + wipe volumes (both compose projects)
 make redis-cluster-up    # just the 3-master/3-replica Redis Cluster (7001-7006) + form + seed
 make redis-cluster-down  # just the cluster rig
@@ -66,7 +66,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 ## Testing
 
-- Rust tests run via `cargo test --all-features` from `src-tauri/`. SQLite is unit-testable in-process. MySQL/Postgres/SQL Server/Redis/DynamoDB/MongoDB/Cassandra/Typesense integration tests need Docker databases (`make db-up`); each is gated behind a `BYTETABLE_TEST_*_URL` env var (SQL Server: `BYTETABLE_TEST_MSSQL_URL`; Typesense also reads `BYTETABLE_TEST_TYPESENSE_KEY`; the Redis Cluster reader has its own `BYTETABLE_TEST_REDIS_CLUSTER_URL`, satisfied by `make redis-cluster-up`).
+- Rust tests run via `cargo test --all-features` from `src-tauri/`. SQLite is unit-testable in-process. MySQL/Postgres/SQL Server/Redis/DynamoDB/MongoDB/Cassandra/Typesense/Consul integration tests need Docker databases (`make db-up`); each is gated behind a `BYTETABLE_TEST_*_URL` env var (SQL Server: `BYTETABLE_TEST_MSSQL_URL`; Typesense also reads `BYTETABLE_TEST_TYPESENSE_KEY`; Consul is `BYTETABLE_TEST_CONSUL_URL`, on the offset port 58500, with an optional `BYTETABLE_TEST_CONSUL_TOKEN`; the Redis Cluster reader has its own `BYTETABLE_TEST_REDIS_CLUSTER_URL`, satisfied by `make redis-cluster-up`).
 - Frontend tests run on **Vitest** via `pnpm test` (`vitest run`); config lives in `vite.config.ts`, not a separate file. The suites are pure logic in `*.test.ts` co-located with the module they cover (`include: ["src/**/*.test.ts"]`), so they run in the default `node` environment — there are no component or DOM tests, and adding one means opting that file into jsdom.
 - Test fixtures use offset Docker ports (e.g. Postgres on 55432).
 
@@ -104,6 +104,26 @@ Frontend placement rules — a feature slice sorts its files into three buckets:
 - Rust: `src-tauri/src/main.rs` → `lib.rs`
 - TS: `src/main.tsx` → `src/App.tsx`
 - Settings bootstrap (theme/font) runs **synchronously before React mount** from `src/features/settings/bootstrap`
+
+## Skills
+
+Repo skills live in `.agents/skills/<name>/SKILL.md`. Each one is the procedure for a task that
+is easy to get wrong from the code alone. Before starting a task, check this table; if a skill
+matches, read its `SKILL.md` first and follow it step by step. Do not work from memory of an
+earlier read, and do not deviate from a skill's pattern without asking.
+
+| Skill              | Use when                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| `adding-an-engine` | Adding a database engine or data source, or extending one across core, renderer, demo and docs |
+| `security-audit`   | Security questions, a change's security review, or an audit. Not committed: install it locally |
+
+When you add a skill, put it in `.agents/skills/` and add a row here.
+
+## Adding an engine
+
+Follow `.agents/skills/adding-an-engine/SKILL.md` step by step. It lists every file a new
+engine touches, in order, including the lists the compiler does not check. Copy the nearest
+existing engine and do not deviate from its pattern without asking.
 
 ## Operational quirks
 

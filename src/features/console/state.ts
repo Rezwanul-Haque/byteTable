@@ -54,6 +54,9 @@ export function shellLabel(engine: Engine): string {
     // API, so the session is titled for the protocol rather than a CLI binary.
     case "typesense":
       return "http";
+    // Consul's console speaks its HTTP API as well.
+    case "consul":
+      return "http";
     case "postgres":
     default:
       return "psql";

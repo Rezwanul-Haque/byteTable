@@ -21,6 +21,7 @@ import { RedisWorkspace } from "./features/browse/redis/components/RedisWorkspac
 import { DynamoWorkspace } from "./features/browse/dynamo/components/DynamoWorkspace";
 import { MongoWorkspace } from "./features/browse/mongo/components/MongoWorkspace";
 import { CassandraWorkspace } from "./features/browse/cassandra/components/CassandraWorkspace";
+import { ConsulWorkspace } from "./features/browse/consul/components/ConsulWorkspace";
 import { TypesenseWorkspace } from "./features/browse/typesense/components/TypesenseWorkspace";
 import { DataFileWorkspace } from "./features/data_file/components/DataFileWorkspace";
 import { OpenDataFileSheet } from "./features/data_file/components/OpenDataFileSheet";
@@ -423,6 +424,10 @@ export function App() {
                   // replace databases and every read is a search call, so none of
                   // the table-store shells fit.
                   <TypesenseWorkspace key={activeWorkspace.id} workspace={activeWorkspace} />
+                ) : activeWorkspace.kind === "consul" ? (
+                  // A Consul connection renders the Consul workspace: key-value
+                  // first, with the service catalog one click away.
+                  <ConsulWorkspace key={activeWorkspace.id} workspace={activeWorkspace} />
                 ) : (
                   <WorkspaceShell key={activeWorkspace.id} workspace={activeWorkspace} />
                 )

@@ -2,7 +2,7 @@
 
 A free, open-source, **local-first desktop database client** — a TablePlus / BeekeeperStudio
 like tool with first-class Linux, MacOS, Windows support, no pro tier, and no subscription. One window, Multiple workspace, ten engines:
-**SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense**. Many more engines to come.
+**SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul**. Many more engines to come.
 
 <p align="center">
   <a href="https://rezwanul-haque.github.io/byteTable/v2/">
@@ -62,7 +62,9 @@ each with its own tab set and sidebar state.
 
 **Typesense** — a search workspace rather than a table browser, because Typesense is a search API: collections replace databases and every read is a search call. A **relevance playground** that makes ranking legible — live `query_by` field weights, typo budget with the `min_len` gate explained, prefix / synonym / curation toggles, a facet rail that writes `filter_by`, and a per-hit **relevance x-ray** built from the server's own `highlights` and `text_match_info`. When a query finds nothing it says _why_, naming the nearest indexed terms and offering one-click fixes. Plus a cluster dashboard (raft state, replication position, per-node request rate), schema and document tabs with JSON upsert/delete, curation (synonyms + pinned/hidden results), API keys (prefixes only — Typesense never returns a full key), and a forgiving **HTTP console** that runs a pasted `curl` unchanged. Search-only keys degrade gracefully instead of erroring.
 
-**Shared** — a VS Code-style **docked terminal panel** (per-engine REPL: psql/mysql/sqlite3-style for SQL, `sqlcmd` for SQL Server, redis-cli for Redis, mongosh for MongoDB, `cqlsh` for Cassandra, `clickhouse-client` for ClickHouse; PartiQL for DynamoDB; an HTTP console for Typesense; `Ctrl+\``), command palette (`⌘K`), system tray, and live theming via the Settings modal.
+**Consul** — a workspace built around the **key-value store**, because that is what most people open Consul to read and change. The sidebar is the key tree; folders are shown as what they are, the part of a key before a slash. A key opens in a **full-size editor** with line numbers, colours for JSON, YAML and HCL, folding, and JSON checking that names the line. Before a write you see **the lines that will change**, and the write is **check-and-set** by default: Consul refuses it if someone else changed the key meanwhile, and ByteTable shows you their value. Consul keeps no earlier values, so ByteTable records what it overwrites or deletes in the **change history**, like every other engine, and can undo it as one checked transaction. **Compare** a value with another key, the same key in another datacenter, or an earlier value — line by line, or setting by setting for JSON. Rename in one transaction, import and export in the `consul kv export` format, and secrets stay hidden (and out of export, search and the change history). Services, nodes, health checks, intentions, sessions and ACL are read-only views one click away, with an **HTTP API console**.
+
+**Shared** — a VS Code-style **docked terminal panel** (per-engine REPL: psql/mysql/sqlite3-style for SQL, `sqlcmd` for SQL Server, redis-cli for Redis, mongosh for MongoDB, `cqlsh` for Cassandra, `clickhouse-client` for ClickHouse; PartiQL for DynamoDB; an HTTP console for Typesense and for Consul; `Ctrl+\``), command palette (`⌘K`), system tray, and live theming via the Settings modal.
 
 ## Tech stack
 
@@ -137,7 +139,7 @@ compiles the Rust core, so it takes a few minutes; subsequent runs are fast.
 A ready-to-use set of throwaway databases lives in [`test-fixtures/`](test-fixtures/):
 
 ```sh
-make db-up          # Postgres + MySQL + SQL Server + Redis + DynamoDB + MongoDB + Cassandra + ClickHouse + Typesense (seeded) on offset ports
+make db-up          # Postgres + MySQL + SQL Server + Redis + DynamoDB + MongoDB + Cassandra + ClickHouse + Typesense + Consul (seeded) on offset ports
 ```
 
 Then in the app's **New connection** modal (TLS: disable), use the credentials in

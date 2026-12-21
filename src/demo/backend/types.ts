@@ -22,6 +22,7 @@ export const HANDLE = {
   mysql: "demo-mysql",
   redis: "demo-redis",
   mongo: "demo-mongo",
+  consul: "demo-consul",
 } as const;
 
 /** Saved-connection ids (what `connection_open({ id })` receives). */
@@ -30,6 +31,7 @@ export const CONN_ID = {
   mysql: "demo-billing",
   redis: "demo-cache",
   mongo: "demo-catalog",
+  consul: "demo-mesh",
 } as const;
 
 export class DemoError extends Error implements AppErrorPayload {

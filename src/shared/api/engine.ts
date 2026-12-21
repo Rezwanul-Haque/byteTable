@@ -544,6 +544,8 @@ export const OBJECT_CAPS: Record<Engine, DbObjectKind[]> = {
   // Typesense (M30): no SQL objects — no views, functions, procedures or
   // triggers exist in a search index.
   typesense: [],
+  // Consul: no SQL objects.
+  consul: [],
 };
 
 /** Objects of one kind in a schema (the `list_objects` command). */

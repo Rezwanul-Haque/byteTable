@@ -40,6 +40,22 @@ export async function pickPrivateKeyFile(): Promise<string | null> {
 }
 
 /**
+ * Show the native open-file dialog for picking a CA certificate (a PEM file).
+ * The All-files fallback is deliberate: certificates are saved under many
+ * extensions, and the backend reads the PEM whatever the file is called.
+ */
+export async function pickCertificateFile(): Promise<string | null> {
+  return await open({
+    multiple: false,
+    directory: false,
+    filters: [
+      { name: t("conn.dlg.certificate"), extensions: ["pem", "crt", "cer"] },
+      { name: t("common.allFiles"), extensions: ["*"] },
+    ],
+  });
+}
+
+/**
  * Where to write an encrypted connection bundle (M40). Resolves to the chosen
  * absolute path, or null when the user cancels.
  *

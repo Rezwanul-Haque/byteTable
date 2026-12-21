@@ -46,10 +46,12 @@ ships no model, so the user has to supply one, either local or hosted.
   reason is recorded in the `commands.rs` header: the mirror is written fire-and-forget, so
   reading it back added no trust and opened a stale-switch window.
 - **Engines.** `engines.rs::Conn` covers SQL, Cassandra (CQL), DynamoDB (PartiQL), MongoDB,
-  Typesense and Redis behind one enum, so the use-cases never branch on engine. MongoDB fields
-  come from `infer_schema`. Redis "schema" is key patterns with id-like segments masked
-  (`domain::key_pattern`, e.g. `user:*:session`), and Redis values are never sent. Plan and Index
-  prompts are SQL-only (`Language::supports`).
+  Typesense, Redis and Consul behind one enum, so the use-cases never branch on engine. MongoDB
+  fields come from `infer_schema`. Redis "schema" is key patterns with id-like segments masked
+  (`domain::key_pattern`, e.g. `user:*:session`), and Redis values are never sent. Consul is
+  treated the same way: its key-value paths become `kv <pattern>` entries from a names-only
+  `?keys` read, its services are listed by name, it writes HTTP requests for the Consul console,
+  and its values are never sent. Plan and Index prompts are SQL-only (`Language::supports`).
 - **Secrets and log.** API keys go to the OS keychain under the service `bytetable.assistant`
   (ADR-0004). `assistant-keys.json` stores only masked labels (`sk-ant-••••3f9a`), so the UI can
   render without a keychain read, which can prompt on macOS. `assistant-log.jsonl` keeps prompts

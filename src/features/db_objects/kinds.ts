@@ -51,6 +51,8 @@ export const ENGINE_OBJECTS: Record<Engine, ObjectClass[]> = {
   // collections are browsed by the Typesense workspace's own sidebar, not the
   // object explorer.
   typesense: [],
+  // Consul: keys, services and nodes, browsed by the Consul workspace itself.
+  consul: [],
 };
 
 /** The non-table object classes for an engine, in display order (the bottom
@@ -81,6 +83,7 @@ export const ENGINE_DIALECT: Record<Engine, string> = {
   mongodb: "MongoDB",
   cassandra: "Cassandra",
   typesense: "Typesense",
+  consul: "Consul",
 };
 
 /** Engine-aware `CREATE …` template for a new object (design Prompt 4). Opens

@@ -23,6 +23,7 @@ const LANGUAGE: Record<Engine, Language> = {
   dynamodb: "partiQl",
   mongodb: "mongo",
   typesense: "typesense",
+  consul: "consul",
   redis: "redis",
 };
 
@@ -197,6 +198,12 @@ const GROUP_COL =
 export function startersFor(schema: readonly SchemaTable[], lang: Language = "sql"): Starter[] {
   // Redis has key patterns, not tables with columns: offer the commonest ones.
   if (lang === "redis") return schema.slice(0, 3).map((t) => ({ kind: "keys", table: t.name }));
+  // Consul: the same, from its key-value patterns (`kv <pattern>`).
+  if (lang === "consul")
+    return schema
+      .filter((t) => t.name.startsWith("kv "))
+      .slice(0, 3)
+      .map((t) => ({ kind: "keys", table: t.name.slice(3) }));
   const used = new Set<string>();
   const pick = (test: (t: SchemaTable) => boolean) => {
     const t = schema.find((x) => !used.has(x.name) && test(x)) ?? schema.find(test);
@@ -256,7 +263,7 @@ export function aiIntent(text: string, hasSql: boolean): AiKind {
 // ---------------------------------------------------------------- answers
 
 /** The query language a workspace speaks — mirrors Rust `prompt::Language`. */
-export type Language = "sql" | "cql" | "partiQl" | "mongo" | "typesense" | "redis";
+export type Language = "sql" | "cql" | "partiQl" | "mongo" | "typesense" | "redis" | "consul";
 
 /** Language tags a model or gateway may put on (or in front of) code. */
 const SQL_TAG =
@@ -270,6 +277,7 @@ const BARE_START: Record<Exclude<Language, "sql" | "cql" | "partiQl">, RegExp> =
   mongo: /^[ \t]*(?:db\.|use\s+\w)/,
   typesense: /^[ \t]*(?:GET|POST|PUT|PATCH|DELETE)\s+\//,
   redis: /^[ \t]*[A-Z][A-Z.]+(?:\s|$)/,
+  consul: /^[ \t]*(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD)\s+)?\/v1\//,
 };
 /** `-- assume:`, `// assume:` or `# assume:` — any language's comment. */
 const ASSUME = /^\s*(?:--|\/\/|#)\s*assume[sd]?\s*:\s*(.*)$/i;
@@ -990,6 +998,7 @@ export function validateFor(
       : [];
     return ok(missing, 1);
   }
+  if (lang === "consul") return validateConsul(c, schema);
   // redis: every line is a command; any write marks the whole answer.
   const cmds = c
     .split("\n")
@@ -997,4 +1006,48 @@ export function validateFor(
     .filter(Boolean);
   if (cmds.some((x) => REDIS_WRITES.has(x))) return { write: true, ...ok() };
   return ok();
+}
+
+/**
+ * A Consul console request against what the snapshot lists: `kv <pattern>`
+ * entries (an id-like segment is `*`) and `service <name>` entries. A
+ * placeholder the model left in the path (`<id>`) has to be filled in first;
+ * a key or service the snapshot doesn't have is flagged, not refused.
+ */
+function validateConsul(c: string, schema: SchemaTable[]): Validation {
+  const ok = (unknown: string[] = [], tables = 0): Validation => ({ unknown, tables, cols: 0 });
+  const first = c.split("\n").find((l) => l.trim() && !isAssume(l)) ?? "";
+  const m = /^\s*(?:(GET|POST|PUT|PATCH|DELETE|HEAD)\s+)?(\/v1\/\S*)/i.exec(first);
+  if (!m) return { parseError: "expected METHOD /v1/path", unknown: [], tables: 0, cols: 0 };
+  const path = m[2]!.split("?")[0]!;
+  const hole = /<[^>]+>/.exec(path)?.[0];
+  if (hole)
+    return { parseError: `fill in ${hole} in the path first`, unknown: [], tables: 0, cols: 0 };
+  const method = (m[1] ?? "GET").toUpperCase();
+  const write = method !== "GET" && method !== "HEAD";
+
+  const kv = /^\/v1\/kv\/(.*)$/.exec(path);
+  const patterns = schema.filter((t) => t.name.startsWith("kv ")).map((t) => t.name.slice(3));
+  if (kv && patterns.length) {
+    const key = decodeURIComponent(kv[1]!);
+    // A pattern matches the key itself, or a folder the key sits under.
+    const re = (p: string) =>
+      new RegExp("^" + p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]+"));
+    const hit =
+      !key ||
+      patterns.some((p) => {
+        const r = re(p);
+        return r.test(key) || r.test(key + "/") || p.startsWith(key);
+      });
+    const v = hit ? ok([], 1) : ok([key], 1);
+    return write ? { ...v, write: true } : v;
+  }
+  const svc = /^\/v1\/(?:health|catalog)\/service\/([^/]+)$/.exec(path)?.[1];
+  const services = schema.filter((t) => t.name.startsWith("service ")).map((t) => t.name.slice(8));
+  if (svc && services.length) {
+    const name = decodeURIComponent(svc);
+    const v = services.includes(name) ? ok([], 1) : ok([name], 1);
+    return write ? { ...v, write: true } : v;
+  }
+  return write ? { write: true, ...ok() } : ok();
 }

@@ -21,6 +21,7 @@ import { abbreviatePath, tildify, useHomeDir } from "../homeDir";
 import { useT } from "../i18n/useT";
 import { useSettingsStore } from "../../features/settings/state";
 import { selectShowConnect, useWorkspacesStore } from "../../features/workspaces/state";
+import { recordsChanges } from "../../features/change_history/recording";
 import { PRIV_SOURCES } from "../../features/privileges/api";
 import { isDataFileWorkspace, workspaceBadge } from "../../features/workspaces/types";
 import { connectionDetail } from "../../features/connections/api";
@@ -133,6 +134,7 @@ export function TitleBar({ ctx }: { ctx: TitleBarCtx }) {
     hasNotebooks: canHostNotebooks,
     // Every workspace has a palette now (the data-file viewer excepted).
     hasPalette: ws !== null && !isFile,
+    hasHistory: ws !== null && recordsChanges(ws),
     hasProcesses: isSqlShell || ws?.kind === "kv" || ws?.kind === "mongo",
     hasPrivileges: isSqlShell && !!ws && ws.saved.engine in PRIV_SOURCES,
     hasTerminal: ws !== null && !isFile,

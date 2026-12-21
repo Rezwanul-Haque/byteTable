@@ -19,6 +19,7 @@ pub mod keyvalue;
 pub mod mongo;
 pub mod privileges;
 pub mod process;
+pub mod registry;
 pub mod search;
 pub mod sql;
 pub mod widecolumn;
@@ -64,6 +65,8 @@ pub enum OpenConnection {
     WideColumn(Arc<dyn crate::shared::widecolumn::WideColumnConnection>),
     /// A Typesense search connection (`Typesense`, M30).
     Search(Arc<dyn search::SearchConnection>),
+    /// A Consul connection (`Consul`): key-value plus the service catalog.
+    Registry(Arc<dyn registry::RegistryConnection>),
 }
 
 impl OpenConnection {
@@ -78,6 +81,7 @@ impl OpenConnection {
             Self::Mongo(_) => ConnectionKind::Mongo,
             Self::WideColumn(_) => ConnectionKind::WideColumn,
             Self::Search(_) => ConnectionKind::Search,
+            Self::Registry(_) => ConnectionKind::Registry,
         }
     }
 
@@ -90,6 +94,7 @@ impl OpenConnection {
             Self::Mongo(c) => c.engine_info(),
             Self::WideColumn(c) => c.engine_info(),
             Self::Search(c) => c.engine_info(),
+            Self::Registry(c) => c.engine_info(),
         }
     }
 
@@ -126,6 +131,11 @@ impl OpenConnection {
         Self::Search(Arc::new(connection))
     }
 
+    /// Wrap a Consul connection (the `engines::consul` adapter).
+    pub fn registry(connection: impl registry::RegistryConnection + 'static) -> Self {
+        Self::Registry(Arc::new(connection))
+    }
+
     /// The SQL connection, consuming the enum, or `None` for a key-value one.
     /// Used by the SQL adapters' own tests, which open a connector and then
     /// exercise the [`EngineConnection`] surface directly.
@@ -136,7 +146,8 @@ impl OpenConnection {
             | Self::Document(_)
             | Self::Mongo(_)
             | Self::WideColumn(_)
-            | Self::Search(_) => None,
+            | Self::Search(_)
+            | Self::Registry(_) => None,
         }
     }
 
@@ -149,7 +160,8 @@ impl OpenConnection {
             | Self::Document(_)
             | Self::Mongo(_)
             | Self::WideColumn(_)
-            | Self::Search(_) => None,
+            | Self::Search(_)
+            | Self::Registry(_) => None,
         }
     }
 
@@ -158,9 +170,12 @@ impl OpenConnection {
     pub fn into_document(self) -> Option<Arc<dyn DocumentStoreConnection>> {
         match self {
             Self::Document(c) => Some(c),
-            Self::Sql(_) | Self::Kv(_) | Self::Mongo(_) | Self::WideColumn(_) | Self::Search(_) => {
-                None
-            }
+            Self::Sql(_)
+            | Self::Kv(_)
+            | Self::Mongo(_)
+            | Self::WideColumn(_)
+            | Self::Search(_)
+            | Self::Registry(_) => None,
         }
     }
 
@@ -173,7 +188,8 @@ impl OpenConnection {
             | Self::Kv(_)
             | Self::Document(_)
             | Self::WideColumn(_)
-            | Self::Search(_) => None,
+            | Self::Search(_)
+            | Self::Registry(_) => None,
         }
     }
 
@@ -184,9 +200,12 @@ impl OpenConnection {
     ) -> Option<Arc<dyn crate::shared::widecolumn::WideColumnConnection>> {
         match self {
             Self::WideColumn(c) => Some(c),
-            Self::Sql(_) | Self::Kv(_) | Self::Document(_) | Self::Mongo(_) | Self::Search(_) => {
-                None
-            }
+            Self::Sql(_)
+            | Self::Kv(_)
+            | Self::Document(_)
+            | Self::Mongo(_)
+            | Self::Search(_)
+            | Self::Registry(_) => None,
         }
     }
 
@@ -199,7 +218,22 @@ impl OpenConnection {
             | Self::Kv(_)
             | Self::Document(_)
             | Self::Mongo(_)
-            | Self::WideColumn(_) => None,
+            | Self::WideColumn(_)
+            | Self::Registry(_) => None,
+        }
+    }
+
+    /// The Consul connection, consuming the enum, or `None` otherwise. Used by
+    /// the `engines::consul` integration tests.
+    pub fn into_registry(self) -> Option<Arc<dyn registry::RegistryConnection>> {
+        match self {
+            Self::Registry(c) => Some(c),
+            Self::Sql(_)
+            | Self::Kv(_)
+            | Self::Document(_)
+            | Self::Mongo(_)
+            | Self::WideColumn(_)
+            | Self::Search(_) => None,
         }
     }
 }
@@ -225,4 +259,8 @@ pub enum ConnectionKind {
     /// wide-column arm, the wire token is the engine the user recognises.
     #[serde(rename = "typesense")]
     Search,
+    /// A Consul connection → the Consul workspace. The wire token is the
+    /// engine the user recognises, as for the two arms above.
+    #[serde(rename = "consul")]
+    Registry,
 }

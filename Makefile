@@ -179,8 +179,8 @@ tag: ## Bump the version on dev, merge dev → main, then tag + push the release
 	git checkout dev && \
 	echo "Released v$$v: dev → main merged, tagged + pushed — the release workflow will build + publish it."
 
-db-up: ## Start the test databases (Postgres/MySQL/SQL Server/Redis/Redis Cluster/DynamoDB/MongoDB/Cassandra/ClickHouse/Typesense) + seed them
-	cd test-fixtures && docker compose up -d && ./seed/seed-redis.sh && ./seed/seed-dynamo.sh && ./seed/seed-cassandra.sh && ./seed/seed-mssql.sh && ./seed/seed-typesense.sh
+db-up: ## Start the test databases (Postgres/MySQL/SQL Server/Redis/Redis Cluster/DynamoDB/MongoDB/Cassandra/ClickHouse/Typesense/Consul) + seed them
+	cd test-fixtures && docker compose up -d && ./seed/seed-redis.sh && ./seed/seed-dynamo.sh && ./seed/seed-cassandra.sh && ./seed/seed-mssql.sh && ./seed/seed-typesense.sh && ./seed/seed-consul.sh
 	# The cluster is its own compose project (own file + project name), so it is
 	# a nested make rather than another service in the chain above.
 	$(MAKE) redis-cluster-up

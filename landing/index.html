@@ -19,8 +19,8 @@
 <title>ByteTable — Free, Open-Source Database GUI for SQL &amp; NoSQL</title>
 <!-- Favicon: the ByteTable mark (matches the #bt nav logo) on a dark tile, inlined as an SVG data URI so the page stays self-contained. -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230f1013'/%3E%3Crect x='3' y='4' width='8.5' height='4' rx='1.6' fill='%232dd4a7'/%3E%3Crect x='13.5' y='4' width='7.5' height='4' rx='1.6' fill='%232dd4a7' opacity='.45'/%3E%3Crect x='3' y='10' width='18' height='4' rx='1.6' fill='%23e7eaef' opacity='.55'/%3E%3Crect x='3' y='16' width='11' height='4' rx='1.6' fill='%23e7eaef' opacity='.35'/%3E%3Crect x='16.5' y='16' width='4.5' height='4' rx='1.2' fill='%232dd4a7'/%3E%3C/svg%3E" />
-<meta name="description" content="ByteTable is a free, open-source database client for PostgreSQL, MySQL, SQLite, SQL Server, Redis, MongoDB, DynamoDB, Cassandra, ClickHouse and Typesense. Native on macOS, Windows and Linux." />
-<meta name="keywords" content="database client, database GUI, SQL client, PostgreSQL GUI, MySQL GUI, SQLite browser, SQL Server client, Redis GUI, MongoDB GUI, DynamoDB GUI, Cassandra GUI, ClickHouse GUI, Typesense, TablePlus alternative, DBeaver alternative, open source, free" />
+<meta name="description" content="ByteTable is a free, open-source database client for PostgreSQL, MySQL, SQLite, SQL Server, Redis, MongoDB, DynamoDB, Cassandra, ClickHouse, Typesense and Consul. Native on macOS, Windows and Linux." />
+<meta name="keywords" content="database client, database GUI, SQL client, PostgreSQL GUI, MySQL GUI, SQLite browser, SQL Server client, Redis GUI, MongoDB GUI, DynamoDB GUI, Cassandra GUI, ClickHouse GUI, Typesense, Consul GUI, TablePlus alternative, DBeaver alternative, open source, free" />
 <meta name="author" content="Rezwanul Haque" />
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
 <meta name="theme-color" content="#0f1013" />
@@ -40,7 +40,7 @@
 <meta property="og:site_name" content="ByteTable" />
 <meta property="og:locale" content="en_US" />
 <meta property="og:title" content="ByteTable — Free, Open-Source Database GUI for SQL &amp; NoSQL" />
-<meta property="og:description" content="A free, open-source database client for SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse and Typesense. Local-first, cross-platform, no subscription. Forever." />
+<meta property="og:description" content="A free, open-source database client for SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse, Typesense and Consul. Local-first, cross-platform, no subscription. Forever." />
 <meta property="og:url" content="https://rezwanul-haque.github.io/byteTable/" />
 <meta property="og:image" content="https://rezwanul-haque.github.io/byteTable/brand/bytetable-logo-1280x640.png" />
 <meta property="og:image:type" content="image/png" />
@@ -50,7 +50,7 @@
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="ByteTable — Free, Open-Source Database GUI for SQL &amp; NoSQL" />
 <meta name="twitter:image:alt" content="ByteTable — local-first database client for SQL, NoSQL, one workspace" />
-<meta name="twitter:description" content="A free, open-source database client for SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse and Typesense. Local-first, cross-platform, no subscription. Forever." />
+<meta name="twitter:description" content="A free, open-source database client for SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse, Typesense and Consul. Local-first, cross-platform, no subscription. Forever." />
 <meta name="twitter:image" content="https://rezwanul-haque.github.io/byteTable/brand/bytetable-logo-1280x640.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
@@ -312,7 +312,7 @@
       "@id": "https://rezwanul-haque.github.io/byteTable/#app",
       "name": "ByteTable",
       "url": "https://rezwanul-haque.github.io/byteTable/",
-      "description": "A free, open-source, local-first database client for SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse and Typesense.",
+      "description": "A free, open-source, local-first database client for SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse, Typesense and Consul.",
       "applicationCategory": "DeveloperApplication",
       "applicationSubCategory": "Database client",
       "operatingSystem": "macOS, Windows, Linux",
@@ -330,7 +330,7 @@
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "author": { "@type": "Person", "name": "Rezwanul Haque", "url": "https://github.com/rezwanul-Haque" },
       "featureList": [
-        "Ten database engines in one app: SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse, Typesense",
+        "Eleven database engines in one app: SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse, Typesense, Consul",
         "SQL editor with schema-aware autocomplete, query parameters, snippets and optional vim keybindings",
         "Virtualized data grid with inline editing and staged, reviewable changes",
         "Interactive ER schema map with minimap and smooth pan/zoom, and schema diff",
@@ -386,7 +386,7 @@
   <div class="wrap">
     <span class="badge"><b id="latestTag">v0.0.42</b> · free &amp; open source — forever</span>
     <h1>The database client<br>that never goes <span class="grad">behind a paywall</span></h1>
-    <p class="sub">A fast, local-first GUI for SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse and Typesense. Cross-platform and fully native on macOS, Windows and Linux — no account, no subscription.</p>
+    <p class="sub">A fast, local-first GUI for SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse, Typesense and Consul. Cross-platform and fully native on macOS, Windows and Linux — no account, no subscription.</p>
     <div class="hero-cta">
       <a class="btn btn-primary" href="#download"><span class="msym"><svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg></span> Download free</a>
       <a class="btn btn-ghost" id="demoBtn" href="v2/"><span class="msym"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span> Try the live demo</a>
@@ -406,6 +406,7 @@
       <span class="eng"><i style="background:#1798c1"></i> Cassandra</span>
       <span class="eng"><i style="background:#faff69"></i> ClickHouse</span>
       <span class="eng"><i style="background:#e0a458"></i> Typesense</span>
+      <span class="eng"><i style="background:#dc477d"></i> Consul</span>
       <span class="eng eng-more"><span class="msym" style="font-size:14px"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></span> more coming</span>
     </div>
 
@@ -465,7 +466,7 @@
       <p>The features other clients charge for — free, in every build.</p>
     </div>
     <div class="grid3">
-      <div class="card"><div class="ic"><span class="msym"><svg viewBox="0 0 24 24"><path d="M12 2C7.58 2 4 3.34 4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5c0-1.66-3.58-3-8-3zm6 17c0 .35-2.07 1.5-6 1.5S6 19.35 6 19v-2.23c1.61.78 3.72 1.23 6 1.23s4.39-.45 6-1.23V19zm0-4c0 .35-2.07 1.5-6 1.5S6 15.35 6 15v-2.23c1.61.78 3.72 1.23 6 1.23s4.39-.45 6-1.23V15zm-6-4.5c-3.93 0-6-1.15-6-1.5s2.07-1.5 6-1.5 6 1.15 6 1.5-2.07 1.5-6 1.5z"/></svg></span></div><h3>Ten engines, one app</h3><p>SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse and Typesense — each opens as its own colored workspace, side by side in one window. More engines on the way.</p></div>
+      <div class="card"><div class="ic"><span class="msym"><svg viewBox="0 0 24 24"><path d="M12 2C7.58 2 4 3.34 4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5c0-1.66-3.58-3-8-3zm6 17c0 .35-2.07 1.5-6 1.5S6 19.35 6 19v-2.23c1.61.78 3.72 1.23 6 1.23s4.39-.45 6-1.23V19zm0-4c0 .35-2.07 1.5-6 1.5S6 15.35 6 15v-2.23c1.61.78 3.72 1.23 6 1.23s4.39-.45 6-1.23V15zm-6-4.5c-3.93 0-6-1.15-6-1.5s2.07-1.5 6-1.5 6 1.15 6 1.5-2.07 1.5-6 1.5z"/></svg></span></div><h3>Eleven engines, one app</h3><p>SQLite, MySQL, PostgreSQL, SQL Server, Redis, DynamoDB, MongoDB, Cassandra, ClickHouse, Typesense and Consul — each opens as its own colored workspace, side by side in one window. More engines on the way.</p></div>
       <div class="card"><div class="ic"><span class="msym"><svg viewBox="0 0 24 24"><path d="M17 15.5c-.9 0-1.68.5-2.09 1.24l-3.16-1.58c.09-.37.14-.76.14-1.16s-.05-.79-.14-1.16l3.16-1.58C15.32 12 16.1 12.5 17 12.5c1.38 0 2.5-1.12 2.5-2.5S18.38 7.5 17 7.5 14.5 8.62 14.5 10c0 .4.05.79.14 1.16l-3.16 1.58C11.07 12 10.29 11.5 9.39 11.5c-1.38 0-2.5 1.12-2.5 2.5s1.12 2.5 2.5 2.5c.9 0 1.68-.5 2.09-1.24l3.16 1.58c-.09.37-.14.76-.14 1.16 0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5-1.12-2.5-2.5-2.5z"/></svg></span></div><h3>Interactive schema map</h3><p>A draggable ER diagram of your tables and foreign keys. Click any value to hop across relationships.</p></div>
       <div class="card"><div class="ic"><span class="msym"><svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zm-8-2h6v-1.5h-6V16zm-5.3-.9l-1.06-1.06L8.09 12 5.64 9.55l1.06-1.06L10.21 12z"/></svg></span></div><h3>Built-in SQL terminal</h3><p>A real psql / mysql / sqlite shell in a VS Code-style panel — meta-commands and all — plus redis-cli, mongosh and cqlsh.</p></div>
       <div class="card"><div class="ic"><span class="msym"><svg viewBox="0 0 24 24"><path d="M4 7v2c0 .55-.45 1-1 1H2v4h1c.55 0 1 .45 1 1v2c0 1.65 1.35 3 3 3h2v-2H7c-.55 0-1-.45-1-1v-2c0-1.3-.84-2.42-2-2.83v-.34C5.16 11.42 6 10.3 6 9V7c0-.55.45-1 1-1h2V4H7C5.35 4 4 5.35 4 7zm17 3c-.55 0-1-.45-1-1V7c0-1.65-1.35-3-3-3h-2v2h2c.55 0 1 .45 1 1v2c0 1.3.84 2.42 2 2.83v.34c-1.16.41-2 1.52-2 2.83v2c0 .55-.45 1-1 1h-2v2h2c1.65 0 3-1.35 3-3v-2c0-.55.45-1 1-1h1v-4h-1z"/></svg></span></div><h3>Smart cell editors</h3><p>JSON / JSONB with live validation and a tree view, BINARY(16) rendered as canonical UUIDs — values you can't break.</p></div>
@@ -490,7 +491,7 @@
         <ul>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Easily connect with SSL/TLS — <code>prefer</code>, <code>require</code>, <code>verify-full</code></li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Connect through SSH tunnels (password or private key)</li>
-          <li><span class="msym"><svg><use href="#chk"/></svg></span>Ten engines supported, side by side</li>
+          <li><span class="msym"><svg><use href="#chk"/></svg></span>Eleven engines supported, side by side</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>MongoDB connection-string parsing, incl. Atlas <code>mongodb+srv://</code></li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Open a SQLite file straight from disk</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Open a CSV or TSV file as its own workspace — profiled, quality-checked and queryable with SQL</li>
@@ -584,7 +585,7 @@
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Opt-in and off by default — switched on per connection, and never on with no workspace open</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Bring your own model: Ollama, LM Studio, any OpenAI-compatible URL, or your own Anthropic / OpenAI-compatible key (Groq, OpenRouter, …)</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Write SQL from plain language, then refine it with follow-ups — “only Germany”, “top 5”</li>
-          <li><span class="msym"><svg><use href="#chk"/></svg></span>Works on every engine: SQL, CQL for Cassandra, PartiQL for DynamoDB, MongoDB shell, Typesense HTTP and Redis commands — placed on the terminal's prompt line, never run for you</li>
+          <li><span class="msym"><svg><use href="#chk"/></svg></span>Works on every engine: SQL, CQL for Cassandra, PartiQL for DynamoDB, MongoDB shell, Typesense and Consul HTTP, and Redis commands — placed on the terminal's prompt line, never run for you</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Explain a query or its plan, suggest an index, and fix a failed statement with a one-line diff</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span><code>@table</code> mentions focus what's sent; <code>/</code> opens commands and switches models</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Structure, not data: table and column names only — rows need a per-message switch, and never leave a production workspace</li>
@@ -683,6 +684,8 @@
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Cassandra system keyspaces, plus drop, truncate and empty from the workspace</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>ClickHouse: <code>ENGINE</code>, sort key, partitions, data-skipping indexes, <code>ALTER … UPDATE</code></li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Typesense: relevance playground with a per-hit x-ray, facets, curation and typo budgets</li>
+          <li><span class="msym"><svg><use href="#chk"/></svg></span>Consul: a key-value tree with a JSON, YAML and HCL editor, check-and-set saves and compare with an earlier value</li>
+          <li><span class="msym"><svg><use href="#chk"/></svg></span>Consul services, nodes, health checks, intentions, sessions and ACL tokens, read-only</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Single-table-design and collection schema maps for DynamoDB and MongoDB</li>
         </ul>
       </div>
@@ -693,7 +696,7 @@
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Docked terminal panel, VS Code-style (<code>Ctrl+`</code>)</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>A real per-engine REPL: psql, mysql, sqlite3, <code>sqlcmd</code>, <code>clickhouse-client</code></li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>redis-cli, mongosh, cqlsh and PartiQL for the non-relational engines</li>
-          <li><span class="msym"><svg><use href="#chk"/></svg></span>An HTTP console for Typesense — paste a <code>curl</code> and it runs as-is</li>
+          <li><span class="msym"><svg><use href="#chk"/></svg></span>An HTTP console for Typesense and Consul — paste a <code>curl</code> and it runs as-is</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Live process list — see who is connected and what they're running</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Kill a runaway session from the UI</li>
           <li><span class="msym"><svg><use href="#chk"/></svg></span>Engine dashboards: size, keyspace, ring and cluster health at a glance</li>

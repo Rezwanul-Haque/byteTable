@@ -1,0 +1,2464 @@
+/* Consul workspace. Two parts: the catalog views (services, nodes, health,
+   intentions, sessions, ACL: everything `.cs-*`) and key-value, the home of
+   the workspace (everything `.ckv-*`). Shared chrome (sidebar, tab bar,
+   status bar, modal, terminal) comes from the stylesheets ConsulWorkspace
+   imports. */
+
+/* ---------------- catalog views ---------------- */
+.cs-dot {
+  border-radius: 50%;
+  flex: none;
+  display: inline-block;
+}
+.cs-stag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  border: 1px solid;
+  border-radius: 99px;
+  padding: 1px 7px;
+  white-space: nowrap;
+  flex: none;
+}
+.cs-mono {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.cs-dim {
+  color: var(--text-faint);
+}
+.cs-dc-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-family: var(--ui);
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.cs-dc-pill:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.cs-dc-name {
+  font-family: var(--mono);
+  color: var(--text);
+}
+.cs-dc-pop {
+  position: absolute;
+  left: 0;
+  right: auto;
+  top: calc(100% + 5px);
+  min-width: 232px;
+  z-index: 20;
+}
+.cs-dc-pop .schema-pop-item .cs-dc-pop-meta {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-faint);
+  margin-left: auto;
+  white-space: nowrap;
+  flex: none;
+}
+.cs-mesh-ic {
+  color: var(--accent);
+  opacity: 0.7;
+  flex: none;
+}
+.cs-nav-meta {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-faint);
+  margin-left: auto;
+}
+.cs-nav-meta.bad {
+  color: var(--warn);
+}
+.cs-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cs-scroll {
+  overflow-y: auto;
+  padding: 14px 16px 22px;
+}
+.cs-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.cs-head h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.cs-head-note {
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+.cs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-dim);
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.cs-pill.bad {
+  color: var(--warn);
+  border-color: color-mix(in oklab, var(--warn) 40%, transparent);
+}
+.cs-pill.ok {
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 40%, transparent);
+}
+.cs-note-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-dim);
+  margin: 0 0 13px;
+}
+.cs-note-line .m-icon {
+  color: var(--text-faint);
+  flex: none;
+  margin-top: 1px;
+}
+.cs-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.cs-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.cs-card {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 0;
+}
+.cs-card-h {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.cs-card-note {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+.cs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+.cs-table th {
+  text-align: left;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-faint);
+  font-weight: 600;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.cs-table th.num,
+.cs-table td.num {
+  text-align: right;
+}
+.cs-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-dim);
+  vertical-align: middle;
+}
+.cs-table tbody tr {
+  cursor: pointer;
+}
+.cs-table tbody tr:hover {
+  background: var(--bg2);
+}
+.cs-table tbody tr.sel {
+  background: color-mix(in oklab, var(--accent) 11%, transparent);
+}
+.cs-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.cs-svc-cell {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+}
+.cs-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.cs-tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-faint);
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 1px 6px;
+}
+.cs-tag.pol {
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 32%, transparent);
+}
+.cs-hbar {
+  display: flex;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--bg2);
+  min-width: 54px;
+}
+.cs-hbar span {
+  display: block;
+  height: 100%;
+}
+.cs-role {
+  font-family: var(--mono);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-radius: 99px;
+  padding: 1px 7px;
+  border: 1px solid;
+}
+.cs-role.r-server {
+  color: #b08cff;
+  border-color: color-mix(in oklab, #b08cff 40%, transparent);
+}
+.cs-role.r-client {
+  color: var(--text-faint);
+  border-color: var(--border);
+}
+.cs-empty {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  padding: 12px 4px;
+  text-align: center;
+}
+.cs-more {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px;
+  cursor: pointer;
+  font-family: var(--ui);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.cs-more:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.cs-bar {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+  flex-wrap: wrap;
+}
+.cs-bar-dim {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-faint);
+}
+.cs-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 8px;
+  min-width: 250px;
+}
+.cs-search input {
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-family: var(--ui);
+  font-size: 12px;
+  flex: 1;
+  min-width: 0;
+}
+.cs-seg-n {
+  font-family: var(--mono);
+  font-style: normal;
+  font-size: 9px;
+  color: var(--text-faint);
+  margin-left: 5px;
+}
+/* DNS resolver */
+.cs-dns {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cs-dns-field {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 6px 9px;
+}
+.cs-dns-field:focus-within {
+  border-color: var(--accent);
+}
+.cs-dns-field input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+}
+.cs-dns-samples {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.cs-dns-chip {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-faint);
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.cs-dns-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.cs-dns-res {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cs-dns-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10.5px;
+}
+.cs-dns-row code {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+}
+.cs-dns-t {
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.cs-dns-z {
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  flex: none;
+}
+.cs-dns-none,
+.cs-dns-note {
+  font-size: 10.5px;
+  color: var(--text-faint);
+  line-height: 1.5;
+}
+.cs-dns-ex {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-top: 1px dashed var(--border);
+  padding-top: 6px;
+}
+.cs-dns-ex > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--text-faint);
+}
+.cs-dns-ex code {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  text-decoration: line-through;
+}
+.cs-dns-err {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--warn);
+}
+/* failing checks */
+.cs-fails {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cs-fail {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  text-align: left;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 10px;
+  cursor: pointer;
+  width: 100%;
+}
+.cs-fail:hover {
+  border-color: var(--accent);
+}
+.cs-fail .m-icon {
+  flex: none;
+  margin-top: 1px;
+}
+.cs-fail-body {
+  flex: 1;
+  min-width: 0;
+}
+.cs-fail-t {
+  font-size: 11.5px;
+  color: var(--text);
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.cs-fail-t span {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-faint);
+}
+.cs-fail-out {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-faint);
+  margin-top: 3px;
+  word-break: break-word;
+  line-height: 1.45;
+}
+.cs-fail-age {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-faint);
+  flex: none;
+}
+/* service instance detail */
+.cs-inst {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.cs-inst-h {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+.cs-inst-side {
+  margin-left: auto;
+  font-size: 9.5px;
+  color: var(--accent);
+}
+.cs-check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 6px 0;
+  border-bottom: 1px dotted var(--border);
+}
+.cs-check:last-child {
+  border-bottom: none;
+}
+.cs-check .m-icon {
+  flex: none;
+  margin-top: 1px;
+}
+.cs-check-body {
+  flex: 1;
+  min-width: 0;
+}
+.cs-check-t {
+  font-size: 11.5px;
+  color: var(--text);
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.cs-check-meta {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-faint);
+}
+.cs-check-out {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-faint);
+  margin-top: 3px;
+  word-break: break-word;
+  line-height: 1.45;
+}
+.cs-check-age {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-faint);
+  flex: none;
+}
+/* mesh flow */
+.cs-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 9px;
+  align-items: start;
+}
+.cs-flow-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.cs-flow-l {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+}
+.cs-flow-node {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  border-radius: 7px;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-flow-node.in {
+  border-left: 2px solid #5aa7f5;
+}
+.cs-flow-node.out {
+  border-left: 2px solid var(--accent);
+}
+.cs-flow-none {
+  font-size: 10px;
+  color: var(--text-faint);
+  font-style: italic;
+}
+.cs-flow-mid {
+  display: flex;
+  align-items: center;
+  padding-top: 15px;
+}
+.cs-flow-self {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 40%, transparent);
+  border-radius: 8px;
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+.cs-denies {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 9px;
+}
+.cs-deny {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+.cs-deny .m-icon {
+  color: #e06c75;
+  flex: none;
+}
+.cs-deny code {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  flex: none;
+}
+.cs-deny span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-kvmini {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cs-kvmini-row {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-bottom: 1px dotted var(--border);
+  padding: 4px 0;
+  cursor: pointer;
+}
+.cs-kvmini-row:hover .cs-kvmini-k {
+  color: var(--accent);
+}
+.cs-kvmini-k {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  flex: none;
+}
+.cs-kvmini-v {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: auto;
+}
+/* KV browser */
+.cs-kv-kind {
+  font-family: var(--mono);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-radius: 99px;
+  padding: 1px 7px;
+  border: 1px solid;
+  flex: none;
+}
+.cs-kv-kind.k-json {
+  color: #56b6c2;
+  border-color: color-mix(in oklab, #56b6c2 40%, transparent);
+}
+.cs-kv-kind.k-bool {
+  color: #c792ea;
+  border-color: color-mix(in oklab, #c792ea 40%, transparent);
+}
+.cs-kv-kind.k-number {
+  color: var(--warn);
+  border-color: color-mix(in oklab, var(--warn) 40%, transparent);
+}
+.cs-kv-kind.k-url,
+.cs-kv-kind.k-text,
+.cs-kv-kind.k-multiline {
+  color: var(--text-faint);
+  border-color: var(--border);
+}
+.cs-kv-meta {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 9px 0 11px;
+  font-size: 10px;
+  color: var(--text-faint);
+}
+.cs-kv-meta.col {
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+.cs-kv-meta b {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  font-weight: 500;
+  margin-left: 5px;
+}
+.cs-kv-meta.col span {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px dotted var(--border);
+  padding-bottom: 3px;
+}
+.cs-kv-cmd {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 3px 8px;
+  word-break: break-all;
+}
+.cs-modal-p {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+/* intention matrix */
+.cs-matrix-wrap {
+  margin-bottom: 14px;
+}
+.cs-matrix {
+  display: grid;
+  gap: 2px;
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+  overflow-x: auto;
+}
+.cs-mx-corner {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1px;
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-faint);
+  padding-bottom: 4px;
+}
+.cs-mx-corner i {
+  display: block;
+  width: 22px;
+  height: 1px;
+  background: var(--border);
+  margin: 2px 0;
+}
+.cs-mx-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 76px;
+}
+.cs-mx-head span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-faint);
+  white-space: nowrap;
+  padding-bottom: 4px;
+}
+.cs-mx-head.hot span {
+  color: var(--accent);
+}
+.cs-mx-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 9px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  background: none;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cs-mx-row:hover,
+.cs-mx-row.hot {
+  color: var(--accent);
+}
+.cs-mx-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 27px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  background: var(--bg2);
+  color: var(--text-faint);
+}
+.cs-mx-cell.a-allow {
+  background: color-mix(in oklab, var(--accent) 22%, var(--bg1));
+  color: var(--accent);
+}
+.cs-mx-cell.a-allow.wild {
+  background: color-mix(in oklab, var(--accent) 9%, var(--bg1));
+  color: color-mix(in oklab, var(--accent) 62%, var(--text-faint));
+}
+.cs-mx-cell.a-deny {
+  background: color-mix(in oklab, #e06c75 24%, var(--bg1));
+  color: #e06c75;
+}
+.cs-mx-cell.self {
+  background: var(--bg0);
+  cursor: default;
+}
+.cs-mx-cell.sel {
+  border-color: var(--text);
+}
+.cs-mx-cell:hover:not(.self) {
+  border-color: var(--accent);
+}
+.cs-mx-self {
+  color: var(--text-faint);
+}
+.cs-mx-legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 10px;
+  color: var(--text-faint);
+}
+.cs-mx-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cs-mx-legend i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.cs-mx-legend i.a-allow {
+  background: color-mix(in oklab, var(--accent) 22%, var(--bg1));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+.cs-mx-legend i.a-allow.wild {
+  background: color-mix(in oklab, var(--accent) 9%, var(--bg1));
+}
+.cs-mx-legend i.a-deny {
+  background: color-mix(in oklab, #e06c75 24%, var(--bg1));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, #e06c75 45%, transparent);
+}
+.cs-mx-legend i.self {
+  background: var(--bg0);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.cs-wild {
+  color: var(--warn);
+  font-weight: 600;
+}
+.cs-act {
+  font-family: var(--mono);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-radius: 99px;
+  padding: 1px 7px;
+  border: 1px solid;
+}
+.cs-act.allow {
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 40%, transparent);
+}
+.cs-act.deny {
+  color: #e06c75;
+  border-color: color-mix(in oklab, #e06c75 40%, transparent);
+}
+.cs-authz {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 9px;
+  flex-wrap: wrap;
+}
+.cs-authz code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 3px 8px;
+}
+.cs-shadow {
+  margin-top: 9px;
+  border-top: 1px dashed var(--border);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cs-shadow-l {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-faint);
+}
+.cs-shadow > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cs-shadow code {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+/* health list */
+.cs-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.cs-checkrow {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.cs-checkrow.critical {
+  border-color: color-mix(in oklab, #e06c75 30%, var(--border));
+}
+.cs-checkrow.warning {
+  border-color: color-mix(in oklab, var(--warn) 26%, var(--border));
+}
+.cs-checkrow .m-icon {
+  flex: none;
+  margin-top: 1px;
+}
+.cs-checkrow-main {
+  flex: 1;
+  min-width: 0;
+}
+.cs-checkrow-t {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text);
+}
+.cs-checkrow-svc {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--accent);
+}
+.cs-checkrow-node {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-faint);
+}
+.cs-checkrow-note {
+  font-size: 10.5px;
+  color: var(--text-faint);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.cs-checkrow-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex: none;
+}
+.cs-checkrow-type {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-dim);
+}
+/* sessions */
+.cs-sessions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+.cs-holds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 9px;
+}
+.cs-holds-l {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-faint);
+}
+.cs-hold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 4px 8px;
+  cursor: pointer;
+  width: 100%;
+}
+.cs-hold:hover {
+  border-color: var(--accent);
+}
+.cs-hold .m-icon {
+  color: var(--warn);
+  flex: none;
+}
+.cs-hold code {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* ACL */
+.cs-tok {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+.cs-tok .m-icon {
+  flex: none;
+  margin-top: 2px;
+}
+.cs-tok-d {
+  font-size: 11.5px;
+  color: var(--text);
+}
+.cs-pols {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.cs-pol {
+  text-align: left;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.cs-pol:hover {
+  border-color: var(--accent);
+}
+.cs-pol.sel {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 10%, var(--bg2));
+}
+.cs-pol-n {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+}
+.cs-pol-d {
+  font-size: 10.5px;
+  color: var(--text-faint);
+  margin-top: 2px;
+  line-height: 1.45;
+}
+.cs-hcl {
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-dim);
+  background: var(--bg0);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  white-space: pre;
+  margin: 0;
+}
+@media (max-width: 1140px) {
+  .cs-cols {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------------- key-value ---------------- */
+.ckv {
+  container-type: inline-size;
+  background: var(--bg0);
+}
+.ckv-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px 14px;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+  flex-wrap: wrap;
+}
+.ckv-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  flex-wrap: wrap;
+  color: var(--text-dim);
+}
+.ckv-crumbs > .msym {
+  color: var(--text-faint);
+  flex: none;
+}
+.ckv-crumbs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.ckv-crumbs button:hover {
+  background: var(--bg2);
+  color: var(--text);
+}
+.ckv-crumbs button.cur {
+  color: var(--text);
+  font-weight: 500;
+}
+.ckv-crumbs button .msym {
+  color: var(--accent);
+}
+.ckv-crumbs .ckv-crumb-copy {
+  padding: 4px;
+  margin-left: 2px;
+  color: var(--text-dim);
+}
+.ckv-search {
+  min-width: 220px;
+  flex: 0 1 280px;
+}
+.ckv-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ckv-list {
+  overflow-y: auto;
+  min-width: 0;
+  padding-bottom: 12px;
+}
+.ckv-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(150px, 3fr) minmax(0, 5fr) 78px 84px 60px;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 34px;
+  padding: 0 12px 0 8px;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  font-size: 12px;
+}
+.ckv-row:not(.ckv-head):hover {
+  background: var(--bg1);
+}
+.ckv-row.sel {
+  background: color-mix(in oklab, var(--accent) 11%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.ckv-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 28px;
+  background: var(--bg0);
+  border-bottom: 1px solid var(--border);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.ckv-ic {
+  display: inline-flex;
+  justify-content: center;
+  color: var(--text-dim);
+}
+.ckv-name {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--text);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  padding: 7px 0;
+}
+.ckv-name i {
+  font-style: normal;
+  color: var(--text-dim);
+}
+.ckv-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.ckv-open:focus-visible {
+  outline: none;
+}
+.ckv-row:has(.ckv-open:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ckv-dirrow .ckv-name {
+  font-weight: 500;
+}
+.ckv-up .ckv-name {
+  font-family: var(--ui);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.ckv-cell-v {
+  min-width: 0;
+  display: flex;
+}
+.ckv-cell-k,
+.ckv-cell-m {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.ckv-acts {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  opacity: 0;
+}
+.ckv-row:hover .ckv-acts,
+.ckv-row:focus-within .ckv-acts,
+.ckv-row.sel .ckv-acts {
+  opacity: 1;
+}
+.ckv-acts button {
+  display: inline-flex;
+  padding: 5px;
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+.ckv-acts button:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+.ckv-acts button.del:hover {
+  color: var(--danger);
+}
+.ckv-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12px;
+}
+.ckv-val code {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.ckv-val em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  flex: none;
+}
+.ckv-val.dir,
+.ckv-val.empty,
+.ckv-val.secret {
+  color: var(--text-dim);
+}
+.ckv-val.empty {
+  font-style: italic;
+}
+.ckv-val.number code {
+  color: var(--warn);
+}
+.ckv-val.url code {
+  color: var(--accent);
+}
+.ckv-val.bool {
+  gap: 6px;
+  font-family: var(--mono);
+  padding: 1px 9px 1px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+}
+.ckv-val.bool i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.ckv-val.bool.on {
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+  color: var(--text);
+}
+.ckv-val.bool.on i {
+  background: var(--accent);
+}
+.ckv-val.bool.off {
+  color: var(--text-dim);
+}
+.ckv-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 54px 20px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.ckv-empty b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.ckv-empty span {
+  max-width: 46ch;
+  line-height: 1.5;
+}
+.ckv-empty .btn {
+  margin-top: 8px;
+}
+.ckv-empty.small {
+  padding: 26px 16px;
+}
+.ckv-foot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg1);
+  font-size: 11.5px;
+  color: var(--text-dim);
+  flex: none;
+}
+.ckv-foot code {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+}
+.ckv-foot-sep {
+  color: var(--text-faint);
+}
+.ckv-foot-dim {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* editor */
+.ckv-ed-t {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ckv-ed-t h3 {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 600;
+  word-break: break-all;
+}
+.ckv-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.ckv-facts .bad {
+  color: var(--danger);
+}
+.ckv-menu-wrap {
+  position: relative;
+}
+/* The ⋮ menu is the app's own `.ctx-menu`, anchored under its button. Scoped to
+   the wrap so this beats `.ctx-menu { position: fixed }` (the element carries
+   both classes). */
+.ckv-menu-wrap .ckv-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 220px;
+}
+.ckv-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+  background: color-mix(in oklab, var(--warn) 10%, var(--bg1));
+  border: 1px solid color-mix(in oklab, var(--warn) 40%, var(--border));
+}
+.ckv-note > .msym {
+  color: var(--warn);
+  margin-top: 2px;
+  flex: none;
+}
+.ckv-note.bad {
+  background: color-mix(in oklab, var(--danger) 10%, var(--bg1));
+  border-color: color-mix(in oklab, var(--danger) 45%, var(--border));
+}
+.ckv-note.bad > .msym {
+  color: var(--danger);
+}
+.ckv-note b {
+  font-weight: 600;
+}
+.ckv-note code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.ckv-note button {
+  font-family: var(--ui);
+  font-size: 12px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  margin-left: 6px;
+}
+.ckv-note-acts {
+  display: flex;
+  gap: 10px;
+  margin-top: 5px;
+}
+.ckv-note-acts button {
+  margin-left: 0;
+}
+.ckv-secret {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 22px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.ckv-secret b {
+  font-size: 13px;
+  color: var(--text);
+}
+.ckv-secret .btn {
+  margin-top: 6px;
+}
+.ckv-bool {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg0);
+}
+.ckv-bool button {
+  padding: 5px 16px;
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.ckv-bool button:hover {
+  color: var(--text);
+}
+.ckv-bool button.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.ckv-review {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ckv-review-h,
+.ckv-cas {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+.ckv-cas input {
+  accent-color: var(--accent);
+}
+.ckv-cas code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+/* dialogs */
+.modal.ckv-modal {
+  gap: 12px;
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+}
+.ckv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.ckv-field > span em {
+  font-style: normal;
+  color: var(--text-dim);
+  margin-left: 6px;
+  font-size: 11.5px;
+}
+.ckv-field code,
+.ckv-msg code,
+.ckv-modal .cs-modal-p code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+}
+.ckv-input {
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg0);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  outline: none;
+}
+.ckv-input:focus {
+  border-color: var(--accent);
+}
+.ckv-input.bad {
+  border-color: color-mix(in oklab, var(--danger) 65%, var(--border));
+}
+.ckv-area {
+  height: 96px;
+  padding: 9px 11px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.ckv-area.tall {
+  height: 150px;
+}
+.ckv-msg {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-top: -4px;
+}
+.ckv-msg.bad {
+  color: var(--danger);
+}
+.ckv-modal .cs-modal-p {
+  font-size: 12px;
+  margin: 0;
+}
+.ckv-modal .modal-actions {
+  flex-wrap: wrap;
+}
+.ckv-foot-note {
+  margin-right: auto;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.ckv-json {
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg0);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+/* Token colours for JSON outside the editor; the same values as CkvCode's
+   highlight style, so a preview reads like the value it came from. */
+.ckv-j-key {
+  color: #61afef;
+}
+.ckv-j-string {
+  color: #98c379;
+}
+.ckv-j-number {
+  color: #d19a66;
+}
+.ckv-j-bool {
+  color: #c678dd;
+}
+.ckv-j-null {
+  color: #e06c75;
+}
+.ckv-j-punct {
+  color: var(--text-dim);
+}
+.ckv-plan-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ckv-plan-counts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  font-size: 11.5px;
+  color: var(--text);
+}
+.ckv-plan-counts .s-new .msym,
+.ckv-plan-row.s-new > .msym {
+  color: var(--accent);
+}
+.ckv-plan-counts .s-change .msym,
+.ckv-plan-row.s-change > .msym {
+  color: var(--warn);
+}
+.ckv-plan-counts .s-bad,
+.ckv-plan-counts .s-bad .msym,
+.ckv-plan-row.s-bad > .msym,
+.ckv-plan-row.s-bad span {
+  color: var(--danger);
+}
+.ckv-plan {
+  max-height: 190px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.ckv-plan-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 5fr) minmax(0, 4fr);
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.ckv-plan-row:last-child {
+  border-bottom: none;
+}
+.ckv-plan-row > .msym {
+  color: var(--text-dim);
+}
+.ckv-plan-row code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ckv-plan-row span {
+  font-family: var(--mono);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ckv-plan-row.s-same {
+  opacity: 0.7;
+}
+.ckv-plan-more {
+  padding: 6px 10px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+/* the open key: a full-size code editor */
+.ckv-crumb-key {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+  padding: 3px 7px;
+}
+.ckv-edv {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 0;
+}
+.ckv-edv-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ckv-back {
+  display: inline-flex;
+  padding: 6px;
+  border-radius: 8px;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+.ckv-back:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.ckv-edv-h .ckv-ed-t {
+  gap: 3px;
+}
+.ckv-edv-h h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ckv-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+  flex: none;
+}
+.ckv-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.ckv-lang .set-select {
+  height: 28px;
+  font-size: 12px;
+}
+.ckv-edv-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.ckv-edv-body.has-side {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
+}
+.ckv-edv-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.ckv-edv-main .ckv-secret {
+  margin: auto;
+  padding: 34px 40px;
+}
+.ckv-edv-side {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 4px;
+}
+.ckv-edv-side .ckv-edv-side .ckv-review + .ckv-fold-chip {
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--accent) 16%, transparent);
+  color: var(--text-dim);
+}
+.ckv-foldbtns {
+  display: inline-flex;
+}
+.ckv-com {
+  color: var(--text-dim);
+  font-style: italic;
+}
+.ckv-edv-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 -16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg1);
+}
+.ckv-edv-foot .cs-kv-cmd {
+  color: var(--text-dim);
+}
+.ckv-ok,
+.ckv-bad {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.ckv-ok {
+  color: var(--text-dim);
+}
+.ckv-ok .msym {
+  color: var(--accent);
+}
+.ckv-bad {
+  color: var(--danger);
+}
+@container (max-width: 900px) {
+  .ckv-edv-body.has-side {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(160px, 3fr) minmax(0, 2fr);
+  }
+  .ckv-lang > span {
+    display: none;
+  }
+}
+/* compare this value with another one */
+.ckv-cmp {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ckv-cmp-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ckv-cmp-bar .set-select {
+  height: 30px;
+  font-size: 12px;
+  max-width: 100%;
+}
+.ckv-cmp-key {
+  font-family: var(--mono);
+  min-width: 220px;
+  flex: 0 1 360px;
+}
+.ckv-cmp-l {
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.ckv-cmp-verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  background: color-mix(in oklab, var(--warn) 10%, var(--bg1));
+  border: 1px solid color-mix(in oklab, var(--warn) 38%, var(--border));
+}
+.ckv-cmp-verdict > .msym {
+  color: var(--warn);
+  flex: none;
+}
+.ckv-cmp-verdict.same {
+  background: color-mix(in oklab, var(--accent) 9%, var(--bg1));
+  border-color: color-mix(in oklab, var(--accent) 36%, var(--border));
+}
+.ckv-cmp-verdict.same > .msym {
+  color: var(--accent);
+}
+.ckv-cmp-verdict b {
+  font-weight: 600;
+}
+.ckv-cmp-verdict > span {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.ckv-cmp-verdict code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+}
+.ckv-cmp-verdict button {
+  font-family: var(--ui);
+  font-size: 12px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ckv-cmp-lines,
+.ckv-cmp-fields {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg0);
+}
+.ckv-cmp-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px minmax(0, 1fr);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.ckv-cmp-row.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg1);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--ui);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.ckv-cmp-row.head span {
+  padding: 5px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ckv-cmp-row.head span:nth-child(3),
+.ckv-cmp-row > i:nth-of-type(2) {
+  border-left: 1px solid var(--border);
+}
+.ckv-cmp-row > i {
+  font-style: normal;
+  text-align: right;
+  padding: 0 8px 0 4px;
+  color: var(--text-dim);
+  background: var(--bg1);
+  user-select: none;
+}
+.ckv-cmp-row pre {
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 1.6em;
+}
+.ckv-cmp-row.t-same pre {
+  opacity: 0.72;
+}
+.ckv-cmp-row.t-chg .a,
+.ckv-cmp-row.t-del .a {
+  background: color-mix(in oklab, var(--danger) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--danger);
+}
+.ckv-cmp-row.t-chg .b,
+.ckv-cmp-row.t-add .b {
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.ckv-cmp-row.t-del .b,
+.ckv-cmp-row.t-add .a {
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    color-mix(in oklab, var(--text) 6%, transparent) 6px 7px
+  );
+}
+.ckv-cmp-gap {
+  display: block;
+  width: 100%;
+  padding: 4px 12px;
+  text-align: center;
+  font-family: var(--ui);
+  font-size: 11.5px;
+  color: var(--text-dim);
+  background: var(--bg1);
+  border-top: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--border);
+}
+.ckv-cmp-gap:hover {
+  color: var(--accent);
+}
+.ckv-cmp-frow {
+  display: grid;
+  grid-template-columns: minmax(160px, 4fr) minmax(0, 3fr) minmax(0, 3fr) 132px;
+  gap: 0 12px;
+  align-items: baseline;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.ckv-cmp-frow:last-child {
+  border-bottom: none;
+}
+.ckv-cmp-frow.head {
+  position: sticky;
+  top: 0;
+  background: var(--bg1);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.ckv-cmp-frow code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.ckv-cmp-frow .path {
+  color: var(--text);
+}
+.ckv-cmp-frow .a {
+  color: var(--text);
+  padding-left: 8px;
+  border-left: 2px solid var(--danger);
+}
+.ckv-cmp-frow .b {
+  color: var(--text);
+  padding-left: 8px;
+  border-left: 2px solid var(--accent);
+}
+.ckv-cmp-frow em {
+  font-family: var(--ui);
+  font-style: italic;
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+.ckv-cmp-frow .tag {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.ckv-cmp > .ckv-empty {
+  flex: 1;
+  justify-content: center;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+@container (max-width: 720px) {
+  .ckv-cmp-frow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 3px 12px;
+  }
+  .ckv-cmp-frow .path,
+  .ckv-cmp-frow .tag {
+    grid-column: 1 / -1;
+  }
+  .ckv-cmp-frow.head span:first-child,
+  .ckv-cmp-frow.head span:last-child {
+    display: none;
+  }
+}
+/* the key tree in the sidebar */
+.ckv-side-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ckv-side-add {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 5px;
+  color: var(--text-dim);
+}
+.ckv-side-add:hover {
+  background: var(--bg2);
+  color: var(--accent);
+}
+.ckv-tree {
+  padding: 0 6px 8px;
+}
+.ckv-t-row {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+  min-height: 25px;
+}
+.ckv-t-row:hover {
+  background: var(--bg2);
+}
+.ckv-t-row.cur {
+  background: color-mix(in oklab, var(--accent) 13%, var(--bg2));
+}
+.ckv-t-tw {
+  display: inline-flex;
+  padding: 3px 2px;
+  color: var(--text-dim);
+  flex: none;
+  border-radius: 4px;
+}
+.ckv-t-tw:hover {
+  color: var(--text);
+}
+.ckv-t-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 2px;
+  text-align: left;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.ckv-t-main > .msym {
+  flex: none;
+  color: var(--text-dim);
+}
+.ckv-t-main span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.ckv-t-main em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  flex: none;
+}
+.ckv-t-row.dir .ckv-t-main span,
+.ckv-t-row.cur .ckv-t-main span {
+  color: var(--text);
+}
+.ckv-t-row.cur .ckv-t-main span {
+  font-weight: 500;
+}
+.sidebar-section-label.ckv-also {
+  margin-top: 2px;
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+}
+@container (max-width: 900px) {
+  .ckv-foot-dim {
+    display: none;
+  }
+}
+@container (max-width: 720px) {
+  .ckv-row {
+    grid-template-columns: 30px minmax(110px, 3fr) minmax(0, 4fr) 60px;
+  }
+  .ckv-row > :nth-child(4),
+  .ckv-row > :nth-child(5) {
+    display: none;
+  }
+  .ckv-search {
+    flex-basis: 100%;
+    order: 5;
+  }
+}
+
+/* ---------------- additions over the two blocks above ---------------- */
+
+/* The sidebar's "Also in <dc>" buttons. */
+.cs-side-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 0 10px 8px;
+}
+.cs-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--text-dim);
+  background: var(--bg0);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+.cs-nav-btn > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-nav-btn:hover {
+  color: var(--text);
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+}
+.cs-nav-btn.active {
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--border));
+  background: color-mix(in oklab, var(--accent) 10%, var(--bg0));
+}
+.cs-dc-pop .cs-dc-pop-meta {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-faint);
+  margin-left: auto;
+  white-space: nowrap;
+  flex: none;
+}
+.cs-dc-own {
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  border-radius: 99px;
+  padding: 1px 5px;
+  flex: none;
+}
+
+/* A view the ACL token may not read, or that failed to load. */
+.cs-denied {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: auto;
+  padding: 40px 20px;
+  max-width: 420px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.cs-denied b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.cs-loading {
+  padding: 30px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* JSON printed by the HTTP API console. */
+.cs-console-json {
+  margin: 2px 0 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+/* The value editor is CodeMirror: this is its frame. */
+.ckv-code {
+  flex: 1;
+  min-height: 120px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg0);
+}
+.ckv-code:focus-within {
+  border-color: var(--accent);
+}
+.ckv-code .cm-editor {
+  height: 100%;
+}
+.ckv-fold-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  font-size: 14px;
+  color: var(--text-dim);
+  cursor: pointer;
+  vertical-align: middle;
+}
+.ckv-fold-arrow:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+.ckv-fold-arrow.folded {
+  color: var(--accent);
+}
+.ckv-fold-chip {
+  cursor: pointer;
+  padding: 0 4px;
+}
+.ckv-code .cm-gutterElement.ckv-err-line {
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 16%, transparent);
+  font-weight: 600;
+}
+
+/* A value that is bytes, not text. */
+.ckv-val.binary {
+  color: var(--text-dim);
+  font-style: italic;
+}
+/* A list row whose value is still being read. */
+.ckv-val.pending {
+  color: var(--text-faint);
+}
+/* Why the store is read-only, under the bar. */
+.ckv-readonly {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--warn) 8%, var(--bg1));
+  font-size: 12px;
+  color: var(--text);
+}
+.ckv-readonly > .msym {
+  color: var(--warn);
+  flex: none;
+}
+.ckv-more {
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.ckv-tree-more {
+  padding: 4px 10px 6px 26px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.ckv-tree-more button {
+  color: var(--accent);
+  font-family: var(--ui);
+  font-size: 11px;
+}
+
+/* A message under a field: the icon stays beside the first line of its text. */
+.ckv-msg {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.ckv-msg > .msym {
+  flex: none;
+  margin-top: 2px;
+}
+/* The request a dialog will send gives way to its buttons, never the reverse. */
+.ckv-modal .modal-actions .cs-kv-cmd {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  word-break: normal;
+}
+.ckv-modal .modal-actions .btn {
+  flex: none;
+}
+
+/* A search result: the part of the value that matched. */
+.ckv-val mark,
+.ckv-find mark {
+  background: color-mix(in oklab, var(--warn) 34%, transparent);
+  color: var(--text);
+  border-radius: 3px;
+  padding: 0 1px;
+}
+.ckv-find button {
+  font-family: var(--ui);
+  font-size: 12px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  margin-left: 4px;
+}
+/* The selected match stays visible while the search field has the focus. */
+.ckv-code .cm-selectionBackground {
+  background: color-mix(in oklab, var(--warn) 34%, transparent) !important;
+}
+.ckv-code .cm-focused .cm-selectionBackground {
+  background: color-mix(in oklab, var(--accent) 30%, transparent) !important;
+}
+
+/* Under the earlier values: the way to the whole change history. */
+
+/* The bar is three parts: where you are, the search in the middle, the actions.
+   The two sides share the leftover width equally, which keeps the search
+   centred whatever the breadcrumb's length. */
+.ckv-bar .ckv-crumbs {
+  flex: 1 1 0;
+}
+.ckv-bar .ckv-search {
+  flex: 0 1 420px;
+}
+.ckv-bar-tools {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: max-content;
+}
+@container (max-width: 720px) {
+  .ckv-bar .ckv-crumbs,
+  .ckv-bar-tools {
+    flex: 1 1 auto;
+  }
+  .ckv-bar .ckv-search {
+    flex-basis: 100%;
+  }
+}

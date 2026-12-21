@@ -7,7 +7,7 @@ import type { CellValue, StatementOutcome } from "../../shared/api/engine";
 import type { Settings } from "../settings/api";
 
 export type Source = "grid" | "statement" | "transaction" | "action";
-export type Cant = "structure" | "large" | "nokey" | "multitable" | "unsupported";
+export type Cant = "structure" | "large" | "nokey" | "multitable" | "unsupported" | "secret";
 export type Kind = "insert" | "update" | "delete";
 export type RowState = "ok" | "conflict" | "noop" | "done";
 export type Why =
@@ -323,6 +323,43 @@ export function historyRedisEdit(
   limits: Limits,
 ): Promise<KvEditOutcome> {
   return invoke("history_redis_edit", { handleId, connectionId, db, edit, limits });
+}
+
+/** One Consul key-value action — mirrors Rust's `ConsulEdit`. */
+export type ConsulEdit =
+  | { op: "put"; key: string; value: string; cas?: number }
+  | { op: "delete"; key: string; recurse: boolean }
+  | { op: "move"; from: string; to: string; copy: boolean }
+  | { op: "import"; items: { key: string; value: string; flags: number }[] };
+
+/** Run one Consul key-value action and record what it changed. `dc` absent
+ *  means the agent's own datacenter. */
+export function historyConsulEdit(
+  handleId: string,
+  connectionId: string,
+  dc: string | undefined,
+  edit: ConsulEdit,
+  limits: Limits,
+): Promise<KvEditOutcome> {
+  return invoke("history_consul_edit", { handleId, connectionId, dc, edit, limits });
+}
+
+/** A value ByteTable replaced for one Consul key. */
+export interface ConsulEarlier {
+  /** The history entry that replaced it. */
+  entryId: string;
+  /** Milliseconds since the epoch. */
+  at: number;
+  value: string;
+}
+
+/** The values ByteTable replaced for one Consul key, newest first. */
+export function historyConsulEarlier(
+  connectionId: string,
+  dc: string,
+  key: string,
+): Promise<ConsulEarlier[]> {
+  return invoke("history_consul_earlier", { connectionId, dc, key });
 }
 
 export function historyTypesenseUpsert(

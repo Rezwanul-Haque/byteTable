@@ -54,7 +54,7 @@ impl RegistryWriter for ConsulConnection {
         let path = with_query(
             &format!("/v1/kv/{}", encode_key(key)),
             &[
-                ("flags", Some(flags.to_string()).filter(|_| flags != 0)),
+                ("flags", (flags != 0).then_some(flags.to_string())),
                 ("cas", cas.map(|c| c.to_string())),
                 dc_param(dc),
             ],

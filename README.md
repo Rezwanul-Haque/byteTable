@@ -1,7 +1,7 @@
 # ByteTable
 
 A free, open-source, **local-first desktop database client** — a TablePlus / BeekeeperStudio
-like tool with first-class Linux, MacOS, Windows support, no pro tier, and no subscription. One window, Multiple workspace, ten engines:
+like tool with first-class Linux, MacOS, Windows support, no pro tier, and no subscription. One window, Multiple workspace, eleven engines:
 **SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul**. Many more engines to come.
 
 <p align="center">

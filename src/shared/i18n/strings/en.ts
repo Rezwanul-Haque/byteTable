@@ -6089,7 +6089,7 @@ export const en = {
   "consul.kv.ed.line": "Line {line}:",
   "consul.kv.ed.tooBig": "{size} is over the 512 KB limit",
   "consul.kv.ed.noHistoryYet":
-    "Consul keeps no earlier values. While change history is on, ByteTable keeps the ones it replaces, on this machine.",
+    "Consul keeps no earlier values; change history keeps them on this machine.",
   "consul.kv.ed.discard": "Discard",
   "consul.kv.ed.write": "Save",
   "consul.kv.ed.writeTitle": "Save (⌘S)",

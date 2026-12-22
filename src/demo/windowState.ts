@@ -15,7 +15,9 @@ export interface WindowState {
   switching: boolean;
 }
 
-let state: WindowState = { mode: "closed", zoomed: false, booted: false, switching: false };
+// The window opens zoomed: the app fills the desktop under the menu bar, as
+// the real app does full screen. The green light restores it to a window.
+let state: WindowState = { mode: "closed", zoomed: true, booted: false, switching: false };
 const listeners = new Set<() => void>();
 
 export function getWindowState(): WindowState {

@@ -5754,8 +5754,7 @@ export const zhHans: StringTable = {
   "consul.kv.ed.validJson": "有效的 JSON",
   "consul.kv.ed.line": "第 {line} 行：",
   "consul.kv.ed.tooBig": "{size} 超过了 512 KB 的上限",
-  "consul.kv.ed.noHistoryYet":
-    "Consul 不保留以前的值。开启更改历史记录时，ByteTable 会把它替换掉的值保存在本机。",
+  "consul.kv.ed.noHistoryYet": "Consul 不保留以前的值；更改历史记录会把它们保存在本机。",
   "consul.kv.ed.discard": "放弃",
   "consul.kv.ed.write": "保存",
   "consul.kv.ed.writeTitle": "保存（⌘S）",

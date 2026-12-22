@@ -5,7 +5,7 @@
 // Pure data: no browser or app imports, so the Vite config can load it.
 //
 // The items are the v1 landing page's "Big list of features", word for word
-// (151 in 12 sections: v1's 155 minus "MongoDB connection-string parsing",
+// (153 in 12 sections: v1's 157 minus "MongoDB connection-string parsing",
 // which "Paste a connection URL…" already covers; v1's open-a-file pair and
 // its quick-search / command-palette pair and its two Debug items each merged
 // into one); keep the two
@@ -42,7 +42,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         demo: "newConnectionTls",
       },
       { text: "Connect through SSH tunnels (password or private key)", demo: "newConnectionSsh" },
-      { text: "Ten engines supported, side by side", demo: "newConnection" },
+      { text: "Eleven engines supported, side by side", demo: "newConnection" },
       {
         text: "Open a SQLite, CSV or TSV file straight from disk — a CSV or TSV opens as its own workspace, profiled, quality-checked and queryable with SQL",
         demo: "openFile",
@@ -281,7 +281,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         demo: "aiAsk",
       },
       {
-        text: "Works on every engine: SQL, CQL for Cassandra, PartiQL for DynamoDB, MongoDB shell, Typesense HTTP and Redis commands — placed on the terminal's prompt line, never run for you",
+        text: "Works on every engine: SQL, CQL for Cassandra, PartiQL for DynamoDB, MongoDB shell, Typesense and Consul HTTP, and Redis commands — placed on the terminal's prompt line, never run for you",
         demo: "aiEngines",
       },
       {
@@ -500,6 +500,12 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       {
         text: "Typesense: relevance playground with a per-hit x-ray, facets, curation and typo budgets",
       },
+      {
+        text: "Consul: a key-value tree with a JSON, YAML and HCL editor, check-and-set saves and compare with an earlier value",
+      },
+      {
+        text: "Consul services, nodes, health checks, intentions, sessions and ACL tokens, read-only",
+      },
       { text: "Single-table-design and collection schema maps for DynamoDB and MongoDB" },
     ],
   },
@@ -512,7 +518,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { text: "Docked terminal panel, VS Code-style (``Ctrl+` ``)" },
       { text: "A real per-engine REPL: psql, mysql, sqlite3, `sqlcmd`, `clickhouse-client`" },
       { text: "redis-cli, mongosh, cqlsh and PartiQL for the non-relational engines" },
-      { text: "An HTTP console for Typesense — paste a `curl` and it runs as-is" },
+      { text: "An HTTP console for Typesense and Consul — paste a `curl` and it runs as-is" },
       {
         text: "Live process list — see who is connected and what they're running",
         demo: "processes",

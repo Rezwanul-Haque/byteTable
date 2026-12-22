@@ -785,10 +785,15 @@ export function CkvEditor({
             </span>
           ) : null}
           <code className="cs-kv-cmd">{request}</code>
-          <div style={{ flex: 1 }} />
+          {/* Takes the free space and gives it up first: the note shortens to an
+              ellipsis (full text on hover) so Save never wraps to a line of its own. */}
           {!dirty && !find.trim() ? (
-            <span className="ckv-foot-dim">{t("consul.kv.ed.noHistoryYet")}</span>
-          ) : null}
+            <span className="ckv-foot-dim ckv-edv-note" title={t("consul.kv.ed.noHistoryYet")}>
+              {t("consul.kv.ed.noHistoryYet")}
+            </span>
+          ) : (
+            <span className="ckv-edv-note" />
+          )}
           {dirty ? (
             <Btn variant="text" onClick={() => setDraft(null)} disabled={busy}>
               {t("consul.kv.ed.discard")}

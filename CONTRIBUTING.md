@@ -184,8 +184,36 @@ than allowing them.
 
 ## Commit messages
 
-Write clear, present-tense messages explaining the change ("Fix Redis key grid
-alignment", not "fixes"). Reference an issue number when one applies.
+Use [Conventional Commits](https://www.conventionalcommits.org/): a single-line
+subject of `type: summary` or `type(scope): summary`, in the imperative and lower
+case, with no trailing period. Reference an issue number when one applies.
+
+```text
+feat: consul engine added
+fix(ui): new connection modal scroll bar issue for liquid theme
+security: escape dump string literals per engine
+```
+
+The type decides where the commit appears in the release notes. The release
+workflow (`.github/workflows/release.yml`) builds them from the subjects between
+the previous tag and the new one, and strips the `type(scope):` prefix:
+
+| Type                                   | Release-notes section  |
+| -------------------------------------- | ---------------------- |
+| `security`                             | Security (shown first) |
+| `feat`                                 | Added                  |
+| `improv`, `refactor`, `perf`, `style`  | Improvements           |
+| `fix`, `bugfix`                        | Fixes                  |
+| `chore`, `docs`, `test`, `ci`, `build` | left out               |
+| anything else                          | Other                  |
+
+- The subject is what users read in the GitHub release and in the app's
+  "What's new", so write it for them, not for reviewers.
+- Use `security:` for a fix that closes a vulnerability. Describe what was
+  fixed, not how to exploit it, and keep any proof of concept out of the
+  commit and the PR until a release ships the fix.
+- One logical change per commit; a commit that is both a feature and a fix
+  should be two commits.
 
 ## License
 

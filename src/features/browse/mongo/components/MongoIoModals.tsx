@@ -18,7 +18,7 @@ import { useToast } from "../../../../shared/ui/toastContext";
 import { exportStamp } from "../../../export/exportFlow";
 import { mongoFind, mongoInsertMany, type CollectionDescriptor, type MongoDoc } from "../api";
 import { mongoInsertIfOn } from "../../../change_history/documentWrites";
-import { previewImport, toCSV, toShell, withIds, type ImportPreview } from "../helpers";
+import { previewImport, toCSV, toShellScript, withIds, type ImportPreview } from "../helpers";
 import { MongoDocGrid } from "./MongoValue";
 
 type ExportFormat = "extended" | "shell" | "csv";
@@ -55,35 +55,10 @@ function serializeCollection(
     return { content: toCSV(docs), mime: "text/csv" };
   }
   if (format === "shell") {
-    const lines = [
-      "// ByteTable export · " + db + "." + collName,
-      'db = db.getSiblingDB("' + db + '");',
-    ];
-    if (withStructure && desc?.validator) {
-      lines.push(
-        'db.createCollection("' +
-          collName +
-          '", { validator: ' +
-          JSON.stringify(desc.validator) +
-          " });",
-      );
-    }
-    lines.push("db." + collName + ".insertMany([\n  " + docs.map(toShell).join(",\n  ") + "\n]);");
-    if (withStructure && desc) {
-      desc.indexes
-        .filter((i) => i.name !== "_id_")
-        .forEach((idx) =>
-          lines.push(
-            "db." +
-              collName +
-              ".createIndex(" +
-              JSON.stringify(idx.keys) +
-              (idx.unique ? ", { unique: true }" : "") +
-              ");",
-          ),
-        );
-    }
-    return { content: lines.join("\n"), mime: "application/javascript" };
+    return {
+      content: toShellScript(desc, collName, db, docs, withStructure),
+      mime: "application/javascript",
+    };
   }
   // Extended JSON
   const payload = withStructure

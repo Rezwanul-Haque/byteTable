@@ -509,6 +509,18 @@ pub trait EngineConnection: Send + Sync {
         format!("X'{hex}'")
     }
 
+    /// Render `s` as an engine-correct string literal for a SQL dump's INSERT
+    /// values. The literal must survive a restore on this engine verbatim: a
+    /// stored value must never be able to end the literal early and smuggle
+    /// SQL into the dump. Default: the SQL-standard `'…'` with `'` doubled —
+    /// correct for SQLite and SQL Server, where a backslash is an ordinary
+    /// character. Engines whose parser treats `\` as an escape (MySQL,
+    /// ClickHouse) override it with [`backslash_escaped_string_literal`];
+    /// Postgres overrides it with [`postgres_string_literal`].
+    fn string_literal(&self, s: &str) -> String {
+        standard_string_literal(s)
+    }
+
     /// Empty a table of all rows, keeping its structure (M15 truncate).
     ///
     /// **Mutates user data.** Engine-aware: Postgres/MySQL run `TRUNCATE TABLE`;
@@ -742,3 +754,60 @@ pub trait EngineConnection: Send + Sync {
 /// type mappings. Still a deliberate stub — methods arrive with the
 /// structure editor milestones (M8/M14).
 pub trait DdlDialect {}
+
+/// The SQL-standard string literal: `'…'` with every `'` doubled. Safe only on
+/// an engine where `\` is an ordinary character inside a literal (SQLite,
+/// SQL Server, Postgres with `standard_conforming_strings=on`).
+pub fn standard_string_literal(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "''"))
+}
+
+/// A string literal for engines whose parser treats `\` as an escape inside
+/// `'…'` (MySQL in its default `sql_mode`, ClickHouse). Backslashes are doubled
+/// first, then quotes, so a stored `\'` cannot turn into an escaped quote that
+/// ends the literal early. Under MySQL's `NO_BACKSLASH_ESCAPES` the doubled
+/// backslash would restore as two characters: a data change, never SQL
+/// injection, because quotes are still doubled.
+pub fn backslash_escaped_string_literal(s: &str) -> String {
+    format!("'{}'", s.replace('\\', "\\\\").replace('\'', "''"))
+}
+
+/// A Postgres string literal that is correct whatever the restoring server's
+/// `standard_conforming_strings` is: a value with a backslash becomes an
+/// escape string `E'…'` (where `\` is always an escape, so it is doubled);
+/// anything else is the standard `'…'`.
+pub fn postgres_string_literal(s: &str) -> String {
+    if s.contains('\\') {
+        format!("E{}", backslash_escaped_string_literal(s))
+    } else {
+        standard_string_literal(s)
+    }
+}
+
+#[cfg(test)]
+mod string_literal_tests {
+    use super::*;
+
+    #[test]
+    fn standard_doubles_quotes_only() {
+        assert_eq!(standard_string_literal("O'Brien"), "'O''Brien'");
+        assert_eq!(standard_string_literal(r"a\b"), r"'a\b'");
+    }
+
+    #[test]
+    fn backslash_escaped_neutralises_a_backslash_quote_breakout() {
+        // Stored value: `\'); DROP TABLE t; --`. Quote-doubling alone gives
+        // `'\''); DROP …'`, where MySQL reads `\'` as a quote and `'` closes the
+        // literal, running the DROP on restore.
+        let lit = backslash_escaped_string_literal(r"\'); DROP TABLE t; --");
+        assert_eq!(lit, r"'\\''); DROP TABLE t; --'");
+        assert_eq!(backslash_escaped_string_literal(r"C:\dir"), r"'C:\\dir'");
+        assert_eq!(backslash_escaped_string_literal("it's"), "'it''s'");
+    }
+
+    #[test]
+    fn postgres_uses_an_escape_string_only_when_needed() {
+        assert_eq!(postgres_string_literal("plain"), "'plain'");
+        assert_eq!(postgres_string_literal(r"a\'b"), r"E'a\\''b'");
+    }
+}

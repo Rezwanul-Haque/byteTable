@@ -295,6 +295,12 @@ impl EngineConnection for MysqlEngineConnection {
         quote_ident(ident)
     }
 
+    /// MySQL (default `sql_mode`) treats `\` as an escape inside `'…'`, so a
+    /// dump string literal must double backslashes as well as quotes.
+    fn string_literal(&self, s: &str) -> String {
+        crate::shared::engine::backslash_escaped_string_literal(s)
+    }
+
     async fn truncate_table(
         &self,
         schema: &str,

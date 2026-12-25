@@ -5,7 +5,7 @@
 // explain/CRUD) lives in the Rust backend; these are the pure client-side
 // transforms the editor, grid, tree, terminal, and IO modals share.
 
-import type { MongoDoc, OidTag, DateTag } from "./api";
+import type { CollectionDescriptor, MongoDoc, OidTag, DateTag } from "./api";
 import { t } from "../../../shared/i18n";
 
 export type MongoType =
@@ -346,11 +346,65 @@ export function validateAgainstSchema(parsed: MongoDoc, validator: unknown): str
 
 // -- Export serializers (mirrors mongo-export.js) ---------------------------
 
-/** mongosh-style document literal — `ObjectId("…")` / `ISODate("…")`. */
+/** mongosh-style document literal — `ObjectId("…")` / `ISODate("…")`. The
+ *  date pattern refuses `"` and `\\` so a crafted `{"$date": "…"}` string can
+ *  never close the `ISODate("…")` it is rewritten into; such a value stays a
+ *  plain JSON object, which is still valid JS. */
 export function toShell(doc: MongoDoc): string {
   return JSON.stringify(doc)
     .replace(/\{"\$oid":"([0-9a-fA-F]+)"\}/g, 'ObjectId("$1")')
-    .replace(/\{"\$date":"([^"]+)"\}/g, 'ISODate("$1")');
+    .replace(/\{"\$date":"([^"\\]+)"\}/g, 'ISODate("$1")');
+}
+
+/** A collection reference for a generated mongosh script. The name goes in as
+ *  a JSON string literal (`db.getCollection("…")`), never as code: a
+ *  collection named `x;require("child_process")…` must not run when the
+ *  script is restored. */
+export function shellCollection(name: string): string {
+  return "db.getCollection(" + JSON.stringify(name) + ")";
+}
+
+/** The mongosh export script for one collection: switch database, optionally
+ *  create it with its validator, insert the documents, optionally recreate its
+ *  indexes. Every server-supplied name (database, collection) is emitted as a
+ *  JSON string literal, and the header comment is a single line. */
+export function toShellScript(
+  desc: Pick<CollectionDescriptor, "indexes" | "validator"> | undefined,
+  collName: string,
+  db: string,
+  docs: MongoDoc[],
+  withStructure: boolean,
+): string {
+  const coll = shellCollection(collName);
+  const lines = [
+    // JSON.stringify escapes line breaks, so the names cannot end the comment.
+    "// ByteTable export · " + JSON.stringify(db + "." + collName),
+    "db = db.getSiblingDB(" + JSON.stringify(db) + ");",
+  ];
+  if (withStructure && desc?.validator) {
+    lines.push(
+      "db.createCollection(" +
+        JSON.stringify(collName) +
+        ", { validator: " +
+        JSON.stringify(desc.validator) +
+        " });",
+    );
+  }
+  lines.push(coll + ".insertMany([\n  " + docs.map(toShell).join(",\n  ") + "\n]);");
+  if (withStructure && desc) {
+    desc.indexes
+      .filter((i) => i.name !== "_id_")
+      .forEach((idx) =>
+        lines.push(
+          coll +
+            ".createIndex(" +
+            JSON.stringify(idx.keys) +
+            (idx.unique ? ", { unique: true }" : "") +
+            ");",
+        ),
+      );
+  }
+  return lines.join("\n");
 }
 
 function flatten(doc: Record<string, unknown>, prefix: string, out: Record<string, unknown>) {

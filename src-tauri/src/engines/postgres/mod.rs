@@ -289,6 +289,12 @@ impl EngineConnection for PostgresEngineConnection {
         format!("'\\x{hex}'::bytea")
     }
 
+    /// Dump string literal that restores verbatim whatever the server's
+    /// `standard_conforming_strings` is (`E'…'` when a backslash is present).
+    fn string_literal(&self, s: &str) -> String {
+        crate::shared::engine::postgres_string_literal(s)
+    }
+
     async fn truncate_table(
         &self,
         schema: &str,

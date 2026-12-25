@@ -523,7 +523,7 @@ async fn export_table_sql_with_meta(
                         if binary_cols.get(i).copied().unwrap_or(false) {
                             binary_sql_value(connection, v)
                         } else {
-                            sql_value(v)
+                            sql_value(v, &|s| connection.string_literal(s))
                         }
                     })
                     .collect::<Vec<_>>()
@@ -607,7 +607,7 @@ fn binary_sql_value(connection: &dyn EngineConnection, value: &serde_json::Value
                 _ => "NULL".to_string(),
             }
         }
-        other => sql_value(other),
+        other => sql_value(other, &|s| connection.string_literal(s)),
     }
 }
 

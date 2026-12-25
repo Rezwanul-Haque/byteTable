@@ -61,3 +61,4 @@ landing/v2/
 
 # Third-party agent skill (Cloudflare, MIT); install it yourself, not vendored here
 .agents/skills/security-audit/
+THREAT-MODEL.md

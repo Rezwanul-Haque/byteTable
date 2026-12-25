@@ -74,12 +74,14 @@ pub fn csv_value(value: &serde_json::Value) -> String {
 /// - `null` → `NULL`.
 /// - bool → `true` / `false`.
 /// - number → its raw JSON form (no quotes).
-/// - string → `'…'` with every `'` doubled.
+/// - string → `string_literal(s)`: the engine's own literal quoting
+///   (`EngineConnection::string_literal`). Quote-doubling alone is not enough
+///   on MySQL/ClickHouse, where a stored `\'` would end the literal early.
 ///
 /// (A JSON value from `fetch_rows` is only ever string / number / bool / null;
 /// arrays/objects do not occur, but if one ever did it is rendered as a quoted
 /// string for safety rather than emitting bare structural text.)
-pub fn sql_value(value: &serde_json::Value) -> String {
+pub fn sql_value(value: &serde_json::Value, string_literal: &dyn Fn(&str) -> String) -> String {
     match value {
         serde_json::Value::Null => "NULL".to_string(),
         serde_json::Value::Bool(b) => {
@@ -90,10 +92,10 @@ pub fn sql_value(value: &serde_json::Value) -> String {
             }
         }
         serde_json::Value::Number(n) => n.to_string(),
-        serde_json::Value::String(s) => format!("'{}'", s.replace('\'', "''")),
+        serde_json::Value::String(s) => string_literal(s),
         // Defensive: a structural value (never produced by fetch_rows) is
-        // single-quoted as its compact JSON text rather than emitted raw.
-        other => format!("'{}'", other.to_string().replace('\'', "''")),
+        // quoted as its compact JSON text rather than emitted raw.
+        other => string_literal(&other.to_string()),
     }
 }
 
@@ -148,22 +150,35 @@ mod tests {
         assert_eq!(csv_value(&json!("a,\"b\"\nc")), "\"a,\"\"b\"\"\nc\"");
     }
 
+    fn sql_value_std(value: &serde_json::Value) -> String {
+        sql_value(value, &crate::shared::engine::standard_string_literal)
+    }
+
+    #[test]
+    fn sql_value_uses_the_engine_string_literal() {
+        let lit = sql_value(
+            &json!("\\'); DROP TABLE t; --"),
+            &crate::shared::engine::backslash_escaped_string_literal,
+        );
+        assert_eq!(lit, "'\\\\''); DROP TABLE t; --'");
+    }
+
     #[test]
     fn sql_value_null_bool_number() {
-        assert_eq!(sql_value(&json!(null)), "NULL");
-        assert_eq!(sql_value(&json!(true)), "true");
-        assert_eq!(sql_value(&json!(false)), "false");
-        assert_eq!(sql_value(&json!(42)), "42");
-        assert_eq!(sql_value(&json!(-3.5)), "-3.5");
+        assert_eq!(sql_value_std(&json!(null)), "NULL");
+        assert_eq!(sql_value_std(&json!(true)), "true");
+        assert_eq!(sql_value_std(&json!(false)), "false");
+        assert_eq!(sql_value_std(&json!(42)), "42");
+        assert_eq!(sql_value_std(&json!(-3.5)), "-3.5");
     }
 
     #[test]
     fn sql_value_string_is_single_quoted_with_apostrophes_doubled() {
-        assert_eq!(sql_value(&json!("plain")), "'plain'");
-        assert_eq!(sql_value(&json!("O'Brien")), "'O''Brien'");
-        assert_eq!(sql_value(&json!("a'b'c")), "'a''b''c'");
+        assert_eq!(sql_value_std(&json!("plain")), "'plain'");
+        assert_eq!(sql_value_std(&json!("O'Brien")), "'O''Brien'");
+        assert_eq!(sql_value_std(&json!("a'b'c")), "'a''b''c'");
         // A comma/newline in a SQL string needs no special handling (only the
         // apostrophe is special inside a single-quoted literal).
-        assert_eq!(sql_value(&json!("a,b\nc")), "'a,b\nc'");
+        assert_eq!(sql_value_std(&json!("a,b\nc")), "'a,b\nc'");
     }
 }

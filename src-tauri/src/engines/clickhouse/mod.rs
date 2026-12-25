@@ -328,6 +328,12 @@ impl EngineConnection for ClickhouseEngineConnection {
         format!("unhex('{hex}')")
     }
 
+    /// ClickHouse treats `\` as an escape inside `'…'`, so a dump string
+    /// literal must double backslashes as well as quotes.
+    fn string_literal(&self, s: &str) -> String {
+        crate::shared::engine::backslash_escaped_string_literal(s)
+    }
+
     async fn close(&self) -> Result<(), AppError> {
         // reqwest has no explicit close; the connection pool drops with the
         // client. Nothing to do here.

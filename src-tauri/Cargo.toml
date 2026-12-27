@@ -1,6 +1,6 @@
 [package]
 name = "bytetable"
-version = "0.0.44"
+version = "0.1.0"
 description = "A free open-source local-first desktop database client"
 authors = ["ByteTable contributors"]
 edition = "2021"

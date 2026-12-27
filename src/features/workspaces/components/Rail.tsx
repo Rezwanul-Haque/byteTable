@@ -441,7 +441,7 @@ export function Rail({
         onClick={onAbout}
         title={t("ws.rail.about", { app: "ByteTable" })}
       >
-        v{version ?? "0.0.44"}
+        v{version ?? "0.1.0"}
       </button>
 
       {editPop && editingWs ? (

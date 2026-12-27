@@ -124,6 +124,7 @@ export const AFFECTED_ENGINES: { id: AffectedEngine; label: string }[] = [
   { id: "clickhouse", label: "ClickHouse" },
   { id: "typesense", label: "Typesense" },
   { id: "consul", label: "Consul" },
+  { id: "minio", label: "MinIO" },
 ];
 
 /** Display label for an affected-engine value (falls back to the raw id). */

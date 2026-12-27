@@ -31,6 +31,7 @@ const MARKS: BadgeEngine[] = [
   "clickhouse",
   "typesense",
   "consul",
+  "minio",
   "csv",
 ];
 const ENVS: Env[] = ["dev", "staging", "production"];

@@ -469,6 +469,11 @@ pub async fn prepare(
             "Consul values are never sent to the assistant.".into(),
         ));
     }
+    if wants_rows && lang == Language::Minio {
+        return Err(AppError::Unsupported(
+            "File contents are never sent to the assistant.".into(),
+        ));
+    }
     let engine = conn.dialect();
     let schema = snapshot(manager, cache, &req.handle_id, &req.schema, true).await?;
     let focused = prompt::focus_scope(&schema, &req.focus);

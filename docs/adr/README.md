@@ -67,3 +67,4 @@ New ADRs: copy [`template.md`](template.md), take the next number, and add a row
 | [0057](0057-updater-signing-key-and-release-setup.md) | One updater signing key, held as GitHub secrets, and the one-time setup around it | App shell | 2026-06-15 |
 | [0058](0058-design-system-tokens-and-ui-primitives.md) | Design system: CSS custom-property tokens, in-house UI primitives, bundled fonts and icons | Architecture | 2026-06-12 |
 | [0059](0059-saved-connection-registry-and-connect-flow.md) | Saved connections in one JSON registry, with test, open and close as separate commands | Connections | 2026-06-13 |
+| [0060](0060-minio-engine.md) | MinIO engine: object-store port family over the S3 API, transfers in Rust, undo left to versioning | Engines | 2026-12-26 |

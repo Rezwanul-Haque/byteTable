@@ -138,6 +138,23 @@ describe("non-SQL languages", () => {
     expect(languageOf("mongodb")).toBe("mongo");
     expect(languageOf("typesense")).toBe("typesense");
     expect(languageOf("redis")).toBe("redis");
+    expect(languageOf("minio")).toBe("minio");
+    expect(isAssistantEngine("minio")).toBe(true);
+    const MN: SchemaTable[] = [
+      { name: "bucket logs", columns: [], indexes: [] },
+      { name: "logs/app/*.gz", columns: [], indexes: [] },
+    ];
+    expect(startersFor(MN, "minio")).toEqual([{ kind: "bucket", table: "logs" }]);
+    const check = (cmd: string) => validateFor("minio", cmd, MN, "minio");
+    expect(check("# assume: x\nfind logs --larger 1GB")).toMatchObject({ unknown: [], tables: 1 });
+    expect(check("ls media").unknown).toEqual(["media"]);
+    expect(check("stat logs/<key>").parseError).toMatch(/fill in <key>/);
+    expect(check("rm logs/a").parseError).toMatch(/only reads/);
+    expect(parseSqlAnswer("```text\n# assume: x\nfind logs --sort size\n```", "minio").sql).toBe(
+      "find logs --sort size",
+    );
+    expect(parseSqlAnswer("find logs --sort size", "minio").sql).toBe("find logs --sort size");
+    expect(parseSqlAnswer("I could not find the bucket you mean.", "minio").sql).toBeNull();
     expect(isAssistantEngine("redis")).toBe(true);
     expect(languageOf("consul")).toBe("consul");
     expect(isAssistantEngine("consul")).toBe(true);

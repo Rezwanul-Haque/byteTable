@@ -23,8 +23,21 @@ export class Channel<T = unknown> {
   }
 }
 
-export function convertFileSrc(filePath: string): string {
-  return filePath;
+/** A stand-in picture for an object in the demo's MinIO (its `btobject` scheme
+ *  has no server here): two colours that differ from file to file. */
+function picture(path: string): string {
+  let h = 7;
+  for (const c of path) h = (h * 31 + c.charCodeAt(0)) % 360;
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><defs><linearGradient id="g" x2="1" y2="1">' +
+    `<stop stop-color="hsl(${h} 60% 62%)"/><stop offset="1" stop-color="hsl(${(h + 60) % 360} 55% 38%)"/>` +
+    '</linearGradient></defs><rect width="320" height="200" fill="url(#g)"/>' +
+    '<circle cx="236" cy="58" r="22" fill="#fff" opacity=".7"/><path d="M0 200l96-104 62 66 44-42 118 80z" fill="#000" opacity=".28"/></svg>';
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+}
+
+export function convertFileSrc(filePath: string, protocol?: string): string {
+  return protocol === "btobject" ? picture(filePath) : filePath;
 }
 
 export function isTauri(): boolean {

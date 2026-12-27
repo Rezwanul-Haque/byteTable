@@ -201,7 +201,8 @@ impl ConnectionManager {
             | Some(OpenConnection::Mongo(_))
             | Some(OpenConnection::WideColumn(_))
             | Some(OpenConnection::Search(_))
-            | Some(OpenConnection::Registry(_)) => Err(kind_mismatch("SQL")),
+            | Some(OpenConnection::Registry(_))
+            | Some(OpenConnection::Object(_)) => Err(kind_mismatch("SQL")),
             None => Err(not_open(handle)),
         }
     }
@@ -219,7 +220,8 @@ impl ConnectionManager {
             | Some(OpenConnection::Mongo(_))
             | Some(OpenConnection::WideColumn(_))
             | Some(OpenConnection::Search(_))
-            | Some(OpenConnection::Registry(_)) => Err(kind_mismatch("key-value")),
+            | Some(OpenConnection::Registry(_))
+            | Some(OpenConnection::Object(_)) => Err(kind_mismatch("key-value")),
             None => Err(not_open(handle)),
         }
     }
@@ -237,7 +239,8 @@ impl ConnectionManager {
             | Some(OpenConnection::Mongo(_))
             | Some(OpenConnection::WideColumn(_))
             | Some(OpenConnection::Search(_))
-            | Some(OpenConnection::Registry(_)) => Err(kind_mismatch("document-store")),
+            | Some(OpenConnection::Registry(_))
+            | Some(OpenConnection::Object(_)) => Err(kind_mismatch("document-store")),
             None => Err(not_open(handle)),
         }
     }
@@ -255,7 +258,8 @@ impl ConnectionManager {
             | Some(OpenConnection::Document(_))
             | Some(OpenConnection::WideColumn(_))
             | Some(OpenConnection::Search(_))
-            | Some(OpenConnection::Registry(_)) => Err(kind_mismatch("MongoDB")),
+            | Some(OpenConnection::Registry(_))
+            | Some(OpenConnection::Object(_)) => Err(kind_mismatch("MongoDB")),
             None => Err(not_open(handle)),
         }
     }
@@ -276,7 +280,8 @@ impl ConnectionManager {
             | Some(OpenConnection::Document(_))
             | Some(OpenConnection::Mongo(_))
             | Some(OpenConnection::Search(_))
-            | Some(OpenConnection::Registry(_)) => Err(kind_mismatch("Cassandra")),
+            | Some(OpenConnection::Registry(_))
+            | Some(OpenConnection::Object(_)) => Err(kind_mismatch("Cassandra")),
             None => Err(not_open(handle)),
         }
     }
@@ -294,7 +299,8 @@ impl ConnectionManager {
             | Some(OpenConnection::Document(_))
             | Some(OpenConnection::Mongo(_))
             | Some(OpenConnection::WideColumn(_))
-            | Some(OpenConnection::Registry(_)) => Err(kind_mismatch("Typesense")),
+            | Some(OpenConnection::Registry(_))
+            | Some(OpenConnection::Object(_)) => Err(kind_mismatch("Typesense")),
             None => Err(not_open(handle)),
         }
     }
@@ -312,7 +318,27 @@ impl ConnectionManager {
             | Some(OpenConnection::Document(_))
             | Some(OpenConnection::Mongo(_))
             | Some(OpenConnection::WideColumn(_))
-            | Some(OpenConnection::Search(_)) => Err(kind_mismatch("Consul")),
+            | Some(OpenConnection::Search(_))
+            | Some(OpenConnection::Object(_)) => Err(kind_mismatch("Consul")),
+            None => Err(not_open(handle)),
+        }
+    }
+
+    /// The object-storage connection behind a handle. A handle of any other
+    /// family is the symmetric §5 error.
+    pub async fn get_object_store(
+        &self,
+        handle: &ConnectionHandleId,
+    ) -> Result<Arc<dyn crate::shared::object_store::ObjectStoreConnection>, AppError> {
+        match self.open.read().await.get(handle) {
+            Some(OpenConnection::Object(conn)) => Ok(Arc::clone(conn)),
+            Some(OpenConnection::Sql(_))
+            | Some(OpenConnection::Kv(_))
+            | Some(OpenConnection::Document(_))
+            | Some(OpenConnection::Mongo(_))
+            | Some(OpenConnection::WideColumn(_))
+            | Some(OpenConnection::Search(_))
+            | Some(OpenConnection::Registry(_)) => Err(kind_mismatch("MinIO")),
             None => Err(not_open(handle)),
         }
     }
@@ -335,7 +361,8 @@ impl ConnectionManager {
                 Some(OpenConnection::Document(_))
                 | Some(OpenConnection::WideColumn(_))
                 | Some(OpenConnection::Search(_))
-                | Some(OpenConnection::Registry(_)) => None,
+                | Some(OpenConnection::Registry(_))
+                | Some(OpenConnection::Object(_)) => None,
                 None => return Err(not_open(handle)),
             }
         };
@@ -364,7 +391,8 @@ impl ConnectionManager {
                 | Some(OpenConnection::Document(_))
                 | Some(OpenConnection::WideColumn(_))
                 | Some(OpenConnection::Search(_))
-                | Some(OpenConnection::Registry(_)) => None,
+                | Some(OpenConnection::Registry(_))
+                | Some(OpenConnection::Object(_)) => None,
                 None => return Err(not_open(handle)),
             }
         };
@@ -415,6 +443,9 @@ impl ConnectionManager {
                     let _ = c.close().await;
                 }
                 OpenConnection::Registry(c) => {
+                    let _ = c.close().await;
+                }
+                OpenConnection::Object(c) => {
                     let _ = c.close().await;
                 }
             }
@@ -698,6 +729,12 @@ fn connect_target(params: &ConnectionParams) -> String {
             host,
             port,
             ..
+        }
+        | ConnectionParams::Minio {
+            protocol,
+            host,
+            port,
+            ..
         } => format!("{}://{host}:{port}", protocol.as_scheme()),
         ConnectionParams::Mongodb {
             uri, host, port, ..
@@ -910,6 +947,8 @@ pub async fn open_connection<R: ConnectionRepository + ?Sized, S: SecretStore + 
             // reads its datacenters and key names on mount; the open result
             // only carries the `kind` the renderer routes on.
             OpenConnection::Registry(_) => (Vec::new(), None),
+            // MinIO: buckets, not schemas. The workspace lists them on mount.
+            OpenConnection::Object(_) => (Vec::new(), None),
         };
         Ok((connection, schemas, keyspace))
     })
@@ -979,6 +1018,7 @@ pub async fn close_connection(
         Some(OpenConnection::WideColumn(connection)) => connection.close().await,
         Some(OpenConnection::Search(connection)) => connection.close().await,
         Some(OpenConnection::Registry(connection)) => connection.close().await,
+        Some(OpenConnection::Object(connection)) => connection.close().await,
         None => Ok(()),
     }
 }

@@ -37,6 +37,7 @@ const ENGINE_META = {
   clickhouse: { label: "ClickHouse", short: "CH" },
   typesense: { label: "Typesense", short: "Ts" },
   consul: { label: "Consul", short: "Cl" },
+  minio: { label: "MinIO", short: "Mi" },
   // Not an engine: the M35 data-file workspace.
   csv: { label: "Data file", short: "Cv" },
 } as const satisfies Record<BadgeEngine, { label: string; short: string }>;

@@ -4,6 +4,7 @@
 
 import type { OpenResult, SavedConnection } from "../../features/connections/api";
 import { consulOpenResult, resetConsul } from "./consul";
+import { minioOpenResult, resetMinio } from "./minio";
 import { mongoOpenResult, resetMongo } from "./mongo";
 import { openMysql, resetMysql } from "./mysql";
 import { redisOpenResult, resetRedis } from "./redis";
@@ -82,6 +83,22 @@ export const DEMO_CONNECTIONS: SavedConnection[] = [
     project: "ByteShop",
     createdAt: CREATED,
   },
+  {
+    id: CONN_ID.minio,
+    name: "Files",
+    engine: "minio",
+    params: {
+      engine: "minio",
+      protocol: "https",
+      host: "files.byteshop.local",
+      port: 9000,
+      accessKey: "byteshop",
+      pathStyle: true,
+    },
+    env: "production",
+    project: "ByteShop",
+    createdAt: CREATED,
+  },
 ];
 
 /** Session read-only flags, keyed by handle id (the backend's "teeth"). */
@@ -125,6 +142,9 @@ async function open(id: string | undefined, wantReadOnly: boolean): Promise<Open
     case CONN_ID.consul:
       readOnly.set(HANDLE.consul, wantReadOnly);
       return consulOpenResult(wantReadOnly);
+    case CONN_ID.minio:
+      readOnly.set(HANDLE.minio, wantReadOnly);
+      return minioOpenResult(wantReadOnly);
     default:
       return desktopOnly("Opening your own databases");
   }
@@ -137,6 +157,7 @@ export function resetBackends(): void {
   resetRedis();
   resetMongo();
   resetConsul();
+  resetMinio();
   readOnly.clear();
 }
 

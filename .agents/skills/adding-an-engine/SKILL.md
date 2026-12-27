@@ -105,9 +105,17 @@ error. Then, because several lists are not type-checked, do all of these:
   (saved connection, `open`, reset) and `router.ts` (handlers, the `MUTATING` pattern).
 - `test-fixtures/docker-compose.yml` on an **offset port**, `test-fixtures/seed/seed-<engine>.sh`
   (safe to re-run), the `db-up` target in `Makefile`, `test-fixtures/README.md`.
-- The public pages name every engine too: `demo.html`, `landing/index.html` and
-  `src/demo/features/catalog.ts` (whose test pins the feature count to the landing page). They
-  announce the engine to the world, so ask the user before changing them.
+- The public pages name every engine and say **how many there are**. They announce the engine to the
+  world, so ask the user before changing them, and ask early: `src/shared/ui/engineMentions.test.ts`
+  fails until each one lists the new engine and counts it.
+  - `landing/index.html` (v1): the description, keywords, Open Graph and Twitter tags, the JSON-LD
+    description and feature list, the hero line, the coloured engine pill, the "N engines, one app"
+    card, "N engines supported", and the engine's own lines in the big feature list.
+  - `src/demo/features/catalog.ts` (v2's copy of that feature list, word for word), its count in the
+    comment at the top, and the count in `catalog.test.ts`. The comment in `recipes.ts` counts too.
+  - `demo.html` (v2's static text).
+  - `README.md`: the count and the list in the first lines, and a paragraph on the engine.
+  - Then search for the old count in words ("eleven engines"), in case a new place has one.
 - `README.md` and `AGENTS.md` engine lists, and a new `docs/adr/NNNN-<engine>-engine.md` from
   `docs/adr/template.md`, indexed in `docs/adr/README.md`. Docs never cite design or milestone
   files.
@@ -124,15 +132,16 @@ Say plainly what was not exercised (the desktop window, TLS, a tunnel).
 
 ## Mistakes this checklist exists to stop
 
-| Mistake                                                     | Instead                                                           |
-| ----------------------------------------------------------- | ----------------------------------------------------------------- |
-| Stopping when `tsc` is clean                                | Unchecked lists (Gallery, report-issue, rail, demo) still lack it |
-| A `_ =>` arm to quiet the compiler                          | An explicit arm, so the next engine is flagged too                |
-| Returning raw server JSON to the renderer                   | Typed DTOs in the port, mapped field by field                     |
-| Adding a crate or an npm package                            | Use what is in the tree; ask first                                |
-| English strings only                                        | `zh-Hans` in the same change; `strings.test.ts` fails otherwise   |
-| A demo fake that returns its own array                      | Return a copy; React drops an update with the same reference      |
-| Pasting CSS from a design file with its `</style>` line     | It silently swallows the next rule; read what you paste           |
-| A fixture on the engine's standard port                     | Offset it; developers run their own                               |
-| A history, undo list or settings screen of the engine's own | Use the shared one; the user expects it where every engine has it |
-| Testing only against a fake                                 | Run the live suite against the Docker fixture                     |
+| Mistake                                                     | Instead                                                             |
+| ----------------------------------------------------------- | ------------------------------------------------------------------- |
+| Stopping when `tsc` is clean                                | Unchecked lists (Gallery, report-issue, rail, demo) still lack it   |
+| A `_ =>` arm to quiet the compiler                          | An explicit arm, so the next engine is flagged too                  |
+| Returning raw server JSON to the renderer                   | Typed DTOs in the port, mapped field by field                       |
+| Adding a crate or an npm package                            | Use what is in the tree; ask first                                  |
+| Adding the engine and not the count                         | The number is on several pages; `engineMentions.test.ts` finds them |
+| English strings only                                        | `zh-Hans` in the same change; `strings.test.ts` fails otherwise     |
+| A demo fake that returns its own array                      | Return a copy; React drops an update with the same reference        |
+| Pasting CSS from a design file with its `</style>` line     | It silently swallows the next rule; read what you paste             |
+| A fixture on the engine's standard port                     | Offset it; developers run their own                                 |
+| A history, undo list or settings screen of the engine's own | Use the shared one; the user expects it where every engine has it   |
+| Testing only against a fake                                 | Run the live suite against the Docker fixture                       |

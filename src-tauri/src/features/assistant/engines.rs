@@ -36,6 +36,8 @@ const REDIS_SAMPLE_KEYS: usize = 1000;
 const REDIS_MAX_PATTERNS: usize = 60;
 /// Consul keys read (names only) to find the key patterns.
 const CONSUL_SAMPLE_KEYS: usize = 2000;
+/// Buckets described to the model.
+const MINIO_MAX_BUCKETS: usize = 20;
 /// Consul services listed by name.
 const CONSUL_MAX_SERVICES: usize = 60;
 
@@ -48,6 +50,7 @@ pub enum Conn {
     Search(Arc<dyn crate::shared::search::SearchConnection>),
     Kv(Arc<dyn crate::shared::keyvalue::KeyValueConnection>),
     Registry(Arc<dyn crate::shared::registry::RegistryConnection>),
+    Object(Arc<dyn crate::shared::object_store::ObjectStoreConnection>),
 }
 
 impl Conn {
@@ -79,6 +82,9 @@ impl Conn {
         if let Ok(c) = manager.get_registry(handle).await {
             return Ok(Self::Registry(c));
         }
+        if let Ok(c) = manager.get_object_store(handle).await {
+            return Ok(Self::Object(c));
+        }
         Err(sql
             .err()
             .unwrap_or_else(|| AppError::NotFound("connection".into())))
@@ -93,6 +99,7 @@ impl Conn {
             Self::Search(_) => Language::Typesense,
             Self::Kv(_) => Language::Redis,
             Self::Registry(_) => Language::Consul,
+            Self::Object(_) => Language::Minio,
         }
     }
 
@@ -106,6 +113,7 @@ impl Conn {
             Self::Search(c) => c.engine_info(),
             Self::Kv(c) => c.engine_info(),
             Self::Registry(c) => c.engine_info(),
+            Self::Object(c) => c.engine_info(),
         };
         dialect(info.engine, &info.server_version)
     }
@@ -123,11 +131,13 @@ impl Conn {
             Self::Search(c) => search_tables(c).await?,
             Self::Kv(c) => kv_patterns(c, db_of(scope)).await?,
             Self::Registry(c) => consul_tables(c, scope).await?,
+            Self::Object(c) => object_tables(c).await?,
         };
         let name = match self {
             Self::Doc(_) => "DynamoDB".to_string(),
             Self::Search(_) => "Typesense".to_string(),
             Self::Kv(_) => format!("db{}", db_of(scope)),
+            Self::Object(_) => "MinIO".to_string(),
             Self::Registry(_) if scope.trim().is_empty() => "Consul".to_string(),
             _ => scope.to_string(),
         };
@@ -195,6 +205,11 @@ impl Conn {
                     "Consul values are never sent to the assistant.".into(),
                 ))
             }
+            Self::Object(_) => {
+                return Err(AppError::Unsupported(
+                    "File contents are never sent to the assistant.".into(),
+                ))
+            }
         })
     }
 }
@@ -212,6 +227,7 @@ pub fn dialect(engine: Engine, server_version: &str) -> String {
         Engine::Mongodb => "MongoDB",
         Engine::Typesense => "Typesense",
         Engine::Consul => "Consul",
+        Engine::Minio => "MinIO",
         Engine::Redis => "Redis",
         #[allow(unreachable_patterns)]
         _ => "SQL",
@@ -567,6 +583,99 @@ fn consul_patterns<'k>(keys: impl Iterator<Item = &'k str>) -> Vec<TableSnap> {
         .collect()
 }
 
+/// Object storage's structure for the prompt: each bucket with its settings, and
+/// what its folders hold as `<bucket>/<folder>/*.<ext>`, from the first page of
+/// names. A file's own name is never sent (it is often a person's or a
+/// customer's), only its extension; folder names are masked like any key.
+async fn object_tables(
+    conn: &Arc<dyn crate::shared::object_store::ObjectStoreConnection>,
+) -> Result<Vec<TableSnap>, AppError> {
+    use crate::shared::object_store::{BucketAccess, ListQuery, Versioning};
+    let buckets = conn.list_buckets().await?;
+    let looks = buckets.iter().take(MINIO_MAX_BUCKETS).map(|b| async {
+        let query = ListQuery {
+            bucket: b.name.clone(),
+            ..ListQuery::default()
+        };
+        let (flags, page) = tokio::join!(conn.bucket_flags(&b.name), conn.list(&query));
+        (b.name.clone(), flags, page.unwrap_or_default())
+    });
+    let mut tables = Vec::new();
+    let mut folders = Vec::new();
+    for (name, flags, page) in futures_util::future::join_all(looks).await {
+        let mut facts = vec![match flags.access {
+            BucketAccess::PublicRead => "public",
+            BucketAccess::PublicWrite => "public, anyone can change it",
+            BucketAccess::Custom => "custom policy",
+            BucketAccess::Private | BucketAccess::Unknown => "private",
+        }];
+        match flags.versioning {
+            Versioning::On => facts.push("versioned"),
+            Versioning::Paused => facts.push("versioning paused"),
+            Versioning::Off | Versioning::Unknown => {}
+        }
+        if flags.lock.is_some() {
+            facts.push("object lock");
+        }
+        if page.objects.is_empty() {
+            facts.push("empty");
+        }
+        tables.push(note_only(format!("bucket {name}"), facts.join(", ")));
+        folders.extend(folder_patterns(
+            &name,
+            page.objects.iter().map(|o| (o.key.as_str(), o.size)),
+        ));
+    }
+    folders.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    tables.extend(
+        folders
+            .into_iter()
+            .take(REDIS_MAX_PATTERNS)
+            .map(|(name, n, size)| {
+                let s = if n == 1 { "" } else { "s" };
+                let mb = size as f64 / 1_048_576.0;
+                note_only(name, format!("{n} file{s}, {mb:.1} MB in the sample"))
+            }),
+    );
+    Ok(tables)
+}
+
+fn note_only(name: String, note: String) -> TableSnap {
+    TableSnap {
+        name,
+        comment: None,
+        columns: Vec::new(),
+        indexes: Vec::new(),
+        note: Some(note),
+    }
+}
+
+/// Keys → `<bucket>/<folder>/*.<ext>` with a count and a size.
+fn folder_patterns<'k>(
+    bucket: &str,
+    objects: impl Iterator<Item = (&'k str, u64)>,
+) -> Vec<(String, u64, u64)> {
+    let mut seen: BTreeMap<String, (u64, u64)> = BTreeMap::new();
+    for (key, size) in objects.filter(|(k, _)| !k.ends_with('/')) {
+        let (folder, leaf) = key.rsplit_once('/').map_or(("", key), |(f, l)| (f, l));
+        let slash = if folder.is_empty() { "" } else { "/" };
+        // Only something that looks like an extension: the rest of a name
+        // after a dot can be anything.
+        let ext = leaf
+            .rsplit_once('.')
+            .map(|(_, e)| e)
+            .filter(|e| (1..=8).contains(&e.len()) && e.chars().all(|c| c.is_ascii_alphanumeric()))
+            .map(|e| format!(".{}", e.to_lowercase()))
+            .unwrap_or_default();
+        let entry = seen
+            .entry(format!("{bucket}/{}{slash}*{ext}", key_pattern(folder)))
+            .or_default();
+        entry.0 += 1;
+        entry.1 += size;
+    }
+    seen.into_iter().map(|(k, (n, s))| (k, n, s)).collect()
+}
+
 async fn kv_patterns(
     conn: &Arc<dyn crate::shared::keyvalue::KeyValueConnection>,
     db: u8,
@@ -633,6 +742,27 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn file_names_never_reach_the_prompt() {
+        let keys = [
+            ("cv/jane-doe.pdf", 10),
+            ("cv/john.roe.pdf", 20),
+            ("app/2026/09/10/api.jsonl.gz", 5),
+            ("app/2026/09/11/api.jsonl.gz", 5),
+            ("notes.about jane", 1),
+            ("cv/", 0),
+        ];
+        let p = folder_patterns("hr", keys.into_iter());
+        assert_eq!(
+            p,
+            [
+                ("hr/*".to_string(), 1, 1),
+                ("hr/app/*/*/*/*.gz".to_string(), 2, 10),
+                ("hr/cv/*.pdf".to_string(), 2, 30),
+            ]
+        );
+    }
 
     #[test]
     fn dialects_name_every_engine() {

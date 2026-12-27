@@ -339,6 +339,14 @@ export function parseConnUri(raw: string): ImportResult {
     path = "";
   }
 
+  // http(s) on MinIO's API port is MinIO. `mc` writes an alias that way, with the
+  // access key and the secret key in front of the host; the path is a bucket,
+  // which a connection does not carry.
+  if ((scheme === "http" || scheme === "https") && out.port === "9000") {
+    out.engine = "minio";
+    path = "";
+  }
+
   if (path) {
     const seg = path.split("/").filter(Boolean);
     if (seg.length) out.db = impDecode(seg[0]!);

@@ -115,6 +115,12 @@ const DRAWN_GLYPHS: Partial<Record<BadgeEngine, ReactNode>> = {
       <circle cx="19.9" cy="14.4" r="0.95" />
     </g>
   ),
+  // A bucket, which is what object storage keeps everything in.
+  minio: (
+    <g transform={DRAWN_FIT}>
+      <path d="M12 4.4c-4.2 0-7.4 1.1-7.4 2.7l1.7 10.7c.2 1.1 2.6 1.9 5.7 1.9s5.5-.8 5.7-1.9l1.7-10.7c0-1.6-3.2-2.7-7.4-2.7zm0 1.6c3.2 0 5.4.7 5.4 1.1S15.2 8.2 12 8.2s-5.4-.7-5.4-1.1S8.8 6 12 6z" />
+    </g>
+  ),
   // Not an engine: the M35 data-file workspace. A table, since that is all a
   // CSV is.
   csv: (

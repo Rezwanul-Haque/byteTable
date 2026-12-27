@@ -431,6 +431,12 @@ pub fn detail_line(params: &ConnectionParams) -> String {
                 None => url,
             }
         }
+        P::Minio {
+            protocol,
+            host,
+            port,
+            ..
+        } => format!("{}://{host}:{port}", protocol.as_scheme()),
         P::Mysql {
             host,
             port,
@@ -482,6 +488,9 @@ pub fn endpoint_fingerprint(params: &ConnectionParams) -> String {
         | ConnectionParams::Cassandra { user, .. }
         | ConnectionParams::Clickhouse { user, .. } => user.as_deref(),
         ConnectionParams::Typesense { .. } | ConnectionParams::Consul { .. } => None,
+        // The access key is who signs in: two keys on one server are two
+        // connections.
+        ConnectionParams::Minio { access_key, .. } => Some(access_key.as_str()),
     };
     let ssh = match params.ssh() {
         Some(cfg) => format!(

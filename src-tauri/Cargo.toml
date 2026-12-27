@@ -45,7 +45,8 @@ uuid = { version = "1.20.0", features = ["v4", "serde"] }
 # `net` + `io-util` + `time` are added in M12 Task 3 for the SSH tunnel
 # (`TcpListener`/`TcpStream`, `copy_bidirectional`, connect timeouts); russh
 # also drives I/O on this runtime.
-tokio = { version = "1.52.3", features = ["sync", "rt", "net", "io-util", "time", "macros"] }
+# `fs` streams object-storage uploads and downloads to and from disk.
+tokio = { version = "1.52.3", features = ["sync", "rt", "net", "io-util", "time", "macros", "fs"] }
 rusqlite = { version = "0.37", features = ["bundled", "column_decltype"] }
 # Async-native driver for the server engines (M12). `runtime-tokio` matches
 # Tauri's tokio runtime, so the async EngineConnection methods await the pool
@@ -152,6 +153,24 @@ redis = { version = "0.27", default-features = false, features = [
 aws-config = { version = "1", features = ["behavior-version-latest"] }
 aws-sdk-dynamodb = { version = "1", features = ["behavior-version-latest"] }
 aws-credential-types = { version = "1", features = ["hardcoded-credentials"] }
+# MinIO / S3 engine. `aws-sdk-s3` is the typed S3 client. Its default features
+# are off because they pull a second, older TLS stack: the client gets its HTTP
+# connector from `aws-smithy-http-client` instead, which is also where a private
+# CA is trusted and an SSH tunnel's address is resolved. `aws-sigv4` signs the
+# two MinIO admin calls the S3 API has no word for (bucket quota, usage).
+# `aws-smithy-types` + `http-body` stream an upload part from disk with a byte
+# count, so progress moves inside a 16 MB part. All but `aws-sdk-s3` were
+# already in the tree through the DynamoDB client.
+aws-sdk-s3 = { version = "1", default-features = false, features = [
+    "behavior-version-latest",
+    "rt-tokio",
+] }
+aws-sigv4 = "1"
+aws-smithy-http-client = { version = "1", features = ["rustls-aws-lc"] }
+aws-smithy-runtime-api = { version = "1", features = ["client"] }
+aws-smithy-types = { version = "1", features = ["http-body-1-x", "rt-tokio"] }
+bytes = "1"
+http-body = "1"
 # MongoDB engine (M18). The official async driver runs on the tokio runtime
 # already in the tree (Tauri's runtime), so the async `MongoConnection` methods
 # await the driver directly — no spawn_blocking, mirroring the sqlx/redis/dynamo

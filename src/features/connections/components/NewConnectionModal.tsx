@@ -67,6 +67,7 @@ const ENGINES: { engine: Engine; label: string }[] = [
   { engine: "clickhouse", label: "ClickHouse" },
   { engine: "typesense", label: "Typesense" },
   { engine: "consul", label: "Consul" },
+  { engine: "minio", label: "MinIO" },
 ];
 
 /** AWS regions offered in the DynamoDB connect form (prototype `AWS_REGIONS`). */
@@ -101,6 +102,8 @@ const DEFAULT_PORTS: Partial<Record<Engine, string>> = {
   typesense: "8108",
   // Consul: the HTTP API port. Choosing https moves it to 8501.
   consul: "8500",
+  // MinIO: the S3 API port. 9001 is its web console.
+  minio: "9000",
 };
 
 // The conventional superuser each engine ships with — prefilled into the User
@@ -188,7 +191,13 @@ interface FormState {
   protocol: Protocol;
   /** Typesense peers (comma-separated `host:port`) for the node table. */
   tsNodes: string;
-  /** Consul over https: a PEM file with the CA that signed the agent's certificate. */
+  /** MinIO: the identifier half of the key pair. The secret half is `password`. */
+  accessKey: string;
+  /** MinIO: the region requests are signed for. */
+  s3Region: string;
+  /** MinIO: the bucket goes in the path (true) or in front of the host. */
+  pathStyle: boolean;
+  /** Consul and MinIO over https: a PEM file with the CA that signed the server's certificate. */
   caCert: string;
   // Transient secrets — sent to the backend, never part of saved params.
   password: string;
@@ -246,6 +255,9 @@ const INITIAL: FormState = {
   datacenter: "dc1",
   protocol: "http",
   tsNodes: "",
+  accessKey: "",
+  s3Region: "",
+  pathStyle: true,
   caCert: "",
   password: "",
   importedSecret: "",
@@ -318,7 +330,7 @@ function reducer(state: FormState, action: Action): FormState {
               ? INITIAL.datacenter
               : state.datacenter,
         // Consul's default port depends on the scheme, so start from http.
-        protocol: action.engine === "consul" ? "http" : state.protocol,
+        protocol: action.engine === "consul" || action.engine === "minio" ? "http" : state.protocol,
         test: IDLE,
       };
     }
@@ -432,6 +444,20 @@ function formStateFromConnection(c: SavedConnection): FormState {
       host: p.host,
       port: String(p.port),
       datacenter: p.datacenter ?? "",
+      caCert: p.caCert ?? "",
+      ...sshFields,
+    };
+  }
+  // MinIO: the secret key is NOT prefilled; a blank field keeps the stored one.
+  if (p.engine === "minio") {
+    return {
+      ...base,
+      protocol: p.protocol,
+      host: p.host,
+      port: String(p.port),
+      s3Region: p.region ?? "",
+      accessKey: p.accessKey,
+      pathStyle: p.pathStyle,
       caCert: p.caCert ?? "",
       ...sshFields,
     };
@@ -608,6 +634,9 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
     datacenter,
     protocol,
     tsNodes,
+    accessKey,
+    s3Region,
+    pathStyle,
     caCert,
     password,
     importedSecret,
@@ -674,9 +703,10 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
       ...(p.tls ? { tls: p.tls } : {}),
       ...(p.datacenter ? { datacenter: p.datacenter } : {}),
       // Typesense has no TLS negotiation — the scheme *is* the protocol.
-      ...(p.engine === "typesense" || p.engine === "consul"
+      ...(p.engine === "typesense" || p.engine === "consul" || p.engine === "minio"
         ? { protocol: p.scheme === "https" ? "https" : "http" }
         : {}),
+      ...(p.engine === "minio" && p.user ? { accessKey: p.user } : {}),
       // Mongo keeps the URI verbatim, which only means anything in URI mode.
       ...(p.uri ? { mongoUri: p.uri, mongoConnMode: "uri" as const } : {}),
       // Secrets never enter the form as plaintext: the password input keeps
@@ -739,6 +769,9 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
   // token and (for https) a CA certificate. No database, user, password or
   // TLS mode, because Consul has none of them. The SSH tunnel tab is shared.
   const isConsul = engine === "consul";
+  // MinIO: Protocol, Host, Port, Region, the key pair and how buckets are
+  // addressed. The SSH tunnel tab is shared.
+  const isMinio = engine === "minio";
 
   const pickEngine = (next: Engine) => dispatch({ type: "engine", engine: next });
 
@@ -922,6 +955,24 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
           host: host.trim(),
           port: portNumber,
           ...(datacenter.trim() ? { datacenter: datacenter.trim() } : {}),
+          ...(protocol === "https" && caCert.trim() ? { caCert: caCert.trim() } : {}),
+          ...(ssh ? { ssh } : {}),
+        },
+      };
+    }
+
+    // MinIO: the secret key travels via `secrets()`, never in params.
+    if (engine === "minio") {
+      if (!accessKey.trim()) return { error: "Access key is required for MinIO" };
+      return {
+        params: {
+          engine: "minio",
+          protocol,
+          host: host.trim(),
+          port: portNumber,
+          ...(s3Region.trim() ? { region: s3Region.trim() } : {}),
+          accessKey: accessKey.trim(),
+          pathStyle,
           ...(protocol === "https" && caCert.trim() ? { caCert: caCert.trim() } : {}),
           ...(ssh ? { ssh } : {}),
         },
@@ -1587,7 +1638,151 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
               aria-labelledby={generalTabId}
               hidden={section !== "general"}
             >
-              {isConsul ? (
+              {isMinio ? (
+                // MinIO field set: only what MinIO has. No database, user,
+                // password or TLS mode.
+                <>
+                  <div className="span-2 form-note">
+                    <Icon name="inventory_2" size={14} />
+                    <span>
+                      MinIO is object storage that speaks the <strong>S3 API</strong>: buckets of
+                      files, not tables. There is no database or user. You sign in with an{" "}
+                      <strong>access key</strong> and a <strong>secret key</strong>. The same form
+                      works for other S3-compatible stores.
+                    </span>
+                  </div>
+                  <div className="span-2 ts-endpoint">
+                    <div className="form-field">
+                      <span className="form-field-label" id={protocolLabelId}>
+                        Protocol
+                      </span>
+                      <div
+                        className="seg proto-seg"
+                        role="radiogroup"
+                        aria-labelledby={protocolLabelId}
+                      >
+                        {(["http", "https"] as const).map((scheme) => (
+                          <button
+                            key={scheme}
+                            type="button"
+                            role="radio"
+                            aria-checked={protocol === scheme}
+                            className={"seg-btn" + (protocol === scheme ? " active" : "")}
+                            onClick={() => field({ protocol: scheme })}
+                          >
+                            {scheme}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <label>
+                      Host
+                      <input
+                        value={host}
+                        onChange={(e) => field({ host: e.target.value })}
+                        placeholder="localhost"
+                        spellCheck={false}
+                      />
+                    </label>
+                    <label>
+                      <span className="lbl-row">
+                        Port
+                        <InfoHint text="The API port, 9000 by default. Port 9001 is MinIO's web console and will not work here." />
+                      </span>
+                      <input
+                        value={port}
+                        onChange={(e) => field({ port: e.target.value, portTouched: true })}
+                        spellCheck={false}
+                      />
+                    </label>
+                  </div>
+                  <label>
+                    Access key
+                    <input
+                      value={accessKey}
+                      onChange={(e) => field({ accessKey: e.target.value })}
+                      placeholder="minioadmin"
+                      spellCheck={false}
+                      autoComplete="off"
+                    />
+                  </label>
+                  {/* Sent transiently to test/open and kept in the OS keychain on
+                    Save. In edit mode it stays empty, which keeps the stored one. */}
+                  <label>
+                    Secret key
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => field({ password: e.target.value })}
+                      placeholder="••••••••••••••••"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <label>
+                    <span className="lbl-row">
+                      Region <span className="opt-tag">optional</span>
+                      <InfoHint text="Used to sign requests. MinIO accepts us-east-1 unless the server was set up with another region." />
+                    </span>
+                    <input
+                      value={s3Region}
+                      onChange={(e) => field({ s3Region: e.target.value })}
+                      placeholder="us-east-1"
+                      spellCheck={false}
+                    />
+                  </label>
+                  <div className="form-field">
+                    <span className="form-field-label lbl-row" id={protocolLabelId + "-style"}>
+                      Bucket addresses
+                      <InfoHint text="Path style puts the bucket after the host: host:9000/bucket/key. It is what MinIO uses unless a domain was set up for it. Host style puts the bucket in front: bucket.host/key, as AWS S3 does." />
+                    </span>
+                    <div
+                      className="seg proto-seg"
+                      role="radiogroup"
+                      aria-labelledby={protocolLabelId + "-style"}
+                    >
+                      {([true, false] as const).map((style) => (
+                        <button
+                          key={String(style)}
+                          type="button"
+                          role="radio"
+                          aria-checked={pathStyle === style}
+                          className={"seg-btn" + (pathStyle === style ? " active" : "")}
+                          onClick={() => field({ pathStyle: style })}
+                        >
+                          {style ? "Path style" : "Host style"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {protocol === "https" ? (
+                    <label className="span-2">
+                      <span className="lbl-row">
+                        CA certificate <span className="opt-tag">optional</span>
+                        <InfoHint text="Needed when the server's certificate is signed by your own CA or is self-signed. Leave empty for a certificate your system already trusts." />
+                      </span>
+                      <div className="file-row">
+                        <input
+                          value={tildify(caCert, home)}
+                          onChange={(e) => field({ caCert: expandTilde(e.target.value, home) })}
+                          placeholder="~/.minio/certs/public.crt"
+                          spellCheck={false}
+                        />
+                        <Btn variant="tonal" small onClick={() => void browseCaFile()}>
+                          Browse…
+                        </Btn>
+                      </div>
+                    </label>
+                  ) : null}
+                  <div className="span-2 form-note">
+                    <Icon name="lock" size={14} />
+                    <span>
+                      The secret key is kept in your system keychain. What you can see and change
+                      follows the key&apos;s policy: a read-only key opens every bucket it can list,
+                      with upload and delete turned off.
+                    </span>
+                  </div>
+                </>
+              ) : isConsul ? (
                 // Consul field set. It asks only what Consul has: no database,
                 // user, password or TLS mode. Protocol + Host + Port are one
                 // URL, so they share a row, as for Typesense.

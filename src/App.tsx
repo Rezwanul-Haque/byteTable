@@ -22,6 +22,8 @@ import { DynamoWorkspace } from "./features/browse/dynamo/components/DynamoWorks
 import { MongoWorkspace } from "./features/browse/mongo/components/MongoWorkspace";
 import { CassandraWorkspace } from "./features/browse/cassandra/components/CassandraWorkspace";
 import { ConsulWorkspace } from "./features/browse/consul/components/ConsulWorkspace";
+import { MinioWorkspace } from "./features/browse/minio/components/MinioWorkspace";
+import { MnCloseGuard } from "./features/browse/minio/components/MnTransfers";
 import { TypesenseWorkspace } from "./features/browse/typesense/components/TypesenseWorkspace";
 import { DataFileWorkspace } from "./features/data_file/components/DataFileWorkspace";
 import { OpenDataFileSheet } from "./features/data_file/components/OpenDataFileSheet";
@@ -424,6 +426,10 @@ export function App() {
                   // replace databases and every read is a search call, so none of
                   // the table-store shells fit.
                   <TypesenseWorkspace key={activeWorkspace.id} workspace={activeWorkspace} />
+                ) : activeWorkspace.kind === "minio" ? (
+                  // A MinIO (or other S3-compatible) connection renders the
+                  // MinIO workspace: buckets of files, not tables.
+                  <MinioWorkspace key={activeWorkspace.id} workspace={activeWorkspace} />
                 ) : activeWorkspace.kind === "consul" ? (
                   // A Consul connection renders the Consul workspace: key-value
                   // first, with the service catalog one click away.
@@ -493,6 +499,8 @@ export function App() {
           onCancel={() => setPendingWsClose(null)}
         />
       ) : null}
+      {/* A MinIO workspace closing with uploads or downloads still running. */}
+      <MnCloseGuard />
       {quitConfirmOpen && dirtyNotebooks.length > 0 ? (
         <UnsavedNotebooksModal
           intent="quit"

@@ -24,6 +24,7 @@ import { useTabMenu } from "../../../shared/hooks/useTabMenu";
 import type { Workspace } from "../../workspaces/types";
 import { CassandraShellSession } from "./CassandraShellSession";
 import { DynamoPartiqlSession } from "./DynamoPartiqlSession";
+import { MinioConsoleSession } from "./MinioConsoleSession";
 import { MongoShellSession } from "./MongoShellSession";
 import { RedisTerminalSession } from "./RedisTerminalSession";
 import { SqlTerminalTab } from "./SqlTerminalTab";
@@ -111,6 +112,10 @@ export function TerminalPanel({ workspace }: { workspace: Workspace }) {
     // Consul's console speaks its HTTP API too.
     if (workspace.saved.engine === "consul") {
       return <ConsulHttpSession workspace={workspace} session={s} />;
+    }
+    // MinIO's is a small read-only console over the object browser's own reads.
+    if (workspace.saved.engine === "minio") {
+      return <MinioConsoleSession workspace={workspace} session={s} />;
     }
     return (
       <SqlTerminalTab

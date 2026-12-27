@@ -10,6 +10,7 @@ import { assistantHandlers } from "./assistant";
 import { connectionHandlers, isReadOnly } from "./connections";
 import { consulHandlers } from "./consul";
 import { debugHandlers } from "./debug";
+import { minioHandlers } from "./minio";
 import { explainHandlers } from "./explain";
 import { notebookHandlers } from "./notebooks";
 import { miscHandlers } from "./misc";
@@ -26,6 +27,7 @@ export const HANDLERS: HandlerTable = {
   ...redisHandlers,
   ...mongoHandlers,
   ...consulHandlers,
+  ...minioHandlers,
   ...processHandlers,
   ...debugHandlers,
   ...explainHandlers,
@@ -36,7 +38,7 @@ export const HANDLERS: HandlerTable = {
 
 /** Commands that change data; refused on a read-only session like the Rust guard. */
 const MUTATING =
-  /^(row_update|rows_delete|execute_script_text|kv_(set|hash_set|hash_del|list_set|zset_add|zset_remove|expire|persist|rename|delete|create)|mongo_(insert|replace|delete)|consul_kv_(put|delete|move|import|undo))/;
+  /^(row_update|rows_delete|execute_script_text|kv_(set|hash_set|hash_del|list_set|zset_add|zset_remove|expire|persist|rename|delete|create)|mongo_(insert|replace|delete)|consul_kv_(put|delete|move|import|undo)|minio_(new_folder|relocate|delete|undelete|make_current|remove|set_|create|empty|add_rule|clear_uploads|upload))/;
 
 const READ_ONLY_SQL =
   /^\s*(insert|update|delete|replace|create|drop|alter|truncate|attach|detach|vacuum|reindex|pragma\s+\w+\s*=)/i;

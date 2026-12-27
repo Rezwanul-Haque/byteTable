@@ -1,8 +1,8 @@
 # ByteTable
 
 A free, open-source, **local-first desktop database client** — a TablePlus / BeekeeperStudio
-like tool with first-class Linux, MacOS, Windows support, no pro tier, and no subscription. One window, Multiple workspace, eleven engines:
-**SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul**. Many more engines to come.
+like tool with first-class Linux, MacOS, Windows support, no pro tier, and no subscription. One window, Multiple workspace, twelve engines:
+**SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO**. Many more engines to come.
 
 <p align="center">
   <a href="https://rezwanul-haque.github.io/byteTable/v2/">
@@ -64,7 +64,9 @@ each with its own tab set and sidebar state.
 
 **Consul** — a workspace built around the **key-value store**, because that is what most people open Consul to read and change. The sidebar is the key tree; folders are shown as what they are, the part of a key before a slash. A key opens in a **full-size editor** with line numbers, colours for JSON, YAML and HCL, folding, and JSON checking that names the line. Before a write you see **the lines that will change**, and the write is **check-and-set** by default: Consul refuses it if someone else changed the key meanwhile, and ByteTable shows you their value. Consul keeps no earlier values, so ByteTable records what it overwrites or deletes in the **change history**, like every other engine, and can undo it as one checked transaction. **Compare** a value with another key, the same key in another datacenter, or an earlier value — line by line, or setting by setting for JSON. Rename in one transaction, import and export in the `consul kv export` format, and secrets stay hidden (and out of export, search and the change history). Services, nodes, health checks, intentions, sessions and ACL are read-only views one click away, with an **HTTP API console**.
 
-**Shared** — a VS Code-style **docked terminal panel** (per-engine REPL: psql/mysql/sqlite3-style for SQL, `sqlcmd` for SQL Server, redis-cli for Redis, mongosh for MongoDB, `cqlsh` for Cassandra, `clickhouse-client` for ClickHouse; PartiQL for DynamoDB; an HTTP console for Typesense and for Consul; `Ctrl+\``), command palette (`⌘K`), system tray, and live theming via the Settings modal.
+**MinIO** — an **object browser** for MinIO and other S3-compatible stores. Three layouts of the same folder: a **List** that stays smooth at any length, **Columns** with one column per level, and a **Map** whose blocks are sized by the space they take. Pictures, video, CSV, JSON and text preview without downloading the file. Large files upload in parts and can be **paused and resumed**, even after the connection drops. Every delete says what it will do: in a versioned bucket the data is kept and you can bring it back; otherwise it is permanent. Space a listing never shows (earlier versions, unfinished uploads) is counted. Plus share links, versions, metadata, tags and bucket settings: access, versioning, clean-up rules and size limits. A small read-only **console** finds files by name, size and age, which a listing cannot.
+
+**Shared** — a VS Code-style **docked terminal panel** (per-engine REPL: psql/mysql/sqlite3-style for SQL, `sqlcmd` for SQL Server, redis-cli for Redis, mongosh for MongoDB, `cqlsh` for Cassandra, `clickhouse-client` for ClickHouse; PartiQL for DynamoDB; an HTTP console for Typesense and for Consul; a read-only console for MinIO; `Ctrl+\``), command palette (`⌘K`), system tray, and live theming via the Settings modal.
 
 ## Tech stack
 
@@ -83,7 +85,7 @@ each with its own tab set and sidebar state.
 
 - **Rust** ≥ 1.77 (stable toolchain via [rustup](https://rustup.rs)). _Optional, Linux/macOS/BSD
   only:_ the `make` targets auto-install it for you if `cargo` is missing (see the note below).
-- **Node** ≥ 18 and **pnpm** 10 (`corepack enable` or `npm i -g pnpm`).
+- **Node** 24 (`nvm use` reads `.nvmrc`) and **pnpm** 10 (`corepack enable` or `npm i -g pnpm`).
 - **Tauri 2 system deps** — see the [Tauri prerequisites guide](https://tauri.app/start/prerequisites/).
   On Linux that means WebKitGTK 4.1 + build essentials; macOS needs Xcode command-line tools;
   Windows needs the MSVC build tools + WebView2.
@@ -139,7 +141,7 @@ compiles the Rust core, so it takes a few minutes; subsequent runs are fast.
 A ready-to-use set of throwaway databases lives in [`test-fixtures/`](test-fixtures/):
 
 ```sh
-make db-up          # Postgres + MySQL + SQL Server + Redis + DynamoDB + MongoDB + Cassandra + ClickHouse + Typesense + Consul (seeded) on offset ports
+make db-up          # Postgres + MySQL + SQL Server + Redis + DynamoDB + MongoDB + Cassandra + ClickHouse + Typesense + Consul + MinIO (seeded) on offset ports
 ```
 
 Then in the app's **New connection** modal (TLS: disable), use the credentials in

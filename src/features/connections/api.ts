@@ -227,6 +227,21 @@ export type ConnectionParams =
       datacenter?: string;
       caCert?: string;
       ssh?: SshConfig;
+    }
+  | {
+      // MinIO, or any S3-compatible store (default port 9000). No database,
+      // user or `tlsMode`. `accessKey` is an identifier and is kept here; the
+      // secret key lives in the OS keychain. `region` only signs requests
+      // (empty means us-east-1); `pathStyle` puts the bucket after the host.
+      engine: "minio";
+      protocol: Protocol;
+      host: string;
+      port: number;
+      region?: string;
+      accessKey: string;
+      pathStyle: boolean;
+      caCert?: string;
+      ssh?: SshConfig;
     };
 
 /**
@@ -295,7 +310,8 @@ export type ConnectionKind =
   | "mongo"
   | "cassandra"
   | "typesense"
-  | "consul";
+  | "consul"
+  | "minio";
 
 /**
  * Server identity for the Redis dashboard header — mirrors Rust's
@@ -562,6 +578,9 @@ export function connectionDetail(params: ConnectionParams): string {
     const url = params.protocol + "://" + params.host + ":" + params.port;
     return params.datacenter ? url + " · " + params.datacenter : url;
   }
+  if (params.engine === "minio") {
+    return params.protocol + "://" + params.host + ":" + params.port;
+  }
   // database is optional now; omit the " · db" suffix when absent.
   return params.database
     ? params.host + ":" + params.port + " · " + params.database
@@ -632,6 +651,8 @@ export function connectionUser(params: ConnectionParams): string | null {
   ) {
     return null;
   }
+  // The access key is who a MinIO connection signs in as.
+  if (params.engine === "minio") return params.accessKey || null;
   const user = params.user?.trim();
   return user ? user : null;
 }

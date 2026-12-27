@@ -53,6 +53,8 @@ pub enum Language {
     Redis,
     /// Consul's HTTP API, as ByteTable's Consul console takes it.
     Consul,
+    /// ByteTable's own MinIO console: a few read-only commands.
+    Minio,
 }
 
 impl Language {
@@ -61,6 +63,7 @@ impl Language {
         match self {
             Self::Mongo | Self::Typesense => "collections",
             Self::Redis | Self::Consul => "key patterns",
+            Self::Minio => "buckets and folders",
             _ => "tables",
         }
     }
@@ -69,6 +72,7 @@ impl Language {
         match self {
             Self::Mongo | Self::Typesense => "collection",
             Self::Redis | Self::Consul => "key pattern",
+            Self::Minio => "folder",
             _ => "table",
         }
     }
@@ -263,11 +267,17 @@ fn system_other(kind: PromptKind, lang: Language, engine: &str) -> String {
             "request",
             "key patterns and services",
         ),
+        Language::Minio => (
+            "commands for ByteTable's MinIO console".to_string(),
+            "text",
+            "command",
+            "buckets and folders",
+        ),
         Language::Sql => unreachable!("SQL has its own [system] text"),
     };
     let assume = match lang {
         Language::Mongo => "//",
-        Language::Typesense | Language::Redis | Language::Consul => "#",
+        Language::Typesense | Language::Redis | Language::Consul | Language::Minio => "#",
         _ => "--",
     };
     match kind {
@@ -279,6 +289,21 @@ fn system_other(kind: PromptKind, lang: Language, engine: &str) -> String {
                 Language::Typesense => "Write it as: GET /collections/<name>/documents/search?q=...&query_by=...\nquery_by takes string fields; filter_by and sort_by take facet / sortable fields.",
                 Language::Redis => "One command per line. [schema] lists key patterns and their types, never values.\nPrefer SCAN with MATCH over KEYS.",
                 Language::Consul => "Write it as: METHOD /v1/<path>, e.g. GET /v1/kv/<key>, GET /v1/kv/<folder>/?keys,\nGET /v1/health/service/<name>; a write is PUT /v1/kv/<key> <value>. [schema] lists key\npatterns (an id-like segment is *) and service names, never values: put a placeholder\nlike <id> where a real segment is needed and say so in an assume line.",
+                Language::Minio => "The console only reads. It has exactly these commands:\n\
+                    ls [<bucket>[/<folder>/]]\n\
+                    du <bucket>[/<folder>/]\n\
+                    find <bucket>[/<folder>/] [--name GLOB] [--larger SIZE] [--smaller SIZE]\n\
+                    \x20    [--older-than AGE] [--newer-than AGE] [--sort name|size|age] [--limit N]\n\
+                    stat <bucket>/<key>\n\
+                    versions <bucket>/<key>\n\
+                    share <bucket>/<key> [--expire AGE]\n\
+                    SIZE is like 500KB, 100MB or 2GB; AGE is like 12h, 30d or 7d. --name matches the\n\
+                    file name only and takes * and ?. --sort size puts the largest first, --sort age the\n\
+                    newest first. find searches one bucket at a time. [schema] lists buckets, and folders\n\
+                    as <bucket>/<folder>/*.<ext> where * also hides an id: start find at the part before\n\
+                    the first *. Never invent a file name; when one is needed, put a placeholder like\n\
+                    <key> and say so in an assume line. There is no command that changes anything: if\n\
+                    asked for one, give the find that lists what it would affect.",
                 Language::Sql => unreachable!(),
             };
             format!(
@@ -1088,6 +1113,7 @@ mod tests {
             Language::Typesense,
             Language::Redis,
             Language::Consul,
+            Language::Minio,
         ] {
             assert!(!lang.supports(PromptKind::Plan));
             assert!(!lang.supports(PromptKind::Index));

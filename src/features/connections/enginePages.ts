@@ -29,6 +29,7 @@ export const ENGINE_FAMILY: Record<Engine, EngineFamily> = {
   mongodb: "document",
   cassandra: "document",
   typesense: "searchGraph",
+  minio: "files",
 };
 
 /** Tiles on one page: two rows of five. */

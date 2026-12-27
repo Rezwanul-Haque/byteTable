@@ -221,6 +221,7 @@
 [data-material] .toast,
 [data-material] .schema-pop,
 [data-material] .ctx-menu,
+[data-material] .mn-xfers,
 [data-material] .sql-ctx-menu,
 [data-material] .tabmenu,
 [data-material] .tabmenu-sub,
@@ -462,6 +463,7 @@
    is already background:none); fields that set their own background get it
    explicitly, because their own class rule outranks the variable. */
 [data-material] .sidebar-search,
+[data-material] .cs-search,
 [data-material] .connect-search,
 [data-material] .columns-search,
 [data-material] .csvv-search,
@@ -515,6 +517,7 @@
    `[data-material] input {…}` would paint a second dark rectangle inside
    every one of the wrappers above. */
 [data-material] .sidebar-search input,
+[data-material] .cs-search input,
 [data-material] .connect-search input,
 [data-material] .columns-search input,
 [data-material] .csvv-search input,
@@ -814,6 +817,10 @@
 [data-material] .ddb-vg-th,
 [data-material] .term-grid th,
 [data-material] .csvo-prev th,
+[data-material] .mn-head,
+[data-material] .mn-hits-h,
+[data-material] .mn-col .mn-col-h,
+[data-material] .mn-prev.tbl th,
 [data-material] .ex-table th,
 [data-material] .ex-my th,
 [data-material] .import-sample th,
@@ -941,6 +948,7 @@
     .info-hint-bubble,
     .ctx-menu,
     .sql-ctx-menu,
+    .mn-xfers,
     .proj-dd,
     .proj-pop,
     .ri-dt-panel,

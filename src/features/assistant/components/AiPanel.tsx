@@ -317,12 +317,14 @@ export function AiPanel({
   // languages get the same drawer in their own words.
   const lang = languageOf(engine);
   const actions = ACTIONS.filter((a) => actionsFor(lang).includes(a.id));
-  const noun: "tables" | "collections" | "keys" =
+  const noun: "tables" | "collections" | "keys" | "folders" =
     lang === "mongo" || lang === "typesense"
       ? "collections"
       : lang === "redis" || lang === "consul"
         ? "keys"
-        : "tables";
+        : lang === "minio"
+          ? "folders"
+          : "tables";
   // Tables the message being typed @-mentions: they, not the ticks, decide
   // what this message sends — the chip says so.
   const mentioned = mentionedTables(text, tableNames);
@@ -363,8 +365,8 @@ export function AiPanel({
   const suggestions: Suggestion[] = (() => {
     if (!trig) return [];
     if (trig.sign === "@") {
-      // Redis and Consul key patterns aren't names a message can mention.
-      if (lang === "redis" || lang === "consul") return [];
+      // Redis, Consul and MinIO patterns aren't names a message can mention.
+      if (lang === "redis" || lang === "consul" || lang === "minio") return [];
       return all
         .filter((tb) => tb.name.toLowerCase().includes(q))
         .sort((a, b) => +!a.name.toLowerCase().startsWith(q) - +!b.name.toLowerCase().startsWith(q))
@@ -793,15 +795,17 @@ export function AiPanel({
                     const q =
                       st.kind === "keys"
                         ? t("ai.starter.keys", { pattern: st.table })
-                        : st.kind === "latest"
-                          ? docs
-                            ? t("ai.starter.latestDocs", { table: st.table })
-                            : t("ai.starter.latest", { table: st.table })
-                          : st.kind === "countBy"
-                            ? t("ai.starter.countBy", { table: st.table, column: st.column })
-                            : docs
-                              ? t("ai.starter.countDocs", { table: st.table })
-                              : t("ai.starter.count", { table: st.table });
+                        : st.kind === "bucket"
+                          ? t("ai.starter.bucket", { bucket: st.table })
+                          : st.kind === "latest"
+                            ? docs
+                              ? t("ai.starter.latestDocs", { table: st.table })
+                              : t("ai.starter.latest", { table: st.table })
+                            : st.kind === "countBy"
+                              ? t("ai.starter.countBy", { table: st.table, column: st.column })
+                              : docs
+                                ? t("ai.starter.countDocs", { table: st.table })
+                                : t("ai.starter.count", { table: st.table });
                     return (
                       <button
                         key={st.kind + st.table}
@@ -1023,7 +1027,7 @@ export function AiPanel({
                     ? t("ai.compose.followUp")
                     : lang === "sql"
                       ? t("ai.compose.placeholder")
-                      : lang === "redis" || lang === "consul"
+                      : lang === "redis" || lang === "consul" || lang === "minio"
                         ? t("ai.compose.placeholderRedis")
                         : t("ai.compose.placeholderOther")
                 }
@@ -1044,9 +1048,11 @@ export function AiPanel({
                         : scope === null
                           ? noun === "tables"
                             ? t("ai.scope.all", { count: all.length })
-                            : noun === "collections"
-                              ? t("ai.scope.allColl", { count: all.length })
-                              : t("ai.scope.allKeys", { count: all.length })
+                            : noun === "folders"
+                              ? t("ai.scope.allFolders", { count: all.length })
+                              : noun === "collections"
+                                ? t("ai.scope.allColl", { count: all.length })
+                                : t("ai.scope.allKeys", { count: all.length })
                           : t("ai.scope.some", { n: scope.length, count: all.length })}
                     </b>{" "}
                     <Icon name="expand_less" size={13} />
@@ -1098,7 +1104,9 @@ export function AiPanel({
                           ? t("ai.scope.foot")
                           : noun === "collections"
                             ? t("ai.scope.footColl")
-                            : t("ai.scope.footKeys")}
+                            : noun === "folders"
+                              ? t("ai.scope.footFolders")
+                              : t("ai.scope.footKeys")}
                       </div>
                     </div>
                   ) : null}
@@ -1110,6 +1118,10 @@ export function AiPanel({
                 ) : lang === "consul" ? (
                   <span className="ai-chip off" title={t("ai.rows.consulTitle")}>
                     <Icon name="lock" size={13} /> {t("ai.rows.consul")}
+                  </span>
+                ) : lang === "minio" ? (
+                  <span className="ai-chip off" title={t("ai.rows.minioTitle")}>
+                    <Icon name="lock" size={13} /> {t("ai.rows.minio")}
                   </span>
                 ) : canRows ? (
                   <button

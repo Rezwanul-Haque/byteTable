@@ -19,6 +19,7 @@ pub mod keyvalue;
 pub mod mongo;
 pub mod mutate;
 pub mod notebooks;
+pub mod object_store;
 pub mod preferences;
 pub mod privileges;
 pub mod processes;

@@ -10,6 +10,8 @@
 //! - [`mongo`]      — MongoDB documents, `MongoConnection`
 //! - [`widecolumn`] — Cassandra wide-column, `WideColumnConnection`
 //! - [`search`]     — Typesense search index, `SearchConnection`
+//! - [`registry`]   — Consul key-value + catalog, `RegistryConnection`
+//! - [`object_store`] — MinIO / S3 buckets and objects, `ObjectStoreConnection`
 //!
 //! `shared` re-exports each at its historical path (`crate::shared::engine` =
 //! [`sql`], `crate::shared::keyvalue`, …) so the grouping is physical only.
@@ -17,6 +19,7 @@
 pub mod document;
 pub mod keyvalue;
 pub mod mongo;
+pub mod object_store;
 pub mod privileges;
 pub mod process;
 pub mod registry;
@@ -67,6 +70,8 @@ pub enum OpenConnection {
     Search(Arc<dyn search::SearchConnection>),
     /// A Consul connection (`Consul`): key-value plus the service catalog.
     Registry(Arc<dyn registry::RegistryConnection>),
+    /// An object-storage connection (`Minio`): buckets and objects over S3.
+    Object(Arc<dyn object_store::ObjectStoreConnection>),
 }
 
 impl OpenConnection {
@@ -82,6 +87,7 @@ impl OpenConnection {
             Self::WideColumn(_) => ConnectionKind::WideColumn,
             Self::Search(_) => ConnectionKind::Search,
             Self::Registry(_) => ConnectionKind::Registry,
+            Self::Object(_) => ConnectionKind::Object,
         }
     }
 
@@ -95,6 +101,7 @@ impl OpenConnection {
             Self::WideColumn(c) => c.engine_info(),
             Self::Search(c) => c.engine_info(),
             Self::Registry(c) => c.engine_info(),
+            Self::Object(c) => c.engine_info(),
         }
     }
 
@@ -136,6 +143,11 @@ impl OpenConnection {
         Self::Registry(Arc::new(connection))
     }
 
+    /// Wrap an object-storage connection (the `engines::minio` adapter).
+    pub fn object_store(connection: impl object_store::ObjectStoreConnection + 'static) -> Self {
+        Self::Object(Arc::new(connection))
+    }
+
     /// The SQL connection, consuming the enum, or `None` for a key-value one.
     /// Used by the SQL adapters' own tests, which open a connector and then
     /// exercise the [`EngineConnection`] surface directly.
@@ -147,7 +159,8 @@ impl OpenConnection {
             | Self::Mongo(_)
             | Self::WideColumn(_)
             | Self::Search(_)
-            | Self::Registry(_) => None,
+            | Self::Registry(_)
+            | Self::Object(_) => None,
         }
     }
 
@@ -161,7 +174,8 @@ impl OpenConnection {
             | Self::Mongo(_)
             | Self::WideColumn(_)
             | Self::Search(_)
-            | Self::Registry(_) => None,
+            | Self::Registry(_)
+            | Self::Object(_) => None,
         }
     }
 
@@ -175,7 +189,8 @@ impl OpenConnection {
             | Self::Mongo(_)
             | Self::WideColumn(_)
             | Self::Search(_)
-            | Self::Registry(_) => None,
+            | Self::Registry(_)
+            | Self::Object(_) => None,
         }
     }
 
@@ -189,7 +204,8 @@ impl OpenConnection {
             | Self::Document(_)
             | Self::WideColumn(_)
             | Self::Search(_)
-            | Self::Registry(_) => None,
+            | Self::Registry(_)
+            | Self::Object(_) => None,
         }
     }
 
@@ -205,7 +221,8 @@ impl OpenConnection {
             | Self::Document(_)
             | Self::Mongo(_)
             | Self::Search(_)
-            | Self::Registry(_) => None,
+            | Self::Registry(_)
+            | Self::Object(_) => None,
         }
     }
 
@@ -219,7 +236,8 @@ impl OpenConnection {
             | Self::Document(_)
             | Self::Mongo(_)
             | Self::WideColumn(_)
-            | Self::Registry(_) => None,
+            | Self::Registry(_)
+            | Self::Object(_) => None,
         }
     }
 
@@ -233,7 +251,23 @@ impl OpenConnection {
             | Self::Document(_)
             | Self::Mongo(_)
             | Self::WideColumn(_)
-            | Self::Search(_) => None,
+            | Self::Search(_)
+            | Self::Object(_) => None,
+        }
+    }
+
+    /// The object-storage connection, consuming the enum, or `None` otherwise.
+    /// Used by the `engines::minio` integration tests.
+    pub fn into_object_store(self) -> Option<Arc<dyn object_store::ObjectStoreConnection>> {
+        match self {
+            Self::Object(c) => Some(c),
+            Self::Sql(_)
+            | Self::Kv(_)
+            | Self::Document(_)
+            | Self::Mongo(_)
+            | Self::WideColumn(_)
+            | Self::Search(_)
+            | Self::Registry(_) => None,
         }
     }
 }
@@ -263,4 +297,8 @@ pub enum ConnectionKind {
     /// engine the user recognises, as for the two arms above.
     #[serde(rename = "consul")]
     Registry,
+    /// An object-storage connection → the MinIO workspace. The wire token is
+    /// the engine the user recognises, as for the arms above.
+    #[serde(rename = "minio")]
+    Object,
 }

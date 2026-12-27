@@ -56,6 +56,16 @@ pub enum UiFont {
     PublicSans,
 }
 
+/// How a MinIO bucket is laid out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ObjectLayout {
+    List,
+    #[default]
+    Columns,
+    Map,
+}
+
 /// Vertical density of the data grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -424,6 +434,9 @@ pub struct Settings {
     /// (`UPDATE` / `DELETE` with no `WHERE`, `TRUNCATE`, `DROP TABLE`, …).
     #[serde(default = "default_true")]
     pub confirm_risky: bool,
+    /// How a MinIO bucket is laid out. Set from the browser's own switch.
+    #[serde(default)]
+    pub object_layout: ObjectLayout,
     /// Rows fetched before paging — 100, 300, or 1000 in the UI.
     #[serde(default = "default_default_limit")]
     pub default_limit: u32,
@@ -513,6 +526,7 @@ impl Default for Settings {
             relative_time: false,
             confirm_prod: true,
             confirm_risky: true,
+            object_layout: ObjectLayout::default(),
             default_limit: default_default_limit(),
             editor_keymap: default_editor_keymap(),
             restore_tabs: true,
@@ -629,6 +643,7 @@ mod tests {
             relative_time: true,
             confirm_prod: false,
             confirm_risky: false,
+            object_layout: ObjectLayout::Map,
             default_limit: 1000,
             editor_keymap: EditorKeymap::Vim,
             restore_tabs: false,

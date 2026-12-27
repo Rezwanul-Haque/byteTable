@@ -8,12 +8,13 @@
 import { functionsFor, keywordsFor } from "../workspaces/sqlKeywords";
 import { parseSelectShape } from "../workspaces/explainParse";
 import type { Engine } from "../../shared/types";
+import { bucketOf, parseMinioCommand } from "../browse/minio/consoleCommand";
 import type { Settings } from "../settings/api";
 import type { SchemaTable } from "./api";
 
 /** The language each engine's workspace speaks — what the assistant writes
- *  there. Every engine ByteTable connects to has one. */
-const LANGUAGE: Record<Engine, Language> = {
+ *  there. Null would mean it has none. */
+const LANGUAGE: Record<Engine, Language | null> = {
   postgres: "sql",
   mysql: "sql",
   sqlite: "sql",
@@ -25,16 +26,18 @@ const LANGUAGE: Record<Engine, Language> = {
   typesense: "typesense",
   consul: "consul",
   redis: "redis",
+  minio: "minio",
 };
 
+/** SQL stands in for an engine without a language: nothing opens the assistant
+ *  there (see {@link isAssistantEngine}). */
 export function languageOf(engine: Engine): Language {
-  return LANGUAGE[engine];
+  return LANGUAGE[engine] ?? "sql";
 }
 
-/** Every engine has the assistant (M44 + the non-SQL follow-up). Kept as a
- *  function: a future engine without one only needs an entry here. */
+/** Whether the assistant has anything to write for this engine. */
 export function isAssistantEngine(engine: Engine): boolean {
-  return engine in LANGUAGE;
+  return LANGUAGE[engine] !== null;
 }
 
 /** The quick questions each language offers (plan and index are about a SQL
@@ -182,7 +185,9 @@ export type Starter =
   | { kind: "countBy"; table: string; column: string }
   | { kind: "count"; table: string }
   /** Redis: a key pattern to look into. */
-  | { kind: "keys"; table: string };
+  | { kind: "keys"; table: string }
+  /** MinIO: a bucket to look into. */
+  | { kind: "bucket"; table: string };
 
 const TIME_COL =
   /^(created|updated|modified|inserted|logged|occurred|event)_?(at|on|time|date|ts)$|^(timestamp|created|ts)$/i;
@@ -204,6 +209,12 @@ export function startersFor(schema: readonly SchemaTable[], lang: Language = "sq
       .filter((t) => t.name.startsWith("kv "))
       .slice(0, 3)
       .map((t) => ({ kind: "keys", table: t.name.slice(3) }));
+  // MinIO: the buckets.
+  if (lang === "minio")
+    return schema
+      .filter((t) => t.name.startsWith("bucket "))
+      .slice(0, 3)
+      .map((t) => ({ kind: "bucket", table: t.name.slice(7) }));
   const used = new Set<string>();
   const pick = (test: (t: SchemaTable) => boolean) => {
     const t = schema.find((x) => !used.has(x.name) && test(x)) ?? schema.find(test);
@@ -263,7 +274,15 @@ export function aiIntent(text: string, hasSql: boolean): AiKind {
 // ---------------------------------------------------------------- answers
 
 /** The query language a workspace speaks — mirrors Rust `prompt::Language`. */
-export type Language = "sql" | "cql" | "partiQl" | "mongo" | "typesense" | "redis" | "consul";
+export type Language =
+  | "sql"
+  | "cql"
+  | "partiQl"
+  | "mongo"
+  | "typesense"
+  | "redis"
+  | "consul"
+  | "minio";
 
 /** Language tags a model or gateway may put on (or in front of) code. */
 const SQL_TAG =
@@ -278,6 +297,8 @@ const BARE_START: Record<Exclude<Language, "sql" | "cql" | "partiQl">, RegExp> =
   typesense: /^[ \t]*(?:GET|POST|PUT|PATCH|DELETE)\s+\//,
   redis: /^[ \t]*[A-Z][A-Z.]+(?:\s|$)/,
   consul: /^[ \t]*(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD)\s+)?\/v1\//,
+  // Prose starts with "find" too, so a command also needs a place or an option.
+  minio: /^[ \t]*(?:mc\s+)?(?:ls|du|find|stat|versions|share)(?:\s+\S*[./-]\S*|\s+\S+\s+--|\s*$)/,
 };
 /** `-- assume:`, `// assume:` or `# assume:` — any language's comment. */
 const ASSUME = /^\s*(?:--|\/\/|#)\s*assume[sd]?\s*:\s*(.*)$/i;
@@ -999,6 +1020,22 @@ export function validateFor(
     return ok(missing, 1);
   }
   if (lang === "consul") return validateConsul(c, schema);
+  if (lang === "minio") {
+    const line = c.split("\n").find((l) => l.trim() && !isAssume(l)) ?? "";
+    const p = parseMinioCommand(line);
+    if (!p.ok) {
+      const parseError =
+        p.problem.why === "hole"
+          ? `fill in ${p.problem.what} first`
+          : p.problem.why === "writes"
+            ? `the console only reads, so “${p.problem.what}” cannot run`
+            : `the console cannot read “${p.problem.what}”`;
+      return { parseError, unknown: [], tables: 0, cols: 0 };
+    }
+    const bucket = bucketOf(p.command);
+    if (!bucket) return ok();
+    return ok(known("bucket " + bucket) ? [] : [bucket], 1);
+  }
   // redis: every line is a command; any write marks the whole answer.
   const cmds = c
     .split("\n")

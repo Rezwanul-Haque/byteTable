@@ -11,6 +11,7 @@
 
 import { create } from "zustand";
 
+import { closeWhenClear } from "../workspaces/closeGuards";
 import { isCurrent, toMarkdown, type Cell, type Notebook, type QueryCell } from "./format";
 
 export interface NotebookDoc {
@@ -140,11 +141,11 @@ export function dirtyNotebooksIn(docs: Record<string, NotebookDoc>, workspaceId:
 /**
  * Close a workspace — unless notebooks in it have unsaved changes, in which
  * case the close waits for the Save / Discard / Cancel prompt (App renders
- * it). Every way of closing a workspace goes through here.
+ * it), or another slice's guard takes it over (transfers still running). Every way of closing a workspace goes through here.
  */
 export function guardWorkspaceClose(workspaceId: string, close: () => void): void {
   const { docs, setPendingWorkspaceClose } = useNotebooksStore.getState();
   if (dirtyNotebooksIn(docs, workspaceId).length > 0)
     setPendingWorkspaceClose({ workspaceId, close });
-  else close();
+  else closeWhenClear(workspaceId, close);
 }

@@ -219,6 +219,20 @@ describe("parseConnUri", () => {
           tls: "require",
         },
       ],
+      // MinIO's port, as `mc alias` writes it.
+      [
+        "https://minioadmin:s3cr%2Ft@files.internal:9000/media",
+        {
+          scheme: "https",
+          engine: "minio",
+          host: "files.internal",
+          port: "9000",
+          user: "minioadmin",
+          password: "s3cr/t",
+          tls: "require",
+          warns: ["password is embedded"],
+        },
+      ],
       // No port: the scheme picks Consul's, not Typesense's.
       [
         "https://consul.example.com/v1/kv/app",

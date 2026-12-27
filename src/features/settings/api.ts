@@ -70,6 +70,8 @@ export type UndoKeepEntries = (typeof UNDO_KEEP_ENTRIES)[number];
 export const UNDO_MAX_ROWS = [100, 1000, 10000] as const;
 export type UndoMaxRows = (typeof UNDO_MAX_ROWS)[number];
 
+export type ObjectLayout = "list" | "columns" | "map";
+
 export interface Settings {
   theme: ThemeId;
   accent: Accent;
@@ -86,6 +88,8 @@ export interface Settings {
   /** Ask before a typed statement that wipes a whole table or more runs
    *  (UPDATE / DELETE with no WHERE, TRUNCATE, DROP TABLE …). */
   confirmRisky: boolean;
+  /** How a MinIO bucket is laid out. Set from the browser's own switch. */
+  objectLayout: ObjectLayout;
   defaultLimit: DefaultLimit;
   /**
    * How many statements a workspace's run history keeps (newest-first, deduped
@@ -226,6 +230,7 @@ export const DEFAULTS: Settings = {
   relativeTime: false,
   confirmProd: true,
   confirmRisky: true,
+  objectLayout: "columns",
   defaultLimit: 300,
   sqlHistoryMax: 30,
   editorKeymap: "default",

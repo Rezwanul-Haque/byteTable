@@ -16,7 +16,8 @@ export type Engine =
   | "cassandra"
   | "clickhouse"
   | "typesense"
-  | "consul";
+  | "consul"
+  | "minio";
 
 /**
  * What the UI can put a badge on: every {@link Engine}, plus `csv` — the

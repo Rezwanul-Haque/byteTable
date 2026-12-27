@@ -321,6 +321,7 @@
 [data-material="liquid"] .schema-pop,
 [data-material="liquid"] .redis-sidebar .schema-pop,
 [data-material="liquid"] .ctx-menu,
+[data-material="liquid"] .mn-xfers,
 [data-material="liquid"] .sql-ctx-menu,
 [data-material="liquid"] .tabmenu,
 [data-material="liquid"] .tabmenu-sub,
@@ -377,6 +378,7 @@
 }
 [data-material="liquid"] .schema-pop,
 [data-material="liquid"] .ctx-menu,
+[data-material="liquid"] .mn-xfers,
 [data-material="liquid"] .sql-ctx-menu,
 [data-material="liquid"] .tabmenu,
 [data-material="liquid"] .tb-menu-pop,
@@ -416,6 +418,7 @@
 .bt-lg-refract[data-material="liquid"] .palette,
 .bt-lg-refract[data-material="liquid"] .schema-pop,
 .bt-lg-refract[data-material="liquid"] .ctx-menu,
+.bt-lg-refract[data-material="liquid"] .mn-xfers,
 .bt-lg-refract[data-material="liquid"] .tabmenu,
 .bt-lg-refract[data-material="liquid"] .tb-menu-pop,
 .bt-lg-refract[data-material="liquid"] .tb-menu-sub,
@@ -553,6 +556,7 @@
   border-radius: 0;
 }
 [data-material="liquid"] .sidebar-search,
+[data-material="liquid"] .cs-search,
 [data-material="liquid"] .connect-search,
 [data-material="liquid"] .columns-search,
 [data-material="liquid"] .csvv-search,
@@ -570,6 +574,7 @@
   box-shadow: none;
 }
 [data-material="liquid"] .sidebar-search input,
+[data-material="liquid"] .cs-search input,
 [data-material="liquid"] .connect-search input,
 [data-material="liquid"] .columns-search input,
 [data-material="liquid"] .csvv-search input,
@@ -578,8 +583,20 @@
 [data-material="liquid"] .proc-search input,
 [data-material="liquid"] .ssm-search input,
 [data-material="liquid"] .ts-docs-search input,
-[data-material="liquid"] .ddb-sidebar-search input {
+[data-material="liquid"] .ddb-sidebar-search input,
+[data-material="liquid"] .palette-input-row input,
+[data-material="liquid"] .priv-search input,
+[data-material="liquid"] .ul-search input,
+[data-material="liquid"] .cl-res-in input,
+[data-material="liquid"] .cs-dns-field input,
+[data-material="liquid"] .ts-qinput,
+[data-material="liquid"] .sel-input,
+[data-material="liquid"] .ai-keyrow .ai-key-input {
   background: none;
+  /* Every input drawn bare inside a field of its own belongs in this list.
+     The field around it is the rounded one. Rounded itself, with no room at the
+     sides, it cuts the edge off the first letter. */
+  border-radius: 0;
 }
 /* Code surfaces: a flat dark tint, never blurred — code must stay readable
    over a busy wallpaper, and these scroll. */
@@ -660,6 +677,7 @@
 [data-material="liquid"] body.bt-reduce-transparency .connect-panel,
 [data-material="liquid"] body.bt-reduce-transparency .schema-pop,
 [data-material="liquid"] body.bt-reduce-transparency .ctx-menu,
+[data-material="liquid"] body.bt-reduce-transparency .mn-xfers,
 [data-material="liquid"] body.bt-reduce-transparency .sql-ctx-menu,
 [data-material="liquid"] body.bt-reduce-transparency .tabmenu,
 [data-material="liquid"] body.bt-reduce-transparency .tb-menu-pop,
@@ -813,6 +831,7 @@
 [data-material="liquid"] .dg-selbar,
 [data-material="liquid"] .ddb-selbar,
 [data-material="liquid"] .rkey-selbar,
+[data-material="liquid"] .mn-bulk,
 [data-material="liquid"] .pending-bar {
   background: color-mix(in oklab, var(--accent) 10%, rgba(30, 32, 40, 0.58));
   border-color: rgba(255, 255, 255, 0.1);

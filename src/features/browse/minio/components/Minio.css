@@ -1,0 +1,1770 @@
+/* MinIO workspace: buckets and objects. Everything is `.mn-*`. The bar, the
+   footer, notes, fields and empty states are the Consul key-value ones
+   (`.ckv-*`), from the stylesheet MinioWorkspace imports before this one. */
+
+.mn-side-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 10px 8px;
+}
+.mn-side-search .sidebar-search {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.mn-buckets {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.mn-bucket {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  text-align: left;
+}
+.mn-bucket:hover {
+  background: var(--bg2);
+  color: var(--text);
+}
+.mn-bucket.cur {
+  background: color-mix(in oklab, var(--accent) 13%, transparent);
+  color: var(--text);
+}
+.mn-bucket-n {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-bucket-open > .msym {
+  flex: none;
+}
+.mn-bucket-open {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+/* Public (on) or private (off), one per bucket. */
+.mn-pubsw {
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 14px;
+  border-radius: 99px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  transition: background 0.15s;
+}
+.mn-pubsw i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transition: left 0.15s;
+}
+.mn-pubsw.public-read,
+.mn-pubsw.public-write {
+  background: var(--warn);
+  border-color: transparent;
+}
+.mn-pubsw.public-write {
+  background: var(--danger);
+}
+.mn-pubsw.public-read i,
+.mn-pubsw.public-write i {
+  left: 12px;
+  background: #fff;
+}
+/* A policy of its own: neither on nor off. */
+.mn-pubsw.custom {
+  border-color: var(--warn);
+}
+.mn-pubsw.custom i {
+  left: 7px;
+  background: var(--warn);
+}
+/* A target large enough to hit. */
+.mn-pubsw::after {
+  content: "";
+  position: absolute;
+  inset: -8px -6px;
+}
+.mn-pubsw:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mn-pubsw,
+  .mn-pubsw i {
+    transition: none;
+  }
+}
+.mn-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-dim);
+}
+.mn-bucket em {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  flex: none;
+}
+.mn-main .tab-content {
+  position: relative;
+}
+/* The console's columns line up only if spaces are kept. */
+.mn-con {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mn-con button {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  white-space: inherit;
+}
+.mn-con button:hover,
+.mn-con button.stop {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.cs-pane.mn {
+  container-type: inline-size;
+}
+.mn-crumb {
+  display: inline-flex;
+  align-items: center;
+}
+.mn-crumb > .msym {
+  color: var(--text-faint);
+}
+/* Room for the layout switch, the search and the actions beside the path. */
+/* The path, the search in the middle, the tools. The search takes what is left
+   once each side has room for the tools (about 300px), so it is as wide as it can
+   be and still centred, with no jump at any window size. */
+.mn-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(120px, 100cqw - 600px, 440px) minmax(max-content, 1fr);
+}
+.mn-bar-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.mn-bar .ckv-crumbs {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+/* Short of room, the bucket's name gives way first and the open folder's last. */
+.mn-crumb {
+  flex: none;
+}
+.mn-bar .ckv-crumbs > button:first-child {
+  flex: 0 1000 auto;
+  min-width: 40px;
+}
+/* Not even by a fraction of a pixel, which is enough to cut a letter. */
+.mn-crumb:has(.cur) {
+  max-width: 75%;
+}
+.mn-crumb > .msym,
+.mn-bar .ckv-crumb-copy {
+  flex: none;
+}
+.mn-crumb button,
+.mn-bar .ckv-crumbs > button:first-child span:not(.msym) {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-bar .ckv-search {
+  min-width: 0;
+  height: 32px;
+  padding: 0 6px 0 11px;
+}
+.mn-own {
+  max-height: 200px;
+}
+.mn-bulk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 14px;
+  background: color-mix(in oklab, var(--accent) 10%, var(--bg1));
+  border-bottom: 1px solid color-mix(in oklab, var(--accent) 35%, var(--border));
+  font-size: 12px;
+  flex: none;
+}
+.mn-bulk b {
+  font-weight: 600;
+}
+.mn-bulk > span {
+  color: var(--text-dim);
+}
+.mn-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mn-split.has-d {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+}
+.mn-list {
+  overflow-y: auto;
+  min-width: 0;
+  padding-bottom: 12px;
+}
+.mn-list.drop {
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+  background: color-mix(in oklab, var(--accent) 6%, transparent);
+}
+.mn-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px 24px minmax(160px, 1fr) 84px 96px 92px 84px;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 34px;
+  padding: 0 12px 0 12px;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  font-size: 12px;
+}
+/* Only the rows in view are in the page: each is placed by its offset. */
+.mn-rows {
+  position: relative;
+}
+.mn-rows > .mn-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 34px;
+}
+.mn-name {
+  display: flex;
+  min-width: 0;
+}
+.mn-row:not(.mn-head):hover {
+  background: var(--bg1);
+}
+.mn-row.sel {
+  background: color-mix(in oklab, var(--accent) 11%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.mn-row:has(.ckv-open:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.mn-row:hover .ckv-acts,
+.mn-row:focus-within .ckv-acts,
+.mn-row.sel .ckv-acts {
+  opacity: 1;
+}
+.mn-row input[type="checkbox"] {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+}
+.mn-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 28px;
+  background: var(--bg0);
+  border-bottom: 1px solid var(--border);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.mn-up .ckv-name {
+  font-family: var(--ui);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.mn-row.gone .ckv-name {
+  color: var(--text-dim);
+  text-decoration: line-through;
+}
+.ckv-acts button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* Results of a search through the whole bucket. */
+.mn-hits-h {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg0);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.mn-hits-h b {
+  font-weight: 600;
+  color: var(--text);
+}
+.mn-hits-h .bad {
+  color: var(--danger);
+}
+.mn-hits-h .mn-link {
+  align-self: center;
+}
+.mn-hit {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 0;
+}
+.mn-hit .ckv-name {
+  padding: 0;
+}
+.mn-hit small {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-list mark {
+  background: color-mix(in oklab, var(--accent) 34%, transparent);
+  color: inherit;
+  border-radius: 3px;
+}
+.mn-c {
+  font-size: 11.5px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.mn-c.dim {
+  color: var(--text-dim);
+}
+.mn-c em {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 10px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--bg3);
+  color: var(--text-dim);
+}
+.mn-foot-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--ui);
+  font-size: 11.5px;
+  color: var(--warn);
+}
+.mn-foot-warn:hover {
+  text-decoration: underline;
+}
+/* the object panel */
+.mn-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 12px 14px 20px;
+  border-left: 1px solid var(--border);
+  background: var(--bg1);
+}
+/* Sections keep their height; the panel scrolls. */
+.mn-detail > *,
+.mn-finfo > * {
+  flex: none;
+}
+.mn-d-h {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.mn-d-t {
+  flex: 1;
+  min-width: 0;
+}
+.mn-d-dir {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-d-t h3 {
+  margin: 2px 0 0;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.mn-d-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mn-prev {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg0);
+  overflow: hidden;
+}
+.mn-prev.img {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  min-height: 120px;
+  background: repeating-conic-gradient(var(--bg2) 0% 25%, var(--bg0) 0% 50%) 50% / 16px 16px;
+}
+.mn-prev.img img {
+  max-width: 100%;
+  max-height: 180px;
+}
+.mn-prev.media {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  background: #000;
+}
+.mn-audio {
+  width: 100%;
+}
+.mn-prev.ph {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 150px;
+  padding: 18px;
+  text-align: center;
+  border-style: dashed;
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+.mn-prev.ph b {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.mn-prev.code {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre;
+}
+.mn-prev.tbl {
+  overflow: auto;
+  max-height: 240px;
+}
+.mn-prev.tbl table {
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 11px;
+  width: 100%;
+}
+.mn-prev.tbl th {
+  position: sticky;
+  top: 0;
+  background: var(--bg2);
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-dim);
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+.mn-prev.tbl td {
+  padding: 4px 9px;
+  border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  white-space: nowrap;
+  color: var(--text);
+}
+.mn-prev-note {
+  margin-top: -8px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.mn-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mn-sec-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.mn-sec-h span {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.mn-facts {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 5px 10px;
+  margin: 0;
+  font-size: 12px;
+}
+.mn-facts dt {
+  color: var(--text-dim);
+}
+.mn-facts dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.mn-facts dd.mono {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.mn-facts dd i {
+  font-style: normal;
+  color: var(--text-dim);
+  margin-left: 6px;
+  font-size: 11px;
+}
+.mn-kv {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 24px;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+.mn-kv code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-kv > span {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.mn-kv button {
+  display: inline-flex;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+.mn-kv button:hover:not(:disabled) {
+  background: var(--bg3);
+  color: var(--text);
+}
+.mn-kv button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+.mn-kv.add input {
+  height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg0);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  outline: none;
+}
+.mn-kv.add input:focus {
+  border-color: var(--accent);
+}
+.mn-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mn-tags > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+}
+.mn-tags b {
+  font-weight: 500;
+  color: var(--text-dim);
+}
+.mn-tags button {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 50%;
+  color: var(--text-dim);
+}
+.mn-tags button:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+.mn-ver {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg0);
+  font-size: 12px;
+}
+.mn-ver > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.mn-ver b {
+  font-weight: 600;
+  color: var(--text);
+}
+.mn-ver em {
+  font-style: normal;
+  font-size: 10.5px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+.mn-ver span {
+  flex-basis: 100%;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.mn-ver code {
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+.mn-ver.marker b {
+  color: var(--warn);
+}
+.mn-ver button {
+  font-family: var(--ui);
+  font-size: 11.5px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.mn-ver button:hover {
+  text-decoration: underline;
+}
+.mn-ver button:disabled,
+.mn-rule button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  text-decoration: none;
+}
+.mn-ver button.del {
+  color: var(--text-dim);
+}
+.mn-ver button.del:hover {
+  color: var(--danger);
+}
+/* dialogs */
+.mn-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 22px 16px;
+  border: 1.5px dashed var(--border);
+  border-radius: 12px;
+  background: var(--bg0);
+  color: var(--text-dim);
+  font-family: var(--ui);
+  font-size: 11.5px;
+  text-align: center;
+}
+.mn-drop:hover,
+.mn-drop.over {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 7%, var(--bg0));
+}
+.mn-drop .msym {
+  color: var(--accent);
+}
+.mn-drop b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.mn-link {
+  align-self: flex-start;
+  font-family: var(--ui);
+  font-size: 11.5px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mn-uplist {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg0);
+  max-height: 170px;
+  overflow-y: auto;
+}
+.mn-uplist > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  font-size: 12px;
+  color: var(--text);
+}
+.mn-uplist > div + div {
+  border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+}
+.mn-uplist .msym {
+  color: var(--text-dim);
+  flex: none;
+}
+.mn-uplist span {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-uplist em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.mn-uplist button {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+.mn-uplist button:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+.mn-del-what {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg0);
+}
+.mn-del-what code {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.mn-del-what span {
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.mn-share-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.mn-url {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg0);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 104px;
+  overflow-y: auto;
+}
+.mn-opt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg0);
+}
+.mn-opt > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mn-opt b {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.mn-opt span {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.mn-opt .set-switch:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+/* bucket settings and storage use */
+.cs-pane.mn > .mn-set {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.mn-set > * {
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+  flex: none;
+}
+.mn-set-h {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mn-set-h h2 {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+}
+.mn-set-h span {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.mn-set-h h2.ui {
+  font-family: var(--ui);
+}
+.mn-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.mn-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg1);
+}
+.mn-stats b {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.mn-stats span {
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.mn-stats > div.warn {
+  border-color: color-mix(in oklab, var(--warn) 45%, var(--border));
+}
+.mn-stats > div.warn b {
+  color: var(--warn);
+}
+.mn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg1);
+}
+.mn-card.danger {
+  border-color: color-mix(in oklab, var(--danger) 40%, var(--border));
+}
+.mn-card-h {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.mn-card-h > div:first-child {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.mn-card-h h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.mn-card-h p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  max-width: 62ch;
+}
+.mn-card.danger .mn-card-h + .mn-card-h {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.mn-card-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.mn-policy summary {
+  font-size: 12px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.mn-policy pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg0);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow: auto;
+  max-height: 220px;
+}
+.mn-lockrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--bg0);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.mn-lockrow .msym {
+  color: var(--accent);
+  margin-top: 2px;
+  flex: none;
+}
+.mn-lockrow b {
+  color: var(--text);
+  font-weight: 600;
+}
+.mn-rule {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 8px 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg0);
+  font-size: 12px;
+  color: var(--text);
+}
+.mn-rule > .msym {
+  color: var(--text-dim);
+  flex: none;
+}
+.mn-rule > span {
+  flex: 1;
+  min-width: 0;
+}
+.mn-rule code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-rule > span code {
+  color: var(--text);
+}
+.mn-rule em {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.mn-rule button {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+.mn-rule button:hover {
+  background: var(--bg3);
+  color: var(--danger);
+}
+.mn-ruleform {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 11px;
+  border: 1px dashed var(--border);
+  border-radius: 9px;
+}
+.mn-ruleform label,
+.mn-rf-kind {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.mn-rf-kind {
+  min-width: 220px;
+}
+.mn-ruleform label.grow {
+  flex: 1 1 160px;
+}
+.mn-ruleform .ckv-input {
+  height: 30px;
+  font-size: 12px;
+  width: 100%;
+}
+.mn-ruleform label.days .ckv-input {
+  width: 70px;
+}
+.mn-ruleform .ckv-msg {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+.mn-quota-ed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.mn-quota-ed .ckv-input {
+  width: 96px;
+  height: 30px;
+  font-size: 12px;
+}
+.mn-meter {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--bg3);
+  overflow: hidden;
+}
+.mn-meter > div {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+}
+.mn-meter > div.hot {
+  background: var(--warn);
+}
+.mn-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.mn-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mn-legend i,
+.mn-use-bar i {
+  display: block;
+  height: 10px;
+}
+.mn-legend i {
+  width: 10px;
+  border-radius: 3px;
+}
+.mn i.cur {
+  background: var(--accent);
+}
+.mn i.old {
+  background: color-mix(in oklab, var(--accent) 42%, var(--bg3));
+}
+.mn i.up {
+  background: var(--warn);
+}
+.mn-use {
+  display: grid;
+  grid-template-columns: minmax(120px, 190px) minmax(80px, 1fr) 74px 74px 26px;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+.mn-use-n {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-use-n:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.mn-use-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--bg3);
+  overflow: hidden;
+}
+.mn-use-t {
+  text-align: right;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.mn-use-o {
+  text-align: right;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.mn-use-set {
+  display: inline-flex;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+.mn-use-set:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+/* transfers: floats over the bottom right of the workspace */
+.mn-xfers {
+  position: absolute;
+  right: 14px;
+  /* Clear of the browser's footer. */
+  bottom: 44px;
+  z-index: 8;
+  width: min(380px, calc(100% - 28px));
+  max-height: min(420px, calc(100% - 100px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg2);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.mn-x-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 13px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.mn-x-h b {
+  font-weight: 600;
+  color: var(--text);
+}
+.mn-x-h span {
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+.mn-x-h .mn-link {
+  align-self: center;
+}
+.mn-x-list {
+  overflow-y: auto;
+}
+.mn-x {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 8px 9px 13px;
+}
+.mn-x + .mn-x {
+  border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+}
+.mn-x > .msym {
+  color: var(--text-dim);
+  margin-top: 1px;
+  flex: none;
+}
+.mn-x.done > .msym {
+  color: var(--accent);
+}
+.mn-x.failed > .msym,
+.mn-x.failed .mn-x-s {
+  color: var(--danger);
+}
+.mn-x-b {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mn-x-n {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+.mn-x-n span {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-x-n em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mn-x.cancelled .mn-x-n span {
+  color: var(--text-dim);
+  text-decoration: line-through;
+}
+.mn-x-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--bg3);
+  overflow: hidden;
+}
+.mn-x-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.25s linear;
+}
+.mn-x.paused .mn-x-bar i,
+.mn-x.queued .mn-x-bar i {
+  background: var(--text-dim);
+}
+.mn-x-s {
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+.mn-x > button {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  flex: none;
+}
+.mn-x > button:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mn-x-bar i {
+    transition: none;
+  }
+}
+/* MinIO layouts: Columns and Map (minio-views.jsx) */
+.mn-lay .set-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+}
+.mn .g-image {
+  --k: #5aa7f5;
+}
+.mn .g-video {
+  --k: #b08cff;
+}
+.mn .g-data {
+  --k: #8fce5a;
+}
+.mn .g-text {
+  --k: #8b93a3;
+}
+.mn .g-doc {
+  --k: #ef7fb1;
+}
+.mn .g-archive {
+  --k: #f5b54a;
+}
+.mn .g-other {
+  --k: #56b6c2;
+}
+.mn .g-old {
+  --k: color-mix(in oklab, var(--accent) 42%, var(--bg3));
+}
+.mn .g-up {
+  --k: var(--warn);
+}
+.mn-gbar {
+  display: flex;
+  gap: 1px;
+  height: 6px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--bg3);
+}
+.mn-gbar i {
+  display: block;
+  height: 100%;
+  background: var(--k);
+  min-width: 2px;
+}
+.mn-finfo {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 14px 14px 20px;
+  border-left: 1px solid var(--border);
+  background: var(--bg1);
+}
+.mn-finfo-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mn-finfo-h h3 {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.mn-finfo-h span {
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.mn-finfo-uri {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg0);
+  color: var(--text-dim);
+  text-align: left;
+}
+.mn-finfo-uri:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.mn-finfo-uri code {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-grow {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto 64px 34px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text);
+}
+.mn-grow i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--k);
+}
+.mn-grow em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-dim);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.mn-grow b {
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* columns */
+.mn-cols {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.mn-col {
+  flex: none;
+  width: 250px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 5px 10px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+.mn-col-h {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 -5px 4px;
+  padding: 8px 12px 7px;
+  background: inherit;
+  border-bottom: 1px solid var(--border);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.mn-col .mn-col-h {
+  background: var(--bg0);
+}
+.mn-col-h span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-col-h em {
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.mn-ci {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  min-height: 30px;
+  padding: 0 5px 0 8px;
+  border-radius: 7px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  text-align: left;
+}
+.mn-rows > .mn-ci {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 30px;
+}
+.mn-ci:hover {
+  background: var(--bg2);
+}
+.mn-ci > .msym {
+  flex: none;
+  color: var(--text-dim);
+}
+.mn-ci > span:not(.msym) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-ci em {
+  font-style: normal;
+  font-family: var(--ui);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mn-ci.on {
+  background: color-mix(in oklab, var(--accent) 15%, transparent);
+}
+.mn-ci.sel {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.mn-ci.sel em,
+.mn-ci.sel > .msym {
+  color: var(--on-accent);
+}
+.mn-ci.gone > span:not(.msym) {
+  text-decoration: line-through;
+  color: var(--text-dim);
+}
+.mn-col-none {
+  padding: 14px 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.mn-col-side {
+  flex: 1 0 360px;
+  min-width: 360px;
+  display: flex;
+}
+.mn-col-side > * {
+  flex: 1;
+  border-left: none;
+}
+/* map */
+.mn-map-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 320px;
+  padding: 10px 10px 0;
+}
+.mn-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.mn-map > .ckv-empty {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+.mn-tile {
+  position: absolute;
+  padding: 1.5px;
+  text-align: left;
+  color: var(--text);
+}
+.mn-tile-in {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 7px 9px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: color-mix(in oklab, var(--k) 20%, var(--bg1));
+  border: 1px solid color-mix(in oklab, var(--k) 55%, var(--border));
+}
+.mn-tile:hover .mn-tile-in {
+  background: color-mix(in oklab, var(--k) 32%, var(--bg1));
+}
+.mn-tile:focus-visible {
+  outline: none;
+}
+.mn-tile:focus-visible .mn-tile-in,
+.mn-tile.sel .mn-tile-in {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.mn-tile.dir .mn-tile-in {
+  background: color-mix(in oklab, var(--k) 9%, var(--bg1));
+  border-width: 1.5px;
+}
+.mn-tile.dir:hover .mn-tile-in {
+  background: color-mix(in oklab, var(--k) 18%, var(--bg1));
+}
+.mn-tile.ghost .mn-tile-in {
+  border-style: dashed;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--k) 16%, var(--bg1)) 0 8px,
+    var(--bg1) 8px 16px
+  );
+}
+.mn-tile.rest {
+  cursor: default;
+}
+.mn-tile.rest .mn-tile-in {
+  background: var(--bg2);
+  border-color: var(--border);
+}
+.mn-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.mn-tile-top .msym {
+  flex: none;
+  color: color-mix(in oklab, var(--k) 60%, var(--text));
+}
+.mn-tile-top b {
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mn-tile.dir .mn-tile-top b {
+  font-weight: 600;
+}
+.mn-tile-size {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.mn-tile-meta {
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mn-tile .mn-gbar {
+  margin-top: auto;
+  flex: none;
+}
+.mn-map-key {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 9px 4px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  flex: none;
+}
+.mn-map-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mn-map-key i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--k);
+}
+.mn-map-note {
+  max-width: 62ch;
+}
+@container (max-width: 900px) {
+  .mn-split.has-d:has(.mn-map-wrap) {
+    grid-template-rows: minmax(320px, 1fr) auto;
+    overflow-y: auto;
+  }
+  .mn-col-side {
+    flex-basis: 300px;
+    min-width: 300px;
+  }
+}
+@container (max-width: 900px) {
+  .mn-split.has-d {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mn-split.has-d > .mn-list {
+    display: none;
+  }
+  .mn-detail {
+    border-left: none;
+  }
+  .mn-use {
+    grid-template-columns: minmax(90px, 150px) minmax(60px, 1fr) 70px 26px;
+  }
+  .mn-use-o {
+    display: none;
+  }
+}
+@container (max-width: 720px) {
+  .mn-row {
+    grid-template-columns: 22px 24px minmax(110px, 1fr) 70px 64px;
+  }
+  .mn-row > :nth-child(5),
+  .mn-row > :nth-child(6) {
+    display: none;
+  }
+}
+/* Narrower still, the search takes a row of its own and the tools stay put. */
+@container (max-width: 720px) {
+  .mn-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .mn-bar .ckv-search {
+    grid-column: 1 / -1;
+    order: 5;
+  }
+}

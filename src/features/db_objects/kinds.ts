@@ -53,6 +53,8 @@ export const ENGINE_OBJECTS: Record<Engine, ObjectClass[]> = {
   typesense: [],
   // Consul: keys, services and nodes, browsed by the Consul workspace itself.
   consul: [],
+  // MinIO: buckets and objects, browsed by the MinIO workspace itself.
+  minio: [],
 };
 
 /** The non-table object classes for an engine, in display order (the bottom
@@ -84,6 +86,7 @@ export const ENGINE_DIALECT: Record<Engine, string> = {
   cassandra: "Cassandra",
   typesense: "Typesense",
   consul: "Consul",
+  minio: "MinIO",
 };
 
 /** Engine-aware `CREATE …` template for a new object (design Prompt 4). Opens

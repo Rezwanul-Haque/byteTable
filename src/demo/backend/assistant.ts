@@ -38,7 +38,9 @@ import { DEMO_CONNECTIONS } from "./connections";
 import { mongoHandlers } from "./mongo";
 import { MYSQL_VERSION } from "./mysql";
 import { redisHandlers } from "./redis";
+import type { Bucket } from "../../features/browse/minio/api";
 import { consulHandlers } from "./consul";
+import { minioObjects, minioHandlers } from "./minio";
 import { sqliteHandlers, sqliteVersion } from "./sqlite";
 import { CONN_ID, fail, HANDLE, type HandlerTable, type InvokeArgs } from "./types";
 
@@ -301,7 +303,7 @@ function appendLog(s: Ai, entry: Omit<LogEntry, "time">): void {
 // Schema snapshots (engines.rs): structure only, never values
 // ---------------------------------------------------------------------------
 
-type Lang = "sql" | "redis" | "mongo" | "consul";
+type Lang = "sql" | "redis" | "mongo" | "consul" | "minio";
 
 interface ColumnSnap {
   name: string;
@@ -337,6 +339,7 @@ const CONN_OF: Record<string, string> = {
   [HANDLE.redis]: CONN_ID.redis,
   [HANDLE.mongo]: CONN_ID.mongo,
   [HANDLE.consul]: CONN_ID.consul,
+  [HANDLE.minio]: CONN_ID.minio,
 };
 
 /** The saved connection behind a handle, and whether it is production —
@@ -354,6 +357,7 @@ function languageOf(handleId: string): Lang {
   if (handleId === HANDLE.redis) return "redis";
   if (handleId === HANDLE.mongo) return "mongo";
   if (handleId === HANDLE.consul) return "consul";
+  if (handleId === HANDLE.minio) return "minio";
   return "sql";
 }
 
@@ -373,6 +377,7 @@ function dialectOf(handleId: string): string {
   if (handleId === HANDLE.redis) return "Redis 7.4.1";
   if (handleId === HANDLE.mongo) return "MongoDB 7.0.14";
   if (handleId === HANDLE.consul) return "Consul 1.20.6";
+  if (handleId === HANDLE.minio) return "MinIO 2026-08-04";
   return "SQL";
 }
 
@@ -420,6 +425,42 @@ export function keyPattern(key: string): string {
   }
   flush();
   return out;
+}
+
+/** Buckets with their settings, and folders by file type (`object_tables`). A
+ *  file's own name is never in it. */
+function minioSnapshot(): SchemaSnapshot {
+  const snap = (name: string, note: string): TableSnap => ({
+    name,
+    comment: null,
+    columns: [],
+    indexes: [],
+    note,
+  });
+  const buckets = minioHandlers.minio_list_buckets!({}) as Bucket[];
+  const seen = new Map<string, { n: number; size: number }>();
+  const tables = buckets.map((b) => {
+    const objects = minioObjects(b.name);
+    for (const o of objects) {
+      const at = o.key.lastIndexOf("/") + 1;
+      const ext = /\.[a-z0-9]{1,8}$/i.exec(o.key.slice(at))?.[0].toLowerCase() ?? "";
+      const name = b.name + "/" + keyPattern(o.key.slice(0, at)) + "*" + ext;
+      const cur = seen.get(name) ?? { n: 0, size: 0 };
+      seen.set(name, { n: cur.n + 1, size: cur.size + o.size });
+    }
+    const facts = [
+      b.access === "public-read" ? "public" : "private",
+      ...(b.versioning === "on" ? ["versioned"] : []),
+      ...(b.lock ? ["object lock"] : []),
+      ...(objects.length ? [] : ["empty"]),
+    ];
+    return snap("bucket " + b.name, facts.join(", "));
+  });
+  for (const [name, { n, size }] of [...seen].sort((a, b) => b[1].n - a[1].n).slice(0, 60)) {
+    const mb = (size / 1_048_576).toFixed(1);
+    tables.push(snap(name, `${n} file${n === 1 ? "" : "s"}, ${mb} MB in the sample`));
+  }
+  return { name: "MinIO", tables };
 }
 
 /** Consul's structure (`consul_tables`): key paths as patterns, services by name. */
@@ -509,6 +550,7 @@ function snapshot(handleId: string, schema: string): SchemaSnapshot {
   const lang = languageOf(handleId);
   if (lang === "redis") return redisSnapshot(schema);
   if (lang === "consul") return consulSnapshot(schema);
+  if (lang === "minio") return minioSnapshot();
   if (lang === "mongo") return mongoSnapshot(handleId, schema);
   return sqlSnapshot(handleId, schema);
 }
@@ -553,14 +595,23 @@ function systemOther(kind: AiKind, lang: Exclude<Lang, "sql">): string {
             "#",
             "Write it as: METHOD /v1/<path>, e.g. GET /v1/kv/<key>, GET /v1/kv/<folder>/?keys,\nGET /v1/health/service/<name>; a write is PUT /v1/kv/<key> <value>. [schema] lists key\npatterns (an id-like segment is *) and service names, never values: put a placeholder\nlike <id> where a real segment is needed and say so in an assume line.",
           ]
-        : [
-            "Redis commands",
-            "redis",
-            "command",
-            "key patterns",
-            "#",
-            "One command per line. [schema] lists key patterns and their types, never values.\nPrefer SCAN with MATCH over KEYS.",
-          ];
+        : lang === "minio"
+          ? [
+              "commands for ByteTable's MinIO console",
+              "text",
+              "command",
+              "buckets and folders",
+              "#",
+              "The console only reads: ls, du, find, stat, versions and share. find takes --name GLOB,\n--larger / --smaller SIZE, --older-than / --newer-than AGE, --sort name|size|age and\n--limit N. [schema] lists buckets, and folders as <bucket>/<folder>/*.<ext>, never a\nfile's own name: put a placeholder like <key> where one is needed.",
+            ]
+          : [
+              "Redis commands",
+              "redis",
+              "command",
+              "key patterns",
+              "#",
+              "One command per line. [schema] lists key patterns and their types, never values.\nPrefer SCAN with MATCH over KEYS.",
+            ];
   if (kind === "ask") {
     return `You write ${what} for ByteTable. Reply with exactly one ${unit} in a \`\`\`${fence} block.\nUse only the ${names} listed under [schema]. ${shape}\nBegin with "${assume} assume:" lines for every interpretation you made. Never write\ndata-modifying ${unit}s unless asked.`;
   }
@@ -688,13 +739,17 @@ export function buildPrompt(kind: AiKind, schema: SchemaSnapshot, c: PromptInput
       ? "collections"
       : c.lang === "redis" || c.lang === "consul"
         ? "key patterns"
-        : "tables";
+        : c.lang === "minio"
+          ? "buckets and folders"
+          : "tables";
   const nounOne =
     c.lang === "mongo"
       ? "collection"
       : c.lang === "redis" || c.lang === "consul"
         ? "key pattern"
-        : "table";
+        : c.lang === "minio"
+          ? "folder"
+          : "table";
   const counted = scope.length === all ? `${all} ${noun}` : `${scope.length} of ${all} ${noun}`;
   push("sec", `[schema] ${schema.name} · ${counted} · metadata only`);
   let cols = 0;
@@ -1103,6 +1158,54 @@ function askConsul(c: ReplyContext): string {
   );
 }
 
+/** A question about files, as the console's `find`, `du` or `ls`. */
+function askMinio(c: ReplyContext): string {
+  const r = c.request.toLowerCase();
+  const fence = (assume: string, cmd: string) =>
+    "```text\n# assume: " + assume + "\n" + cmd + "\n```";
+  const buckets = c.tables.filter((t) => t.name.startsWith("bucket ")).map((t) => t.name.slice(7));
+  const words = r.split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  const bucket =
+    buckets.find((b) => r.includes(b)) ??
+    buckets.find((b) => b.split("-").some((p) => words.some((w) => w.startsWith(p.slice(0, 5))))) ??
+    buckets[0] ??
+    "my-bucket";
+  if (/\b(size|space|biggest folder|how (big|much))\b/.test(r) && !/\bfiles?\b/.test(r)) {
+    return fence(`you meant all of ${bucket}`, `du ${bucket}`);
+  }
+  const options: string[] = [];
+  const said: string[] = [];
+  // "logs" names the bucket here, not a file type.
+  const rest = bucket.split("-").reduce((q, p) => q.replaceAll(p, " "), r);
+  const ext = /\b(csv|json|parquet|pdf|png|jpg|webp|gz|log|mp4|svg|txt)s?\b/.exec(rest)?.[1];
+  if (ext) options.push(`--name "*.${ext}"`);
+  const size = /(\d+(?:\.\d+)?)\s*(kb|mb|gb)/.exec(r);
+  if (size) {
+    options.push(
+      (/\b(under|below|smaller|less)\b/.test(r) ? "--smaller " : "--larger ") +
+        size[1] +
+        size[2]!.toUpperCase(),
+    );
+  }
+  const age = /(\d+)\s*(hour|day|week|month)/.exec(r);
+  if (age) {
+    const days = { hour: 0, day: 1, week: 7, month: 30 }[age[2]!]! * Number(age[1]);
+    options.push(
+      (/\b(older|before|ago)\b/.test(r) ? "--older-than " : "--newer-than ") +
+        (days ? days + "d" : age[1] + "h"),
+    );
+    said.push("age means when the file last changed");
+  }
+  if (/\b(newest|latest|recent)\b/.test(r)) options.push("--sort age", "--limit 20");
+  else if (/\b(large|largest|big|biggest)\b/.test(r) || size)
+    options.push("--sort size", "--limit 20");
+  if (!options.length) return fence(`you meant what is in ${bucket}`, `ls ${bucket}`);
+  return fence(
+    [`you meant the files in ${bucket}`, ...said].join("; "),
+    ["find", bucket, ...options].join(" "),
+  );
+}
+
 function askRedis(c: ReplyContext): string {
   const r = c.request.toLowerCase();
   const patterns = c.tables.map((t) => ({
@@ -1264,6 +1367,18 @@ function explainSql(c: ReplyContext): string {
 
 function explainOther(c: ReplyContext): string {
   const cmd = c.sql.trim().split("\n")[0] ?? "";
+  if (c.lang === "minio") {
+    const what: Record<string, string> = {
+      ls: "lists what is directly in that place",
+      du: "adds up the size of everything under that folder, and of each folder in it",
+      find: "looks at every file under that place and keeps the ones that match",
+      stat: "reads one object's details, metadata and tags",
+      versions: "lists every version of one object",
+      share: "makes a download link that stops working after a while",
+    };
+    const word = cmd.trim().split(/\s+/)[0] ?? "";
+    return `- \`${cmd}\` ${what[word] ?? "is a MinIO console command"}.\n- It only reads. Nothing in the bucket changes.`;
+  }
   if (c.lang === "consul") {
     const m = /^\s*(?:(GET|PUT|POST|DELETE|HEAD)\s+)?(\S+)/i.exec(cmd);
     const method = (m?.[1] ?? "GET").toUpperCase();
@@ -1496,7 +1611,9 @@ export function replyFor(c: ReplyContext): string {
           ? askMongo(c)
           : c.lang === "consul"
             ? askConsul(c)
-            : askSql(c);
+            : c.lang === "minio"
+              ? askMinio(c)
+              : askSql(c);
     case "explain":
       return c.lang === "sql" ? explainSql(c) : explainOther(c);
     case "plan":
@@ -1612,6 +1729,8 @@ function prepare(a: InvokeArgs) {
   }
   if (wantsRows && lang === "consul")
     fail("invalid", "Consul values are never sent to the assistant.");
+  if (wantsRows && lang === "minio")
+    fail("invalid", "File contents are never sent to the assistant.");
   if (wantsRows && lang === "redis")
     fail("invalid", "Redis values are never sent to the assistant.");
 

@@ -12,6 +12,7 @@ use engines::cassandra::CassandraConnector;
 use engines::clickhouse::ClickhouseConnector;
 use engines::consul::ConsulConnector;
 use engines::dynamo::DynamoConnector;
+use engines::minio::MinioConnector;
 use engines::mongo::MongoConnector;
 use engines::mssql::MssqlConnector;
 use engines::mysql::MysqlConnector;
@@ -313,6 +314,17 @@ pub fn run() {
     }
 
     tauri::Builder::default()
+        // Object previews: the page asks this scheme and Rust makes the S3
+        // request, so no remote host has to be allowed in the CSP.
+        .register_asynchronous_uri_scheme_protocol(
+            features::object_store::preview::SCHEME,
+            |ctx, request, responder| {
+                let app = ctx.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    responder.respond(features::object_store::preview::serve(app, request).await);
+                });
+            },
+        )
         // Managed HERE, on the builder, NOT in `setup` — and that is load-
         // bearing. macOS delivers the "open these documents" Apple Event
         // BEFORE the setup hook runs, so a double-clicked database reaches
@@ -465,6 +477,10 @@ pub fn run() {
             // other family by the manager's `get_registry` kind seam. Reached
             // over the Consul HTTP API by the `reqwest`-based adapter.
             registry.register(Engine::Consul, Arc::new(ConsulConnector));
+            // MinIO and other S3-compatible stores: buckets of files. Its
+            // connector returns an `OpenConnection::Object`, kept apart from
+            // every other family by the manager's `get_object_store` seam.
+            registry.register(Engine::Minio, Arc::new(MinioConnector));
             app.manage(ConnectionsState::new(
                 Arc::clone(&repository),
                 registry,
@@ -530,6 +546,9 @@ pub fn run() {
             // memory readout. Managed rather than built per call because CPU
             // usage is a delta and needs the previous sample to exist.
             app.manage(features::app_metrics::commands::AppMetricsState::default());
+
+            // Object storage: running counts, finished counts, transfers.
+            app.manage(features::object_store::commands::ObjectStoreState::default());
 
             // Windows / Linux cold start: the OS launched us WITH the file, so
             // the path is in our own argv. (macOS does not do this — it sends
@@ -861,6 +880,48 @@ pub fn run() {
             features::registry::commands::consul_kv_move,
             features::registry::commands::consul_kv_import,
             features::registry::commands::consul_raw_http,
+            features::object_store::commands::minio_stop,
+            features::object_store::commands::minio_list_buckets,
+            features::object_store::commands::minio_bucket_names,
+            features::object_store::commands::minio_server_usage,
+            features::object_store::commands::minio_list,
+            features::object_store::commands::minio_head,
+            features::object_store::commands::minio_versions,
+            features::object_store::commands::minio_existing,
+            features::object_store::commands::minio_read_text,
+            features::object_store::commands::minio_summary,
+            features::object_store::commands::minio_bucket_stat,
+            features::object_store::commands::minio_count_older,
+            features::object_store::commands::minio_find,
+            features::object_store::commands::minio_presign,
+            features::object_store::commands::minio_bucket_settings,
+            features::object_store::commands::minio_new_folder,
+            features::object_store::commands::minio_relocate,
+            features::object_store::commands::minio_delete,
+            features::object_store::commands::minio_delete_folder,
+            features::object_store::commands::minio_undelete,
+            features::object_store::commands::minio_make_current,
+            features::object_store::commands::minio_remove_version,
+            features::object_store::commands::minio_set_metadata,
+            features::object_store::commands::minio_set_tags,
+            features::object_store::commands::minio_create_bucket,
+            features::object_store::commands::minio_empty_bucket,
+            features::object_store::commands::minio_set_public,
+            features::object_store::commands::minio_set_versioning,
+            features::object_store::commands::minio_add_rule,
+            features::object_store::commands::minio_remove_rule,
+            features::object_store::commands::minio_set_bucket_tags,
+            features::object_store::commands::minio_set_quota,
+            features::object_store::commands::minio_clear_uploads,
+            features::object_store::commands::minio_local_files,
+            features::object_store::commands::minio_upload,
+            features::object_store::commands::minio_download,
+            features::object_store::commands::minio_transfers_watch,
+            features::object_store::commands::minio_transfer_pause,
+            features::object_store::commands::minio_transfer_resume,
+            features::object_store::commands::minio_transfer_cancel,
+            features::object_store::commands::minio_transfers_clear,
+            features::object_store::commands::minio_transfers_stop,
             features::generate::commands::generate_preview,
             features::generate::commands::generate_run,
             features::generate::commands::generate_cancel,

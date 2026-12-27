@@ -57,6 +57,9 @@ export function shellLabel(engine: Engine): string {
     // Consul's console speaks its HTTP API as well.
     case "consul":
       return "http";
+    // MinIO's console is ByteTable's own, a few read-only commands.
+    case "minio":
+      return "minio";
     case "postgres":
     default:
       return "psql";

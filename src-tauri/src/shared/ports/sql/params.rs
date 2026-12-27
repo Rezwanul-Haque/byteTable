@@ -71,6 +71,14 @@ pub enum Engine {
     /// apart from every other family. Reached with `reqwest` in
     /// [`crate::engines::consul`].
     Consul,
+    /// MinIO — object storage: buckets of files, each under a key, reached over
+    /// the S3 API (default 9000). No tables, no SQL, no user/password: an access
+    /// key and a secret key sign each request. The same adapter serves any
+    /// S3-compatible store. It implements its own port family in
+    /// [`crate::shared::object_store`]; the [`OpenConnection`] kind seam keeps it
+    /// apart from every other family. Reached with `aws-sdk-s3` in
+    /// [`crate::engines::minio`].
+    Minio,
 }
 
 impl Engine {
@@ -88,6 +96,7 @@ impl Engine {
             Self::Clickhouse => "ClickHouse",
             Self::Typesense => "Typesense",
             Self::Consul => "Consul",
+            Self::Minio => "MinIO",
         }
     }
 }
@@ -446,6 +455,29 @@ pub enum ConnectionParams {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ssh: Option<SshConfig>,
     },
+    /// MinIO, or any S3-compatible store — reached over the S3 API (default
+    /// port 9000).
+    ///
+    /// No database, user, password or `tls_mode`: the [`Protocol`] scheme is the
+    /// whole transport choice. `access_key` is an identifier, not a secret, and
+    /// lives here; the **secret key** lives in the OS keychain (account `{id}`).
+    /// `region` only signs requests (empty means `us-east-1`). `path_style`
+    /// puts the bucket after the host (`host:9000/bucket/key`), which is what a
+    /// MinIO without a domain needs; off puts it in front (`bucket.host/key`).
+    /// `ca_cert` is a path to a PEM file, for https with a private CA.
+    Minio {
+        protocol: Protocol,
+        host: String,
+        port: u16,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        region: Option<String>,
+        access_key: String,
+        path_style: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ca_cert: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ssh: Option<SshConfig>,
+    },
 }
 
 impl ConnectionParams {
@@ -463,6 +495,7 @@ impl ConnectionParams {
             Self::Clickhouse { .. } => Engine::Clickhouse,
             Self::Typesense { .. } => Engine::Typesense,
             Self::Consul { .. } => Engine::Consul,
+            Self::Minio { .. } => Engine::Minio,
         }
     }
 
@@ -480,6 +513,7 @@ impl ConnectionParams {
             | Self::Clickhouse { ssh, .. }
             | Self::Typesense { ssh, .. }
             | Self::Consul { ssh, .. }
+            | Self::Minio { ssh, .. }
             | Self::Redis { ssh, .. } => ssh.as_ref(),
         }
     }
@@ -492,6 +526,7 @@ impl ConnectionParams {
     /// `X-TYPESENSE-API-KEY` is the secret and rides the same keychain slot a
     /// database password would. So does Consul: its optional ACL token is the
     /// secret (a connection saved without one simply finds the slot empty).
+    /// MinIO's secret key is one too.
     pub fn uses_password(&self) -> bool {
         match self {
             Self::Sqlite { .. } => false,
@@ -846,6 +881,45 @@ impl<'de> Deserialize<'de> for ConnectionParams {
                     host,
                     port,
                     datacenter: opt_str("datacenter"),
+                    ca_cert: opt_str("caCert"),
+                    ssh,
+                })
+            }
+            "minio" => {
+                // MinIO carries a `protocol` scheme, an `accessKey` (an
+                // identifier; the secret key is a keychain secret), an optional
+                // signing `region`, an optional `caCert` path and an optional
+                // SSH tunnel. `pathStyle` defaults to true, the port to 9000.
+                let opt_str = |k: &str| {
+                    value
+                        .get(k)
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string)
+                };
+                let protocol = match value.get("protocol") {
+                    Some(p) => Protocol::deserialize(p.clone()).map_err(D::Error::custom)?,
+                    None => Protocol::default(),
+                };
+                let ssh = match value.get("ssh") {
+                    Some(serde_json::Value::Null) | None => None,
+                    Some(s) => Some(SshConfig::deserialize(s.clone()).map_err(D::Error::custom)?),
+                };
+                Ok(ConnectionParams::Minio {
+                    protocol,
+                    host: opt_str("host").unwrap_or_else(|| "localhost".to_string()),
+                    port: value
+                        .get("port")
+                        .and_then(serde_json::Value::as_u64)
+                        .and_then(|p| u16::try_from(p).ok())
+                        .unwrap_or(9000),
+                    region: opt_str("region"),
+                    access_key: opt_str("accessKey").unwrap_or_default(),
+                    path_style: value
+                        .get("pathStyle")
+                        .and_then(serde_json::Value::as_bool)
+                        .unwrap_or(true),
                     ca_cert: opt_str("caCert"),
                     ssh,
                 })

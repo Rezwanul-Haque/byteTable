@@ -37,6 +37,7 @@ const RECOGNISED = [
   "cassandra://",
   "http:// (Typesense)",
   "http://…:8500 (Consul)",
+  "http://…:9000 (MinIO)",
   "sqlite://",
   "jdbc:…",
   "Server=…;",
@@ -203,12 +204,17 @@ function mapRows(parsed: ImportedConnection, t: ReturnType<typeof useT>): MapRow
   if (parsed.port) rows.push([t("conn.row.port"), parsed.port]);
   if (parsed.db) rows.push([dbLabel, parsed.db]);
   if (parsed.file) rows.push([t("conn.row.file"), parsed.file]);
-  if (parsed.user) rows.push([t("conn.row.user"), parsed.user]);
-  if (parsed.password) rows.push([t("conn.row.password"), MASK, "secret"]);
+  const isMinio = parsed.engine === "minio";
+  if (parsed.user) {
+    rows.push([t(isMinio ? "conn.row.accessKey" : "conn.row.user"), parsed.user]);
+  }
+  if (parsed.password) {
+    rows.push([t(isMinio ? "conn.row.secretKey" : "conn.row.password"), MASK, "secret"]);
+  }
   if (parsed.apiKey) rows.push([t("conn.row.apiKey"), MASK, "secret"]);
   if (parsed.tls) {
     rows.push(
-      parsed.engine === "typesense" || parsed.engine === "consul"
+      parsed.engine === "typesense" || parsed.engine === "consul" || parsed.engine === "minio"
         ? [t("conn.row.protocol"), parsed.scheme]
         : [t("conn.row.tls"), parsed.tls],
     );

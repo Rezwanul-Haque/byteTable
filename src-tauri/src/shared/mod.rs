@@ -13,4 +13,6 @@ pub mod sql_lex;
 // physical only).
 mod ports;
 pub use ports::sql as engine;
-pub use ports::{document, keyvalue, mongo, privileges, process, registry, search, widecolumn};
+pub use ports::{
+    document, keyvalue, mongo, object_store, privileges, process, registry, search, widecolumn,
+};

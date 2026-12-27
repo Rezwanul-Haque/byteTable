@@ -108,6 +108,8 @@ const TYPES_BY_ENGINE: Record<Engine, string[]> = {
   typesense: [],
   // Consul has no tables; this modal never opens for it.
   consul: [],
+  // MinIO: a bucket holds files, not tables.
+  minio: [],
 };
 
 /** The type a fresh column row defaults to per engine (the second-ish text type

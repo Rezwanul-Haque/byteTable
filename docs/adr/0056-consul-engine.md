@@ -57,6 +57,11 @@ Keys are not shared between datacenters; every call takes an optional `?dc=`.
   folder counts and name search are derived from that list (`kv.ts`). Opening a folder reads the
   values of the keys in that folder only, eight at a time. Value search is one recursive read,
   capped at 5,000 keys and 500 matches, and says when it was capped.
+- **A folder is a list or columns.** The list is the default and shows values. Columns, one per
+  folder level with the open key beside them, are drawn from the key names and read no value; the
+  sidebar then holds the top level only, and the first column is the folder picked there. The
+  parts are shared with MinIO (`src/features/browse/shared/components/ColumnBrowser.tsx`). There is
+  no map: Consul gives no sizes with its key names, so one would have to read every value.
 - **The editor is CodeMirror with the slice's own rules.** `components/CkvCode.tsx` is given a
   fold service and stream tokenizers built from `kvText.ts`: JSON and HCL fold on brackets, YAML
   on indentation. JSON is checked by `JSON.parse`, and on failure a small scanner finds the line,

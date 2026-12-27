@@ -72,6 +72,8 @@ export type UndoMaxRows = (typeof UNDO_MAX_ROWS)[number];
 
 export type ObjectLayout = "list" | "columns" | "map";
 
+export type KvLayout = "list" | "columns";
+
 export interface Settings {
   theme: ThemeId;
   accent: Accent;
@@ -90,6 +92,8 @@ export interface Settings {
   confirmRisky: boolean;
   /** How a MinIO bucket is laid out. Set from the browser's own switch. */
   objectLayout: ObjectLayout;
+  /** How a Consul key-value folder is laid out. Set from its own switch. */
+  kvLayout: KvLayout;
   defaultLimit: DefaultLimit;
   /**
    * How many statements a workspace's run history keeps (newest-first, deduped
@@ -231,6 +235,7 @@ export const DEFAULTS: Settings = {
   confirmProd: true,
   confirmRisky: true,
   objectLayout: "columns",
+  kvLayout: "list",
   defaultLimit: 300,
   sqlHistoryMax: 30,
   editorKeymap: "default",

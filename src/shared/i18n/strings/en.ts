@@ -5868,6 +5868,15 @@ export const en = {
   "consul.kv.tree.empty": "No keys yet",
 
   // Key-value: the folder view
+  "consul.kv.layout": "Layout",
+  "consul.kv.layout.list": "List",
+  "consul.kv.layout.columns": "Columns",
+  "consul.kv.layout.listHint": "A table of keys with their values",
+  "consul.kv.layout.columnsHint": "One column per folder level",
+  "consul.kv.cols.empty": "Empty",
+  "consul.kv.cols.pick": "Pick a key to open it here.",
+  "consul.kv.cols.pickTop": "Pick a folder or a key in the sidebar.",
+  "consul.kv.cols.deleteFolder": "Delete folder",
   "consul.kv.bar.folder": "Folder",
   "consul.kv.bar.top": "Top of the store",
   "consul.kv.bar.copyPath": "Copy this folder's path",

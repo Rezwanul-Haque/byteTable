@@ -1388,6 +1388,26 @@
 .ckv-empty.small {
   padding: 26px 16px;
 }
+.ckv-folder {
+  align-self: center;
+}
+.ckv-folder b {
+  font-family: var(--mono);
+  word-break: break-all;
+}
+.ckv-folder-acts {
+  display: flex;
+  gap: 8px;
+}
+/* The open key beside the columns: its own layout follows its own width. */
+.ckv .colb-side {
+  flex-basis: 480px;
+  min-width: min(480px, 100%);
+  container-type: inline-size;
+}
+.ckv .colb-side > * {
+  min-width: 0;
+}
 .ckv-foot {
   display: flex;
   align-items: center;
@@ -1784,6 +1804,13 @@
   align-items: center;
   gap: 8px;
 }
+.ckv-ed-name {
+  min-width: 0;
+}
+.ckv-edv-h h3 .cs-kv-kind {
+  flex: none;
+  word-break: normal;
+}
 .ckv-dot {
   width: 8px;
   height: 8px;
@@ -1887,6 +1914,85 @@
   }
   .ckv-lang > span {
     display: none;
+  }
+}
+.ckv-cmd-short {
+  display: none;
+}
+/* Beside the columns the folder is already in view, so there is no way back to
+   it here. */
+.colb:has(> .colb-col) .ckv-back {
+  display: none;
+}
+/* A narrow editor. The name and what is done with the key share the first line;
+   facts about the value and how it is shown share the second. */
+@container (max-width: 640px) {
+  .ckv-edv-h {
+    gap: 6px 4px;
+  }
+  .ckv-edv-h .ckv-ed-t {
+    display: contents;
+  }
+  .ckv-edv-h h3 {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .ckv-edv-h::after {
+    content: "";
+    order: 1;
+    flex: 0 0 100%;
+    margin-top: -6px;
+  }
+  .ckv-edv-h .ckv-facts {
+    order: 2;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .ckv-edv-h .ckv-lang,
+  .ckv-edv-h .ckv-foldbtns,
+  .ckv-edv-h .ckv-format {
+    order: 3;
+  }
+  .ckv-compare > span:not(.msym) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ckv-edv-h .ckv-compare {
+    padding-inline: 9px;
+  }
+  .ckv-edv-foot .cs-kv-cmd {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-inline-end: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ckv-cmd-full {
+    display: none;
+  }
+  .ckv-cmd-short {
+    display: inline;
+  }
+  .ckv-edv-foot .ckv-edv-note {
+    display: none;
+  }
+  /* An error or the matches found can be long: a line of their own. */
+  .ckv-edv-foot .ckv-bad,
+  .ckv-edv-foot .ckv-find {
+    flex: 1 0 100%;
+  }
+  .ckv-edv-foot:not(:has(.ckv-bad, .ckv-find)) {
+    flex-wrap: nowrap;
+  }
+  .ckv-edv-foot .ckv-ok {
+    white-space: nowrap;
   }
 }
 /* compare this value with another one */
@@ -2450,7 +2556,8 @@
   flex: 1 1 0;
 }
 .ckv-bar .ckv-search {
-  flex: 0 1 420px;
+  /* What the folder names and the buttons leave over. */
+  flex: 0 1 clamp(240px, 100cqw - 740px, 420px);
 }
 .ckv-bar-tools {
   flex: 1 1 0;

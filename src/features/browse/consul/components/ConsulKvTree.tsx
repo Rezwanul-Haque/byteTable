@@ -6,17 +6,9 @@ import { useMemo, useState } from "react";
 
 import { useT } from "../../../../shared/i18n/useT";
 import { Icon } from "../../../../shared/ui/Icon";
+import { useSettingsStore } from "../../../settings/state";
 import type { KvEntry } from "../api";
-import {
-  dirOf,
-  foldersAbove,
-  isSecret,
-  KIND_ICON,
-  kvTree,
-  leafOf,
-  valueKind,
-  type TreeNode,
-} from "../kv";
+import { dirOf, foldersAbove, keyIcon, kvTree, leafOf, type TreeNode } from "../kv";
 
 /** How many keys one folder lists in the tree before "show more". A folder
  *  can hold thousands; the folder view is the place to read those. */
@@ -41,6 +33,9 @@ export function ConsulKvTree({
   const t = useT();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [more, setMore] = useState<ReadonlyMap<string, number>>(new Map());
+  // In the columns layout the folders open as columns, so the tree is the level
+  // before the first one and does not unfold. A filter still shows every match.
+  const flat = useSettingsStore((s) => s.settings.kvLayout) === "columns" && !filter.trim();
   const tree = useMemo(() => kvTree(keys, filter), [keys, filter]);
 
   // Keep the folders above the open folder and the open key expanded. Adjusted
@@ -65,16 +60,8 @@ export function ConsulKvTree({
       return next;
     });
 
-  const leafIcon = (key: string): { name: string; lock: boolean } => {
-    const entry = values.get(key);
-    if (entry && (entry.session || entry.lockIndex > 0)) return { name: "lock", lock: true };
-    if (isSecret(key)) return { name: "key", lock: false };
-    if (!entry || entry.binary) return { name: "notes", lock: false };
-    return { name: KIND_ICON[valueKind(entry.value)], lock: false };
-  };
-
   const renderLeaf = (key: string, depth: number) => {
-    const icon = leafIcon(key);
+    const icon = keyIcon(key, values.get(key));
     return (
       <div
         key={key}
@@ -83,7 +70,7 @@ export function ConsulKvTree({
         aria-selected={sel === key}
         aria-level={depth + 1}
         className={"ckv-t-row leaf" + (sel === key ? " cur" : "")}
-        style={{ paddingLeft: depth * 12 + 22 }}
+        style={{ paddingLeft: flat ? 8 : depth * 12 + 22 }}
       >
         <button className="ckv-t-main" onClick={() => onNav(dirOf(key), key)} title={key}>
           <Icon
@@ -99,36 +86,40 @@ export function ConsulKvTree({
 
   const renderDir = (node: TreeNode, depth: number) => {
     // While filtering, every folder that still has a match is shown open.
-    const isOpen = open.has(node.path) || !!filter.trim();
+    const isOpen = !flat && (open.has(node.path) || !!filter.trim());
+    const cur = flat ? !!path?.startsWith(node.path) : path === node.path && !sel;
     const limit = more.get(node.path) ?? LEAF_PAGE;
     return (
       <div key={node.path} role="none">
         <div
           role="treeitem"
           aria-label={t("consul.kv.tree.folder", { name: node.name, count: node.keys })}
-          aria-expanded={isOpen}
-          aria-selected={path === node.path && !sel}
+          aria-expanded={flat ? undefined : isOpen}
+          aria-selected={cur}
           aria-level={depth + 1}
-          className={"ckv-t-row dir" + (path === node.path && !sel ? " cur" : "")}
-          style={{ paddingLeft: depth * 12 + 4 }}
+          className={"ckv-t-row dir" + (cur ? " cur" : "")}
+          style={{ paddingLeft: flat ? 8 : depth * 12 + 4 }}
         >
-          <button
-            className="ckv-t-tw"
-            onClick={() => toggle(node.path)}
-            aria-label={t(isOpen ? "consul.kv.tree.collapse" : "consul.kv.tree.expand", {
-              name: node.name,
-            })}
-            tabIndex={-1}
-          >
-            <Icon name={isOpen ? "expand_more" : "chevron_right"} size={14} />
-          </button>
+          {flat ? null : (
+            <button
+              className="ckv-t-tw"
+              onClick={() => toggle(node.path)}
+              aria-label={t(isOpen ? "consul.kv.tree.collapse" : "consul.kv.tree.expand", {
+                name: node.name,
+              })}
+              tabIndex={-1}
+            >
+              <Icon name={isOpen ? "expand_more" : "chevron_right"} size={14} />
+            </button>
+          )}
           <button
             className="ckv-t-main"
             onClick={() => {
-              if (!isOpen) toggle(node.path);
+              if (!isOpen && !flat) toggle(node.path);
               onNav(node.path, null);
             }}
             onKeyDown={(e) => {
+              if (flat) return;
               if (e.key === "ArrowRight" && !isOpen) toggle(node.path);
               if (e.key === "ArrowLeft" && isOpen) toggle(node.path);
             }}

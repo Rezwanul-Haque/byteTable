@@ -146,7 +146,7 @@ export function MnSeg<V extends string | number>({
 }: {
   label: string;
   value: V | null;
-  options: { value: V; label: string; icon?: string; title?: string; disabled?: boolean }[];
+  options: { value: V; label: string; title?: string; disabled?: boolean }[];
   onPick: (value: V) => void;
   className?: string;
 }) {
@@ -158,13 +158,11 @@ export function MnSeg<V extends string | number>({
           type="button"
           className={"set-seg-btn" + (value === o.value ? " active" : "")}
           aria-pressed={value === o.value}
-          // An icon stands alone; its name is here and its hint in the tooltip.
-          aria-label={o.icon ? o.label : undefined}
           title={o.title}
           disabled={o.disabled}
           onClick={() => value !== o.value && onPick(o.value)}
         >
-          {o.icon ? <Icon name={o.icon} size={15} /> : o.label}
+          {o.label}
         </button>
       ))}
     </div>

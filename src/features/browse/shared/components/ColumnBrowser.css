@@ -1,0 +1,125 @@
+.colb {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.colb-col {
+  flex: none;
+  width: 250px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 5px 10px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+.colb-h {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 -5px 4px;
+  padding: 8px 12px 7px;
+  background: inherit;
+  border-bottom: 1px solid var(--border);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.colb-col .colb-h {
+  background: var(--bg0);
+}
+.colb-h span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.colb-h em {
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.colb-i {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  min-height: 30px;
+  padding: 0 5px 0 8px;
+  border-radius: 7px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  text-align: left;
+}
+.colb-rows {
+  position: relative;
+  /* The full height: shrunk to fit, the column cannot be scrolled to its end. */
+  flex: none;
+}
+.colb-rows > .colb-i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 30px;
+}
+.colb-i:hover {
+  background: var(--bg2);
+}
+.colb-i > .msym {
+  flex: none;
+  color: var(--text-dim);
+}
+.colb-i > span:not(.msym) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.colb-i em {
+  font-style: normal;
+  font-family: var(--ui);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.colb-i.on {
+  background: color-mix(in oklab, var(--accent) 15%, transparent);
+}
+.colb-i.sel {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.colb-i.sel em,
+.colb-i.sel > .msym {
+  color: var(--on-accent);
+}
+.colb-i.gone > span:not(.msym) {
+  text-decoration: line-through;
+  color: var(--text-dim);
+}
+.colb-none {
+  padding: 14px 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.colb-side {
+  flex: 1 0 360px;
+  min-width: 360px;
+  display: flex;
+}
+.colb-side > * {
+  flex: 1;
+  border-left: none;
+}

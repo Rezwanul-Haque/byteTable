@@ -334,6 +334,8 @@ export function CkvEditor({
   const request = dirty
     ? "PUT /v1/kv/" + key + query(cas ? "cas=" + base : "", dcQuery)
     : "GET /v1/kv/" + key + query(dcQuery);
+  // Beside the columns there is room for the key's own name only.
+  const shortRequest = dirOf(key) ? request.replace("/v1/kv/" + dirOf(key), "…/") : request;
   const isLock = !!live.session || live.lockIndex > 0;
 
   return (
@@ -349,10 +351,7 @@ export function CkvEditor({
         </button>
         <div className="ckv-ed-t">
           <h3>
-            {leafOf(key)}
-            {dirty ? <span className="ckv-dot" title={t("consul.kv.ed.notWritten")} /> : null}
-          </h3>
-          <div className="ckv-facts">
+            <span className="ckv-ed-name">{leafOf(key)}</span>
             <span className={"cs-kv-kind k-" + nowKind}>
               {secret
                 ? t("consul.kv.kind.secret")
@@ -360,6 +359,9 @@ export function CkvEditor({
                   ? t("consul.kv.kind.binary")
                   : t(KIND_LABEL[nowKind])}
             </span>
+            {dirty ? <span className="ckv-dot" title={t("consul.kv.ed.notWritten")} /> : null}
+          </h3>
+          <div className="ckv-facts">
             {canRead ? <span>{t("consul.kv.ed.lines", { count: lineCount })}</span> : null}
             <span title={t("consul.kv.ed.sizeTitle")} className={tooBig ? "bad" : ""}>
               {fmtBytes(canRead ? size : live.size)}
@@ -413,6 +415,7 @@ export function CkvEditor({
         {canEdit && lang === "json" && !comparing ? (
           // Icon only, with the SQL tab's format icon; the tooltip names it.
           <IconBtn
+            className="ckv-format"
             icon="auto_fix_high"
             size={16}
             disabled={!check.ok}
@@ -423,16 +426,18 @@ export function CkvEditor({
         {canRead ? (
           <Btn
             small
+            className="ckv-compare"
             variant={comparing ? "filled" : "tonal"}
             icon="compare_arrows"
             aria-pressed={comparing}
             onClick={() => setComparing(!comparing)}
             title={t("consul.kv.ed.compareTitle")}
           >
-            {t("consul.kv.ed.compare")}
+            <span>{t("consul.kv.ed.compare")}</span>
           </Btn>
         ) : null}
         <IconBtn
+          className="ckv-copy"
           icon="content_copy"
           size={16}
           title={t("consul.kv.ed.copyKey")}
@@ -784,7 +789,10 @@ export function CkvEditor({
               <Icon name="error" size={14} /> {t("consul.kv.ed.tooBig", { size: fmtBytes(size) })}
             </span>
           ) : null}
-          <code className="cs-kv-cmd">{request}</code>
+          <code className="cs-kv-cmd" title={request}>
+            <span className="ckv-cmd-full">{request}</span>
+            <span className="ckv-cmd-short">{shortRequest}</span>
+          </code>
           {/* Takes the free space and gives it up first: the note shortens to an
               ellipsis (full text on hover) so Save never wraps to a line of its own. */}
           {!dirty && !find.trim() ? (

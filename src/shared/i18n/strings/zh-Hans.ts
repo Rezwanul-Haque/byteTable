@@ -5555,6 +5555,15 @@ export const zhHans: StringTable = {
   "consul.kv.tree.empty": "还没有键",
 
   // 键值：文件夹视图
+  "consul.kv.layout": "布局",
+  "consul.kv.layout.list": "列表",
+  "consul.kv.layout.columns": "分栏",
+  "consul.kv.layout.listHint": "显示键及其值的表格",
+  "consul.kv.layout.columnsHint": "每个文件夹层级一栏",
+  "consul.kv.cols.empty": "空",
+  "consul.kv.cols.pick": "选择一个键即可在此打开。",
+  "consul.kv.cols.pickTop": "在侧边栏中选择一个文件夹或键。",
+  "consul.kv.cols.deleteFolder": "删除文件夹",
   "consul.kv.bar.folder": "文件夹",
   "consul.kv.bar.top": "存储的顶层",
   "consul.kv.bar.copyPath": "复制此文件夹的路径",

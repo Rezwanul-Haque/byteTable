@@ -13,6 +13,9 @@ import { Btn } from "../../../../shared/ui/Btn";
 import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
 import { useToast } from "../../../../shared/ui/toastContext";
+import { useSettingsStore } from "../../../settings/state";
+import { ColumnBrowser } from "../../shared/components/ColumnBrowser";
+import { LayoutSwitch } from "../../shared/components/LayoutSwitch";
 import { consulKvGet, consulKvSearch, type KvEntry, type SearchResult } from "../api";
 import type { KvData } from "../hooks/useKvData";
 import {
@@ -28,6 +31,7 @@ import {
   valueKind,
 } from "../kv";
 import { CkvValue } from "./CkvBits";
+import { CkvColumns, CkvFolderPanel } from "./CkvColumns";
 import {
   CkvDelete,
   CkvExport,
@@ -123,6 +127,10 @@ export function ConsulKvTab({
   // and value in the datacenter and lists the results. With a key open it
   // finds inside that key, and the editor stays where it is.
   const searching = !!q.trim() && !sel;
+  const layout = useSettingsStore((s) => s.settings.kvLayout);
+  const setSetting = useSettingsStore((s) => s.setSetting);
+  // Search results are always a list, and so is a failed or unfinished read.
+  const columns = layout === "columns" && !searching && !kv.error && kv.keys !== null;
 
   // -- the open key ----------------------------------------------------------
   const [openNonce, setOpenNonce] = useState(0);
@@ -158,10 +166,10 @@ export function ConsulKvTab({
   const list = useMemo(() => kvList(keys, path), [keys, path]);
   const shownLeaves = list.leaves.slice(0, ROW_CAP);
   useEffect(() => {
-    if (!sel && !searching) kv.ensureValues(shownLeaves);
+    if (!sel && !searching && !columns) kv.ensureValues(shownLeaves);
     // `shownLeaves` is derived from `list`; `kv.values` changing must not re-ask.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, sel, searching, kv.ensureValues]);
+  }, [list, sel, searching, columns, kv.ensureValues]);
 
   // -- search ----------------------------------------------------------------
   // Names are matched here, from the list already in memory. Values are
@@ -305,9 +313,63 @@ export function ConsulKvTab({
     );
   };
 
+  const under = list.leaves.length + list.dirs.reduce((n, d) => n + d.keys, 0);
   const hidden = searching
     ? hits.length - shownHits.length
     : list.leaves.length - shownLeaves.length;
+
+  const openKey = !sel ? (
+    <CkvFolderPanel
+      path={path}
+      top={dcName}
+      keys={under}
+      canWrite={canWrite}
+      onNew={() => setAsk({ kind: "new" })}
+      onDelete={() =>
+        setAsk({ kind: "delete", key: path, recurse: true, count: under, session: null })
+      }
+    />
+  ) : open.state === "ready" && open.entry.key === sel ? (
+    <CkvEditor
+      key={sel}
+      ctx={ctx}
+      entry={open.entry}
+      find={q}
+      findStep={findStep}
+      onFindStep={(by) => setFindStep((n) => n + by)}
+      onFindEverywhere={() => onNav(path, null)}
+      datacenters={datacenters}
+      baseUrl={baseUrl}
+      readOnlyReason={readOnlyReason}
+      onChanged={() => void kv.refresh()}
+      onDirty={onDirty}
+      onClose={() => onNav(path, null)}
+      onAsk={editorAsk}
+      onOpenSessions={onOpenSessions}
+    />
+  ) : open.state === "missing" ? (
+    <div className="ckv-empty">
+      <Icon name="key_off" size={26} />
+      <b>{t("consul.kv.open.missing")}</b>
+      <span>{t("consul.kv.open.missingHint", { key: sel })}</span>
+      <Btn variant="tonal" onClick={() => onNav(path, null)}>
+        {t("consul.kv.open.backToFolder")}
+      </Btn>
+    </div>
+  ) : open.state === "error" ? (
+    <div className="ckv-empty">
+      <Icon name="error" size={26} style={{ color: "var(--danger)" }} />
+      <b>{t("consul.kv.open.failed")}</b>
+      <span>{open.message}</span>
+      <Btn variant="tonal" onClick={() => setOpenNonce((n) => n + 1)}>
+        {t("consul.kv.retry")}
+      </Btn>
+    </div>
+  ) : (
+    <div className="ckv-empty">
+      <span>{t("consul.kv.loading")}</span>
+    </div>
+  );
 
   return (
     <div className="cs-pane ckv" data-screen-label={"Consul key-value: " + dcName}>
@@ -324,14 +386,15 @@ export function ConsulKvTab({
             <span key={i} style={{ display: "contents" }}>
               <Icon name="chevron_right" size={14} />
               <button
-                className={i === crumbs.length - 1 && !editing ? "cur" : ""}
+                className={i === crumbs.length - 1 && (!editing || columns) ? "cur" : ""}
                 onClick={() => onNav(crumbs.slice(0, i + 1).join("/") + "/", null)}
               >
                 {c}
               </button>
             </span>
           ))}
-          {editing && sel ? (
+          {/* In columns the open key is named beside this already. */}
+          {editing && sel && !columns ? (
             <>
               <Icon name="chevron_right" size={14} />
               <span className="ckv-crumb-key">{leafOf(sel)}</span>
@@ -383,6 +446,25 @@ export function ConsulKvTab({
           ) : null}
         </label>
         <div className="ckv-bar-tools">
+          <LayoutSwitch
+            label={t("consul.kv.layout")}
+            value={layout}
+            onChange={(v) => setSetting("kvLayout", v)}
+            options={[
+              {
+                value: "list",
+                label: t("consul.kv.layout.list"),
+                icon: "view_list",
+                title: t("consul.kv.layout.listHint"),
+              },
+              {
+                value: "columns",
+                label: t("consul.kv.layout.columns"),
+                icon: "view_column",
+                title: t("consul.kv.layout.columnsHint"),
+              },
+            ]}
+          />
           <IconBtn
             icon="upload"
             size={17}
@@ -422,48 +504,25 @@ export function ConsulKvTab({
         </div>
       ) : null}
 
-      {editing && sel ? (
-        open.state === "ready" && open.entry.key === sel ? (
-          <CkvEditor
-            key={sel}
-            ctx={ctx}
-            entry={open.entry}
-            find={q}
-            findStep={findStep}
-            onFindStep={(by) => setFindStep((n) => n + by)}
-            onFindEverywhere={() => onNav(path, null)}
-            datacenters={datacenters}
-            baseUrl={baseUrl}
-            readOnlyReason={readOnlyReason}
-            onChanged={() => void kv.refresh()}
-            onDirty={onDirty}
-            onClose={() => onNav(path, null)}
-            onAsk={editorAsk}
-            onOpenSessions={onOpenSessions}
-          />
-        ) : open.state === "missing" ? (
-          <div className="ckv-empty">
-            <Icon name="key_off" size={26} />
-            <b>{t("consul.kv.open.missing")}</b>
-            <span>{t("consul.kv.open.missingHint", { key: sel })}</span>
-            <Btn variant="tonal" onClick={() => onNav(path, null)}>
-              {t("consul.kv.open.backToFolder")}
-            </Btn>
-          </div>
-        ) : open.state === "error" ? (
-          <div className="ckv-empty">
-            <Icon name="error" size={26} style={{ color: "var(--danger)" }} />
-            <b>{t("consul.kv.open.failed")}</b>
-            <span>{open.message}</span>
-            <Btn variant="tonal" onClick={() => setOpenNonce((n) => n + 1)}>
-              {t("consul.kv.retry")}
-            </Btn>
-          </div>
-        ) : (
-          <div className="ckv-empty">
-            <span>{t("consul.kv.loading")}</span>
-          </div>
-        )
+      {editing || columns ? (
+        // The open key is in the same place in both layouts, so switching
+        // between them keeps an unsaved edit.
+        <ColumnBrowser
+          at={(columns ? "columns " : "list ") + path + " " + (sel ?? "")}
+          columns={
+            columns ? (
+              <CkvColumns
+                keys={keys}
+                values={kv.values}
+                path={path}
+                sel={sel}
+                top={dcName}
+                onNav={onNav}
+              />
+            ) : null
+          }
+          side={openKey}
+        />
       ) : (
         <div className="ckv-split">
           <div

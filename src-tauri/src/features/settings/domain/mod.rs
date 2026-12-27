@@ -66,6 +66,15 @@ pub enum ObjectLayout {
     Map,
 }
 
+/// How a Consul key-value folder is laid out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KvLayout {
+    #[default]
+    List,
+    Columns,
+}
+
 /// Vertical density of the data grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -437,6 +446,9 @@ pub struct Settings {
     /// How a MinIO bucket is laid out. Set from the browser's own switch.
     #[serde(default)]
     pub object_layout: ObjectLayout,
+    /// How a Consul key-value folder is laid out. Set from its own switch.
+    #[serde(default)]
+    pub kv_layout: KvLayout,
     /// Rows fetched before paging — 100, 300, or 1000 in the UI.
     #[serde(default = "default_default_limit")]
     pub default_limit: u32,
@@ -527,6 +539,7 @@ impl Default for Settings {
             confirm_prod: true,
             confirm_risky: true,
             object_layout: ObjectLayout::default(),
+            kv_layout: KvLayout::default(),
             default_limit: default_default_limit(),
             editor_keymap: default_editor_keymap(),
             restore_tabs: true,
@@ -644,6 +657,7 @@ mod tests {
             confirm_prod: false,
             confirm_risky: false,
             object_layout: ObjectLayout::Map,
+            kv_layout: KvLayout::Columns,
             default_limit: 1000,
             editor_keymap: EditorKeymap::Vim,
             restore_tabs: false,

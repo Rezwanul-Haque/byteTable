@@ -11,6 +11,7 @@
 // decides what is written to disk and to Consul. Keep them in step.
 
 import type { StringKey } from "../../../shared/i18n";
+import type { KvEntry } from "./api";
 
 /** Consul refuses a value larger than 512 KB. */
 export const KV_LIMIT = 512 * 1024;
@@ -86,6 +87,15 @@ export const KIND_LABEL: Record<ValueKind, StringKey> = {
 };
 
 /** Text and multi-line text are the same kind for the "kind changed" warning. */
+/** A key's icon. The value decides it once it has been read; before that the
+ *  name says only whether it looks like a secret. */
+export function keyIcon(key: string, entry: KvEntry | undefined): { name: string; lock: boolean } {
+  if (entry && (entry.session || entry.lockIndex > 0)) return { name: "lock", lock: true };
+  if (isSecret(key)) return { name: "key", lock: false };
+  if (!entry || entry.binary) return { name: "notes", lock: false };
+  return { name: KIND_ICON[valueKind(entry.value)], lock: false };
+}
+
 export const sameKind = (a: ValueKind, b: ValueKind): boolean =>
   a === b || ((a === "text" || a === "multiline") && (b === "text" || b === "multiline"));
 

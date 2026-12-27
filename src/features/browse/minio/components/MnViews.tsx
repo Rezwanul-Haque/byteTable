@@ -4,13 +4,14 @@
 //   Map:     every folder and file as a block sized by the space it takes.
 // Both share the List's bar, panel, dialogs and footer.
 
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useT } from "../../../../shared/i18n/useT";
 import { Btn } from "../../../../shared/ui/Btn";
 import { Icon } from "../../../../shared/ui/Icon";
 import type { ObjectLayout } from "../../../settings/api";
+import { ColumnBrowser, ColumnList } from "../../shared/components/ColumnBrowser";
+import { LayoutSwitch } from "../../shared/components/LayoutSwitch";
 import type { Bucket, BucketStat, S3Object, Summary } from "../api";
 import { ago, useMn } from "../context";
 import { useSummary, type FolderCount } from "../hooks/useCounts";
@@ -29,7 +30,7 @@ import {
   treemap,
   type Group,
 } from "../objects";
-import { MnBucketIcon, MnGroupBar, MnKindIcon, MnSeg } from "./MnBits";
+import { MnBucketIcon, MnGroupBar, MnKindIcon } from "./MnBits";
 import type { Ask } from "./MnDialogs";
 
 export function MnLayoutSwitch({
@@ -41,11 +42,10 @@ export function MnLayoutSwitch({
 }) {
   const t = useT();
   return (
-    <MnSeg
-      className="mn-lay"
+    <LayoutSwitch
       label={t("minio.layout")}
       value={value}
-      onPick={onChange}
+      onChange={onChange}
       options={[
         {
           value: "list",
@@ -213,16 +213,6 @@ export function MnFolderInfo({
 
 // ---------------------------------------------------------------- Columns
 
-const ITEM = 31;
-
-/** Move focus to a column's current item, or its first. */
-function focusColumn(columns: HTMLElement | null, at: number) {
-  const col = columns?.querySelectorAll<HTMLElement>(".mn-col")[at];
-  (
-    col?.querySelector<HTMLElement>(".mn-ci.on") ?? col?.querySelector<HTMLElement>(".mn-ci")
-  )?.focus();
-}
-
 function Column({
   bucket,
   prefix,
@@ -244,7 +234,6 @@ function Column({
   const t = useT();
   const view = useFolder(bucket, prefix, startsWith, withDeleted);
   const counts = useSummary(bucket, prefix);
-  const scroller = useRef<HTMLDivElement>(null);
   const rows = useMemo<({ folder: string } | { object: S3Object })[]>(
     () =>
       view.pages.flatMap((p) => [
@@ -253,102 +242,56 @@ function Column({
       ]),
     [view.pages],
   );
-  // The compiler leaves this component unmemoized, which is what the virtualizer
-  // needs. What it returns is used in this render only, never by a memoized child.
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const virtual = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scroller.current,
-    estimateSize: () => ITEM,
-    overscan: 10,
-  });
-  const items = virtual.getVirtualItems();
-  const last = items[items.length - 1]?.index ?? 0;
   const { loading, loadMore } = view;
   const hasMore = view.hasMore && !view.error;
-  useEffect(() => {
-    if (hasMore && !loading && last >= rows.length - 40) loadMore();
-  }, [hasMore, loading, loadMore, last, rows.length]);
-
-  // Rows outside the view are not in the page, so moving to one scrolls first.
-  const onKey = (e: KeyboardEvent) => {
-    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
-    const at = Number((e.target as HTMLElement).dataset.at ?? NaN);
-    if (!step || Number.isNaN(at)) return;
-    e.preventDefault();
-    const to = Math.min(rows.length - 1, Math.max(0, at + step));
-    virtual.scrollToIndex(to);
-    requestAnimationFrame(() =>
-      scroller.current?.querySelector<HTMLElement>('[data-at="' + to + '"]')?.focus(),
-    );
-  };
+  const length = rows.length;
+  const onLast = useCallback(
+    (last: number) => {
+      if (hasMore && !loading && last >= length - 40) loadMore();
+    },
+    [hasMore, loading, loadMore, length],
+  );
   return (
-    <div
-      className="mn-col"
-      role="group"
-      aria-label={bucket + "/" + prefix}
-      ref={scroller}
-      onKeyDown={onKey}
+    <ColumnList
+      label={bucket + "/" + prefix}
+      title={prefix ? leaf(prefix) + "/" : bucket}
+      total={length + (view.hasMore ? "+" : "")}
+      count={length}
+      onLast={onLast}
+      row={(i) => {
+        const row = rows[i]!;
+        if ("folder" in row) {
+          const s = counts.folders.get(row.folder);
+          return {
+            icon: <Icon name="folder" size={15} style={{ color: "var(--accent)" }} />,
+            name: leaf(row.folder),
+            meta: s ? fmtBytes(s.size) : counts.done ? fmtBytes(0) : "…",
+            title: row.folder,
+            folder: true,
+            on: row.folder === next,
+            open: () => onNav(row.folder, null),
+          };
+        }
+        const o = row.object;
+        return {
+          icon: <MnKindIcon name={o.key} />,
+          name: leaf(o.key),
+          meta: o.deleted ? t("minio.list.deleted") : fmtBytes(o.size),
+          title: o.key,
+          on: sel === o.key,
+          gone: o.deleted,
+          open: () => onNav(prefix, o.key),
+        };
+      }}
     >
-      <div className="mn-col-h">
-        <span>{prefix ? leaf(prefix) + "/" : bucket}</span>
-        <em>
-          {rows.length}
-          {view.hasMore ? "+" : ""}
-        </em>
-      </div>
-      <div className="mn-rows" style={{ height: virtual.getTotalSize() }}>
-        {items.map((v) => {
-          const row = rows[v.index]!;
-          const place = { transform: "translateY(" + v.start + "px)" };
-          if ("folder" in row) {
-            const s = counts.folders.get(row.folder);
-            const on = row.folder === next;
-            return (
-              <button
-                key={v.key}
-                type="button"
-                data-at={v.index}
-                style={place}
-                className={"mn-ci" + (on ? " on" : "")}
-                aria-current={on ? "true" : undefined}
-                onClick={() => onNav(row.folder, null)}
-                title={row.folder}
-              >
-                <Icon name="folder" size={15} style={{ color: "var(--accent)" }} />
-                <span>{leaf(row.folder)}</span>
-                <em>{s ? fmtBytes(s.size) : counts.done ? fmtBytes(0) : "…"}</em>
-                <Icon name="chevron_right" size={14} />
-              </button>
-            );
-          }
-          const o = row.object;
-          const on = sel === o.key;
-          return (
-            <button
-              key={v.key}
-              type="button"
-              data-at={v.index}
-              style={place}
-              className={"mn-ci" + (on ? " on sel" : "") + (o.deleted ? " gone" : "")}
-              aria-current={on ? "true" : undefined}
-              onClick={() => onNav(prefix, o.key)}
-              title={o.key}
-            >
-              <MnKindIcon name={o.key} />
-              <span>{leaf(o.key)}</span>
-              <em>{o.deleted ? t("minio.list.deleted") : fmtBytes(o.size)}</em>
-            </button>
-          );
-        })}
-      </div>
-      {view.error ? <div className="mn-col-none">{view.error}</div> : null}
-      {view.ready && !view.error && !rows.length ? (
-        <div className="mn-col-none">
-          {startsWith ? t("minio.empty.noMatch", { q: startsWith }) : t("minio.col.empty")}
-        </div>
-      ) : null}
-    </div>
+      {view.error
+        ? view.error
+        : view.ready && !length
+          ? startsWith
+            ? t("minio.empty.noMatch", { q: startsWith })
+            : t("minio.col.empty")
+          : null}
+    </ColumnList>
   );
 }
 
@@ -369,43 +312,12 @@ export function MnColumns({
   onNav: (folder: string, key: string | null) => void;
   side: ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
   const levels = levelsOf(folder);
-  // Keep the newest column in view.
-  useEffect(() => {
-    if (ref.current) ref.current.scrollLeft = ref.current.scrollWidth;
-  }, [bucket, folder, sel]);
-  // And through a resize, unless the user has scrolled back to an earlier one.
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let atEnd = true;
-    const onScroll = () => {
-      atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 8;
-    };
-    const ro = new ResizeObserver(() => {
-      if (atEnd) el.scrollLeft = el.scrollWidth;
-    });
-    ro.observe(el);
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      ro.disconnect();
-      el.removeEventListener("scroll", onScroll);
-    };
-  }, []);
-
-  const onKey = (e: KeyboardEvent) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    const all = Array.from(ref.current?.querySelectorAll<HTMLElement>(".mn-col") ?? []);
-    const at = all.findIndex((c) => c.contains(e.target as Node));
-    if (at < 0) return;
-    e.preventDefault();
-    if (at + step >= 0 && at + step < all.length) focusColumn(ref.current, at + step);
-  };
   return (
-    <div className="mn-cols" ref={ref} onKeyDown={onKey}>
-      {levels.map((p, i) => (
+    <ColumnBrowser
+      at={bucket + "/" + folder + " " + (sel ?? "")}
+      side={side}
+      columns={levels.map((p, i) => (
         <Column
           key={bucket + "/" + p}
           bucket={bucket}
@@ -417,8 +329,7 @@ export function MnColumns({
           onNav={onNav}
         />
       ))}
-      <div className="mn-col-side">{side}</div>
-    </div>
+    />
   );
 }
 

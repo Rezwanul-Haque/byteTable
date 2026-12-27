@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import type { KvEntry } from "./api";
 import {
   bytes,
+  keyIcon,
+  KIND_ICON,
   dirOf,
   fmtBytes,
   foldersAbove,
@@ -237,5 +240,33 @@ describe("folders", () => {
     expect(kvTarget("a/b/")).toEqual({ path: "a/b/", sel: null });
     expect(kvTarget("a/b/key")).toEqual({ path: "a/b/", sel: "a/b/key" });
     expect(kvTarget("a/b/", "a/b/key")).toEqual({ path: "a/b/", sel: "a/b/key" });
+  });
+});
+
+describe("keyIcon", () => {
+  const entry = (over: Partial<KvEntry>): KvEntry => ({
+    key: "a",
+    value: "x",
+    binary: false,
+    size: 1,
+    flags: 0,
+    createIndex: 1,
+    modifyIndex: 1,
+    lockIndex: 0,
+    ...over,
+  });
+
+  it("goes by the name until the value has been read", () => {
+    expect(keyIcon("app/name", undefined)).toEqual({ name: "notes", lock: false });
+    expect(keyIcon("app/db_password", undefined)).toEqual({ name: "key", lock: false });
+  });
+
+  it("goes by the value, a lock first", () => {
+    expect(keyIcon("app/name", entry({ value: "true" })).name).toBe(KIND_ICON.bool);
+    expect(keyIcon("app/db_password", entry({ lockIndex: 2 }))).toEqual({
+      name: "lock",
+      lock: true,
+    });
+    expect(keyIcon("app/name", entry({ binary: true })).name).toBe("notes");
   });
 });

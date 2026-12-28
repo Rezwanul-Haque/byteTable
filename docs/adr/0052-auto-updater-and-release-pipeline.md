@@ -35,7 +35,8 @@ commit.
   current branch is `dev`, the tree is clean, local `dev` is not behind `origin/dev`, and
   `origin/main` is an ancestor of `origin/dev`. It then:
   1. runs `scripts/bump-version.sh` over `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`,
-     `package.json`, `index.html`, `updater/api.ts` (`FALLBACK_VERSION`) and `Rail.tsx`;
+     `package.json`, `index.html`, `landing/index.html` (hero badge fallback), `updater/api.ts`
+     (`FALLBACK_VERSION`) and `Rail.tsx`;
   2. commits `Release vX`, pushes `dev`, fast-forwards `main` to `dev`, creates the annotated tag
      `vX`, and pushes both.
 - **`.github/workflows/release.yml`** (on `v*` tags) has four jobs:

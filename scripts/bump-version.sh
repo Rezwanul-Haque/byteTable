@@ -42,4 +42,8 @@ perl -i -pe 's/(version \?\? ")[^"]*(")/${1}$ENV{V}${2}/' src/features/workspace
 # the real version).
 perl -i -pe 's/(class="splash-foot">v)[0-9][^ ]*( ·)/${1}$ENV{V}${2}/' index.html
 
+# landing/index.html hero badge — the static fallback shown when the visitor's
+# GitHub "latest release" request fails or is rate-limited.
+perl -i -pe 's/(id="latestTag">v)[0-9][^<]*(<)/${1}$ENV{V}${2}/' landing/index.html
+
 echo "Bumped version to $V"

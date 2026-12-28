@@ -235,7 +235,7 @@ export const DEFAULTS: Settings = {
   confirmProd: true,
   confirmRisky: true,
   objectLayout: "columns",
-  kvLayout: "list",
+  kvLayout: "columns",
   defaultLimit: 300,
   sqlHistoryMax: 30,
   editorKeymap: "default",

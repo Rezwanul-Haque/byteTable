@@ -70,8 +70,8 @@ pub enum ObjectLayout {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum KvLayout {
-    #[default]
     List,
+    #[default]
     Columns,
 }
 
@@ -657,7 +657,7 @@ mod tests {
             confirm_prod: false,
             confirm_risky: false,
             object_layout: ObjectLayout::Map,
-            kv_layout: KvLayout::Columns,
+            kv_layout: KvLayout::List,
             default_limit: 1000,
             editor_keymap: EditorKeymap::Vim,
             restore_tabs: false,

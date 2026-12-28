@@ -1953,7 +1953,8 @@
   }
   .ckv-edv-h .ckv-lang,
   .ckv-edv-h .ckv-foldbtns,
-  .ckv-edv-h .ckv-format {
+  .ckv-edv-h .ckv-format,
+  .ckv-edv-h .ckv-reload {
     order: 3;
   }
   .ckv-compare > span:not(.msym) {

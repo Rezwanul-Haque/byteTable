@@ -6045,6 +6045,8 @@ export const en = {
   "consul.kv.ed.foldedLines": "{count, plural, one {... # line} other {... # lines}}",
   "consul.kv.ed.folded": "{count} folded",
   "consul.kv.ed.formatTitle": "Format the JSON",
+  "consul.kv.ed.reloadTitle": "Reload this key from Consul",
+  "consul.kv.ed.reloaded": "Reloaded {key} · index {index}",
   "consul.kv.ed.compare": "Compare",
   "consul.kv.ed.compareTitle":
     "Compare this value with another key, another datacenter, or an earlier value",

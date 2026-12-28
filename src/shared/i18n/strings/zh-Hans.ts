@@ -5717,6 +5717,8 @@ export const zhHans: StringTable = {
   "consul.kv.ed.foldedLines": "{count, plural, other {... # 行}}",
   "consul.kv.ed.folded": "已折叠 {count} 处",
   "consul.kv.ed.formatTitle": "格式化 JSON",
+  "consul.kv.ed.reloadTitle": "从 Consul 重新读取此键",
+  "consul.kv.ed.reloaded": "已重新读取 {key} · 索引 {index}",
   "consul.kv.ed.compare": "比较",
   "consul.kv.ed.compareTitle": "将此值与另一个键、另一个数据中心或以前的值进行比较",
   "consul.kv.ed.copyKey": "复制完整的键",

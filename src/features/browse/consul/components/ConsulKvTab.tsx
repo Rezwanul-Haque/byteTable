@@ -342,6 +342,7 @@ export function ConsulKvTab({
       baseUrl={baseUrl}
       readOnlyReason={readOnlyReason}
       onChanged={() => void kv.refresh()}
+      onGone={() => afterWrite()}
       onDirty={onDirty}
       onClose={() => onNav(path, null)}
       onAsk={editorAsk}

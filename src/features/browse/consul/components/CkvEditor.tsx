@@ -81,6 +81,7 @@ export function CkvEditor({
   baseUrl,
   readOnlyReason,
   onChanged,
+  onGone,
   onDirty,
   onClose,
   onAsk,
@@ -103,6 +104,8 @@ export function CkvEditor({
   readOnlyReason: string | null;
   /** The key was written: read the key list and the change log again. */
   onChanged: () => void;
+  /** A reload found the key deleted, with no edit to keep. */
+  onGone: () => void;
   /** Whether there is an edit that has not been written. */
   onDirty: (dirty: boolean) => void;
   onClose: () => void;
@@ -126,6 +129,7 @@ export function CkvEditor({
   const [folded, setFolded] = useState(0);
   const [comparing, setComparing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [holder, setHolder] = useState<SessionInfo | null>(null);
 
   // A fresh read from the parent (after an undo, a console write, a refresh).
@@ -143,7 +147,10 @@ export function CkvEditor({
   useEffect(() => {
     if (draft === null && cur) setBase(cur.modifyIndex);
   }, [draft, cur]);
+  // Also in a ref, so a reload that lands late sees an edit begun meanwhile.
+  const dirtyNow = useRef(dirty);
   useEffect(() => {
+    dirtyNow.current = dirty;
     onDirty(dirty);
   }, [dirty, onDirty]);
   useEffect(() => () => onDirty(false), [onDirty]);
@@ -258,7 +265,31 @@ export function CkvEditor({
     }
   }, [draft, ctx, key, cas, base, onChanged, toast, t]);
 
-  const canSave = canEdit && dirty && !stale && !tooBig && !busy;
+  /** Read the key again now. An unsaved edit is kept: if the key changed
+   *  underneath it, the conflict notice offers the choice. */
+  const reload = async () => {
+    setReloading(true);
+    try {
+      const next = await consulKvGet(ctx.handleId, ctx.dc, key);
+      if (!next && !dirtyNow.current) {
+        onGone();
+        return;
+      }
+      setCur(next);
+      // The lists show this key's value too.
+      if (next?.modifyIndex !== cur?.modifyIndex) onChanged();
+      if (next) {
+        toast(t("consul.kv.ed.reloaded", { key: leafOf(key), index: next.modifyIndex }), "ok");
+      }
+    } catch (e) {
+      toast(appErrorMessage(e, t("consul.kv.err.read")), "err");
+    } finally {
+      setReloading(false);
+    }
+  };
+
+  // Not during a reload: its older answer could land after the write's.
+  const canSave = canEdit && dirty && !stale && !tooBig && !busy && !reloading;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
@@ -423,6 +454,14 @@ export function CkvEditor({
             title={t("consul.kv.ed.formatTitle")}
           />
         ) : null}
+        <IconBtn
+          className={"ckv-reload" + (reloading ? " sidebar-sync-spinning" : "")}
+          icon="refresh"
+          size={17}
+          disabled={busy || reloading}
+          onClick={() => void reload()}
+          title={t("consul.kv.ed.reloadTitle")}
+        />
         {canRead ? (
           <Btn
             small

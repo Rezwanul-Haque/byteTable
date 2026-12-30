@@ -18,7 +18,7 @@ use super::RedisKvConnection;
 #[async_trait]
 impl KeyspaceWriter for RedisKvConnection {
     async fn dump_key(&self, db: u8, key: &str) -> Result<Option<KeyDump>, AppError> {
-        let mut conn = self.conn_for(db).await?;
+        let mut conn = self.read_conn_for(db).await?;
         let dumped: Option<Vec<u8>> = redis::cmd("DUMP")
             .arg(key)
             .query_async(&mut conn)
@@ -32,7 +32,7 @@ impl KeyspaceWriter for RedisKvConnection {
     }
 
     async fn expires_at(&self, db: u8, key: &str) -> Result<Option<i64>, AppError> {
-        let mut conn = self.conn_for(db).await?;
+        let mut conn = self.read_conn_for(db).await?;
         // Redis 7+: the absolute expiry itself, exact.
         let exact: redis::RedisResult<i64> = redis::cmd("PEXPIRETIME")
             .arg(key)

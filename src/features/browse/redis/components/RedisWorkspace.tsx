@@ -292,11 +292,10 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
           // it would fail to open.
           //
           // `READONLY` is connection state, and the adapter reuses one
-          // multiplexed connection per db, so it holds for every later read.
-          // A transparent driver reconnect would drop it; the symptom is a
-          // `MOVED` on a key that worked a moment ago, and re-picking the node
-          // restores it. (Keys on OTHER shards are `MOVED` regardless — they
-          // are not on this node at all, which is what the picker is for.)
+          // multiplexed connection per db, so it holds for every later read;
+          // the adapter re-issues it when it replaces a dropped connection.
+          // (Keys on OTHER shards are `MOVED` regardless — they are not on
+          // this node at all, which is what the picker is for.)
           if (node.role === "replica") {
             await kvCommand(opened.handleId, 0, ["READONLY"]).catch(() => {
               /* older server without READONLY — reads will redirect, and the

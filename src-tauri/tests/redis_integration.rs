@@ -23,7 +23,7 @@ use std::sync::Arc;
 use bytetable_lib::engines::redis::RedisConnector;
 use bytetable_lib::shared::engine::{ConnectSecret, ConnectionParams, Connector, Engine, TlsMode};
 use bytetable_lib::shared::keyvalue::{
-    KeyType, KeyValueConnection, KvKillFilter, KvValue, RespReply,
+    KeyType, KeyValueConnection, KvKillFilter, KvValue, RespReply, ScanRequest,
 };
 
 /// Parse `redis://[:password]@host:port` into params + secret. Only the subset
@@ -635,6 +635,149 @@ async fn redis_client_list_and_kill() {
 
     let _ = victim.close().await;
     conn.close().await.expect("close");
+}
+
+/// Drop `conn`'s cached connection for `db` from the server side, the way an
+/// idle timeout, a server restart, or a laptop sleep would.
+async fn sever(conn: &Arc<dyn KeyValueConnection>, admin: &Arc<dyn KeyValueConnection>, db: u8) {
+    let id = match conn
+        .run_command(db, vec!["CLIENT".into(), "ID".into()])
+        .await
+        .expect("CLIENT ID")
+    {
+        RespReply::Int { value } => value,
+        other => panic!("CLIENT ID replied {other:?}"),
+    };
+    let closed = admin.client_kill_ids(&[id]).await.expect("CLIENT KILL ID");
+    assert_eq!(closed, 1);
+}
+
+/// A dropped connection must not poison its db for the life of the workspace:
+/// reads reconnect invisibly and land on the same logical db.
+#[tokio::test]
+async fn redis_reads_survive_a_dropped_connection() {
+    let Some((params, secret)) = gate("redis_reads_survive_a_dropped_connection") else {
+        return;
+    };
+    let conn = open_kv(&params, &secret).await;
+    let admin = open_kv(&params, &secret).await;
+    let key = format!("{}drop", prefix());
+    conn.set_string(1, &key, "in-db1").await.expect("seed db1");
+
+    sever(&conn, &admin, 1).await;
+    let view = conn.get_key(1, &key).await.expect("get_key after a drop");
+    assert!(matches!(view.value, KvValue::Str { ref value } if value == "in-db1"));
+
+    sever(&conn, &admin, 1).await;
+    conn.scan(
+        1,
+        ScanRequest {
+            cursor: "0".into(),
+            pattern: "*".into(),
+            count: 10,
+            type_filter: None,
+        },
+    )
+    .await
+    .expect("scan after a drop");
+
+    sever(&conn, &admin, 0).await;
+    conn.keyspace().await.expect("keyspace after a drop");
+
+    conn.delete_key(1, &key).await.expect("cleanup");
+    let _ = admin.close().await;
+    conn.close().await.expect("close");
+}
+
+/// A write or console command is never replayed (the server may have applied
+/// it before the drop): it fails once, and the next one reconnects.
+#[tokio::test]
+async fn redis_writes_fail_once_then_reconnect() {
+    let Some((params, secret)) = gate("redis_writes_fail_once_then_reconnect") else {
+        return;
+    };
+    let conn = open_kv(&params, &secret).await;
+    let admin = open_kv(&params, &secret).await;
+    let key = format!("{}counter", prefix());
+    let incr = || vec!["INCR".to_string(), key.clone()];
+
+    sever(&conn, &admin, 1).await;
+    conn.run_command(1, incr())
+        .await
+        .expect_err("a console command on a dropped connection is not replayed");
+    let reply = conn.run_command(1, incr()).await.expect("INCR reconnects");
+    assert!(matches!(reply, RespReply::Int { value: 1 }), "{reply:?}");
+
+    sever(&conn, &admin, 1).await;
+    conn.set_string(1, &key, "x")
+        .await
+        .expect_err("a write on a dropped connection is not replayed");
+    conn.set_string(1, &key, "x").await.expect("SET reconnects");
+
+    conn.delete_key(1, &key).await.expect("cleanup");
+    let _ = admin.close().await;
+    conn.close().await.expect("close");
+}
+
+/// `READONLY` is connection state: a reconnect on a cluster replica has to
+/// restore it, or every key that opened a moment ago answers `MOVED`.
+#[tokio::test]
+async fn redis_replica_stays_readonly_after_a_dropped_connection() {
+    let url = match std::env::var("BYTETABLE_TEST_REDIS_CLUSTER_URL") {
+        Ok(url) if !url.is_empty() => url,
+        _ => {
+            eprintln!(
+                "SKIP redis_replica_stays_readonly_after_a_dropped_connection: \
+                 BYTETABLE_TEST_REDIS_CLUSTER_URL not set (live Redis Cluster required)"
+            );
+            return;
+        }
+    };
+    let (mut params, secret) = parse_url(&url);
+    let seed_node = open_kv(&params, &secret).await;
+    let topology = seed_node
+        .cluster_topology()
+        .await
+        .expect("cluster topology")
+        .expect("a cluster node");
+    let replica = topology
+        .shards
+        .iter()
+        .flat_map(|s| s.replicas.iter())
+        .next()
+        .expect("the rig has replicas");
+    if let ConnectionParams::Redis { host, port, .. } = &mut params {
+        *host = replica.host.clone();
+        *port = replica.port;
+    }
+
+    let conn = open_kv(&params, &secret).await;
+    let admin = open_kv(&params, &secret).await;
+    conn.run_command(0, vec!["READONLY".into()])
+        .await
+        .expect("READONLY");
+    let page = conn
+        .scan(
+            0,
+            ScanRequest {
+                cursor: "0".into(),
+                pattern: "*".into(),
+                count: 1000,
+                type_filter: None,
+            },
+        )
+        .await
+        .expect("scan the replica");
+    let key = &page.keys.first().expect("the rig is seeded").name;
+
+    sever(&conn, &admin, 0).await;
+    conn.get_key(0, key)
+        .await
+        .expect("the replica still serves reads after a reconnect");
+
+    for c in [seed_node, admin, conn] {
+        c.close().await.expect("close");
+    }
 }
 
 /// The cluster reader (M36 §B) against a live Redis Cluster node. Gated on its

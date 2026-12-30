@@ -33,6 +33,10 @@ and working against a Redis Cluster, where `SELECT` is rejected and `SCAN`, `INF
   connection would race between concurrent tasks; instead every command carries a `db` argument
   and runs on the connection bound to that db. A `SELECT` typed in the console is handled by the
   renderer switching the `db` it passes.
+- **Dropped connections are replaced, not kept** (`conn.rs`). The driver's multiplexed
+  connection never reconnects, so an I/O error evicts it from the cache. Reads retry once on a
+  fresh connection; writes and console commands are not replayed (the server may already have
+  applied them), so they fail once and the next one reconnects. `READONLY` is re-issued.
 - **Adapter split** into `reader.rs` (cursor `SCAN … MATCH … COUNT 100 [TYPE]`, pipelined
   `TYPE`/`TTL` enrichment, typed reads), `writer.rs`, `value.rs` (pure `redis::Value` ⇄ DTO
   mapping, unit-tested), `clients.rs`, `cluster.rs`, `processes.rs`, `error.rs`.
@@ -91,8 +95,7 @@ and working against a Redis Cluster, where `SELECT` is rejected and `SCAN`, `INF
   cluster topology needs no configuration; a server-side error never breaks the console.
 - **Negative / trade-offs:** values are read whole (`LRANGE 0 -1`, `SMEMBERS`, `HGETALL`,
   `ZRANGE 0 -1`, `XRANGE - +`), so very large keys load in full. In cluster mode you only see
-  the keys of the node you picked, and keys on other shards return `MOVED`. A transparent
-  driver reconnect drops `READONLY` on a replica (noted in `RedisWorkspace.tsx`). No Sentinel
+  the keys of the node you picked, and keys on other shards return `MOVED`. No Sentinel
   support.
 - **Testing:** `src-tauri/tests/redis_integration.rs`, gated on `BYTETABLE_TEST_REDIS_URL` and
   `BYTETABLE_TEST_REDIS_CLUSTER_URL`; fixtures are the standalone Redis on 63790 in

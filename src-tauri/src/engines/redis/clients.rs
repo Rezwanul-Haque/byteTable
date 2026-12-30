@@ -24,7 +24,7 @@ use super::RedisKvConnection;
 #[async_trait]
 impl ClientAdmin for RedisKvConnection {
     async fn client_list(&self) -> Result<Vec<KvClient>, AppError> {
-        let mut conn = self.conn_for(0).await?;
+        let mut conn = self.read_conn_for(0).await?;
         let self_id: i64 = redis::cmd("CLIENT")
             .arg("ID")
             .query_async(&mut conn)
@@ -86,7 +86,7 @@ impl ClientAdmin for RedisKvConnection {
 /// filter form always replies with an integer (the legacy `addr:port` form
 /// replies `+OK`, which is why we never use it).
 async fn kill_one(
-    conn: &mut redis::aio::MultiplexedConnection,
+    conn: &mut (impl redis::aio::ConnectionLike + Send),
     filter: &str,
     value: &str,
 ) -> Result<u64, AppError> {

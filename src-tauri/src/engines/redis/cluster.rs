@@ -49,7 +49,7 @@ const PROBE_TIMEOUT: Duration = Duration::from_millis(1500);
 #[async_trait]
 impl ClusterReader for RedisKvConnection {
     async fn cluster_topology(&self) -> Result<Option<ClusterTopology>, AppError> {
-        let mut conn = self.conn_for(0).await?;
+        let mut conn = self.read_conn_for(0).await?;
 
         // `redis_mode` is the server's own answer to "am I a cluster node?" —
         // asked before any CLUSTER command so a standalone server never sees

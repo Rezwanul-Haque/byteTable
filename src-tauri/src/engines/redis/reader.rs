@@ -2,7 +2,7 @@
 //! (`KeyspaceReader`). Mirrors the `ports::keyvalue` read surface.
 
 use async_trait::async_trait;
-use redis::aio::MultiplexedConnection;
+use redis::aio::ConnectionLike;
 use redis::Value;
 
 use crate::shared::error::AppError;
@@ -24,7 +24,7 @@ const DEFAULT_SCAN_COUNT: u32 = 100;
 #[async_trait]
 impl KeyspaceReader for RedisKvConnection {
     async fn server_info(&self) -> Result<KvServerInfo, AppError> {
-        let mut conn = self.conn_for(0).await?;
+        let mut conn = self.read_conn_for(0).await?;
         let server = info_text(&mut conn, "server").await?;
         let replication = info_text(&mut conn, "replication").await?;
         let version = info_field(&server, "redis_version").unwrap_or_else(|| "unknown".into());
@@ -43,7 +43,7 @@ impl KeyspaceReader for RedisKvConnection {
     }
 
     async fn server_stats(&self) -> Result<KvServerStats, AppError> {
-        let mut conn = self.conn_for(0).await?;
+        let mut conn = self.read_conn_for(0).await?;
         let stats = info_text(&mut conn, "stats").await?;
         let memory = info_text(&mut conn, "memory").await?;
         let clients = info_text(&mut conn, "clients").await?;
@@ -62,7 +62,7 @@ impl KeyspaceReader for RedisKvConnection {
     }
 
     async fn keyspace(&self) -> Result<Vec<KvDbInfo>, AppError> {
-        let mut conn = self.conn_for(0).await?;
+        let mut conn = self.read_conn_for(0).await?;
         let keyspace = info_text(&mut conn, "keyspace").await?;
         // Lines look like `db0:keys=3,expires=1,avg_ttl=0`.
         let mut out = Vec::new();
@@ -87,7 +87,7 @@ impl KeyspaceReader for RedisKvConnection {
     }
 
     async fn scan(&self, db: u8, req: ScanRequest) -> Result<ScanPage, AppError> {
-        let mut conn = self.conn_for(db).await?;
+        let mut conn = self.read_conn_for(db).await?;
         let count = if req.count == 0 {
             DEFAULT_SCAN_COUNT
         } else {
@@ -119,7 +119,7 @@ impl KeyspaceReader for RedisKvConnection {
     }
 
     async fn get_key(&self, db: u8, key: &str) -> Result<KeyView, AppError> {
-        let mut conn = self.conn_for(db).await?;
+        let mut conn = self.read_conn_for(db).await?;
 
         let type_token: String = redis::cmd("TYPE")
             .arg(key)
@@ -177,7 +177,7 @@ impl KeyspaceReader for RedisKvConnection {
 /// Pipeline `TYPE` + `TTL` for every scanned key in one round trip, returning
 /// the enriched [`KeyEntry`] list (keys that vanished mid-scan get `ttl: -2`).
 pub(super) async fn enrich_keys(
-    conn: &mut MultiplexedConnection,
+    conn: &mut (impl ConnectionLike + Send),
     names: Vec<String>,
 ) -> Result<Vec<KeyEntry>, AppError> {
     if names.is_empty() {
@@ -214,7 +214,7 @@ pub(super) async fn enrich_keys(
 
 /// Read the typed value of `key` (already known to be `key_type`).
 pub(super) async fn read_typed_value(
-    conn: &mut MultiplexedConnection,
+    conn: &mut (impl ConnectionLike + Send),
     key: &str,
     key_type: KeyType,
 ) -> Result<KvValue, AppError> {

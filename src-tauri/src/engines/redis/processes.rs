@@ -29,7 +29,7 @@ const BLOCKING: [&str; 10] = [
 impl ProcessReader for RedisKvConnection {
     async fn list_processes(&self) -> Result<Vec<ProcessInfo>, AppError> {
         // CLIENT LIST / CLIENT ID are server-global; db 0 is just the carrier.
-        let mut conn = self.conn_for(0).await?;
+        let mut conn = self.read_conn_for(0).await?;
         let self_id: i64 = redis::cmd("CLIENT")
             .arg("ID")
             .query_async(&mut conn)

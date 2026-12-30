@@ -9,9 +9,9 @@
 //! multiplexed connection a per-operation `SELECT n` would race: another
 //! awaiting task could `SELECT` a different db between our `SELECT` and our
 //! command. So this adapter opens **one multiplexed connection per db index,
-//! lazily, cached** ([`RedisKvConnection::conn_for`]). Each per-db connection
-//! is built from a [`redis::ConnectionInfo`] carrying that `db`, so the driver
-//! re-selects it on any transparent reconnect. The CLI's `SELECT` command is
+//! lazily, cached** ([`RedisKvConnection::conn_for`]). The driver never
+//! reconnects a multiplexed connection by itself; the [`conn`] module replaces a
+//! dropped one and re-selects its `db`. The CLI's `SELECT` command is
 //! still honored at the port level: `run_command` for a literal `SELECT` is
 //! handled by the renderer switching the `db` argument it passes — the adapter
 //! never mutates a shared selected-db.
@@ -39,12 +39,9 @@
 
 mod value;
 
-use std::collections::HashMap;
-
 use async_trait::async_trait;
-use redis::aio::MultiplexedConnection;
+use redis::aio::ConnectionLike;
 use redis::{Client, ConnectionAddr, ConnectionInfo, ProtocolVersion, RedisConnectionInfo, Value};
-use tokio::sync::Mutex;
 
 use crate::engines::ssh::{db_password, open_tunnel_if_needed, tunnel_override, SshTunnel};
 use crate::shared::engine::{
@@ -57,11 +54,13 @@ use value::{redis_error_as_reply_text, value_to_reply, value_to_string};
 
 mod clients;
 mod cluster;
+mod conn;
 mod error;
 mod processes;
 mod reader;
 mod writer;
 
+use conn::ConnCache;
 use error::{map_connect_error, map_query_error};
 
 /// Opens and tests Redis connections. Stateless; registered once in `lib.rs`.
@@ -115,13 +114,10 @@ impl Connector for RedisConnector {
             .map_err(map_connect_error)?;
         let info = read_engine_info(&mut conn).await?;
 
-        let mut connections = HashMap::new();
-        connections.insert(default_db, conn);
-
         Ok(OpenConnection::kv(RedisKvConnection {
             client,
             info,
-            connections: Mutex::new(connections),
+            connections: ConnCache::new(default_db, conn),
             tunnel,
         }))
     }
@@ -133,41 +129,11 @@ impl Connector for RedisConnector {
 pub struct RedisKvConnection {
     client: Client,
     info: EngineInfo,
-    connections: Mutex<HashMap<u8, MultiplexedConnection>>,
+    connections: ConnCache,
     /// Held so it lives exactly as long as the connection. Also *read* by the
     /// cluster reader: only the tunnelled endpoint is routable from here, so
     /// the per-node probes are skipped when a tunnel is in play.
     tunnel: Option<SshTunnel>,
-}
-
-impl RedisKvConnection {
-    /// A multiplexed connection bound to `db` (`SELECT db` applied), opening and
-    /// caching it on first use. The clone is cheap (the driver multiplexes).
-    async fn conn_for(&self, db: u8) -> Result<MultiplexedConnection, AppError> {
-        if let Some(conn) = self.connections.lock().await.get(&db) {
-            return Ok(conn.clone());
-        }
-        // Open outside the lock would race two openers, but a duplicate open is
-        // harmless (we keep whichever wins) and opens are rare; keep it simple
-        // and hold the lock across the await.
-        let mut guard = self.connections.lock().await;
-        if let Some(conn) = guard.get(&db) {
-            return Ok(conn.clone());
-        }
-        let mut conn = self
-            .client
-            .get_multiplexed_async_connection()
-            .await
-            .map_err(map_connect_error)?;
-        // Bind this connection to the requested db.
-        redis::cmd("SELECT")
-            .arg(db)
-            .query_async::<()>(&mut conn)
-            .await
-            .map_err(map_query_error)?;
-        guard.insert(db, conn.clone());
-        Ok(conn)
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -237,7 +203,7 @@ fn build_client(
 // ---------------------------------------------------------------------------
 
 /// Read `INFO` once and parse the server identity for [`EngineInfo`].
-async fn read_engine_info(conn: &mut MultiplexedConnection) -> Result<EngineInfo, AppError> {
+async fn read_engine_info(conn: &mut (impl ConnectionLike + Send)) -> Result<EngineInfo, AppError> {
     let info = info_text(conn, "server").await?;
     let version = info_field(&info, "redis_version").unwrap_or_else(|| "unknown".to_string());
     Ok(EngineInfo {
@@ -248,7 +214,7 @@ async fn read_engine_info(conn: &mut MultiplexedConnection) -> Result<EngineInfo
 
 /// Run `INFO <section>` and return the raw text body.
 pub(super) async fn info_text(
-    conn: &mut MultiplexedConnection,
+    conn: &mut (impl ConnectionLike + Send),
     section: &str,
 ) -> Result<String, AppError> {
     let value = redis::cmd("INFO")
@@ -296,7 +262,15 @@ impl CommandRunner for RedisKvConnection {
             cmd.arg(arg);
         }
         match cmd.query_async::<Value>(&mut conn).await {
-            Ok(value) => Ok(value_to_reply(value)),
+            Ok(value) => {
+                // Session state a reconnect has to restore (cluster replicas).
+                if args[0].eq_ignore_ascii_case("READONLY") {
+                    self.connections.set_readonly(db, true).await;
+                } else if args[0].eq_ignore_ascii_case("READWRITE") {
+                    self.connections.set_readonly(db, false).await;
+                }
+                Ok(value_to_reply(value))
+            }
             Err(err) => match redis_error_as_reply_text(&err) {
                 // A server error reply (WRONGTYPE, ERR unknown command, …) is
                 // surfaced as a reply, not thrown — the console formats it.
@@ -327,7 +301,7 @@ impl KeyValueConnection for RedisKvConnection {
     async fn close(&self) -> Result<(), AppError> {
         // Multiplexed connections are dropped with the struct; clearing the
         // cache drops them now. The SSH tunnel (if any) tears down on drop too.
-        self.connections.lock().await.clear();
+        self.connections.clear().await;
         Ok(())
     }
 }

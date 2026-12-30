@@ -1197,6 +1197,7 @@ dependencies = [
  "futures-util",
  "http-body 1.0.1",
  "keyring",
+ "md-5",
  "mongodb",
  "rand 0.8.6",
  "redis",

@@ -747,6 +747,11 @@ fn connect_target(params: &ConnectionParams) -> String {
         ConnectionParams::Dynamodb {
             region, endpoint, ..
         } => endpoint.clone().unwrap_or_else(|| region.clone()),
+        ConnectionParams::S3 {
+            region, endpoint, ..
+        } => endpoint
+            .clone()
+            .unwrap_or_else(|| format!("Amazon S3 in {region}")),
         ConnectionParams::R2 {
             account_id,
             jurisdiction,

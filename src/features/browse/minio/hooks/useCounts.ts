@@ -72,13 +72,20 @@ export function useBucketStat(bucket: string | null): BucketStat | null {
   return stat?.of === of ? stat.value : null;
 }
 
-/** Every bucket's real size, two at a time, for Storage use. */
-export function useAllStats(names: readonly string[]): Record<string, BucketStat> {
+/** Every bucket's real size, two at a time, for Storage use. It lists every
+ *  object, so it can be stopped. */
+export function useAllStats(names: readonly string[]): {
+  stats: Record<string, BucketStat>;
+  stopped: boolean;
+  setStopped: (stopped: boolean) => void;
+} {
   const { handleId, revOf } = useMn();
   const [stats, setStats] = useState<Record<string, BucketStat>>({});
   const key = names.map((n) => n + ":" + revOf(n)).join("|");
   const measured = useRef<Record<string, string>>({});
+  const [stopped, setStopped] = useState(false);
   useEffect(() => {
+    if (stopped) return;
     let live = true;
     const running = new Set<string>();
     const todo = names.filter((n) => measured.current[n] !== n + ":" + revOf(n));
@@ -108,6 +115,6 @@ export function useAllStats(names: readonly string[]): Record<string, BucketStat
     };
     // `key` is the names and their revisions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handleId, key]);
-  return stats;
+  }, [handleId, key, stopped]);
+  return { stats, stopped, setStopped };
 }

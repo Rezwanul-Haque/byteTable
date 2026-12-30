@@ -110,6 +110,7 @@ const TYPES_BY_ENGINE: Record<Engine, string[]> = {
   consul: [],
   // MinIO: a bucket holds files, not tables.
   minio: [],
+  s3: [],
   r2: [],
 };
 

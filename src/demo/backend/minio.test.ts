@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { FolderPage, ObjectVersion } from "../../features/browse/minio/api";
+import type { Bucket, FolderPage, ObjectVersion } from "../../features/browse/minio/api";
 import { minioHandlers, resetMinio } from "./minio";
 import { route } from "./router";
 
@@ -93,6 +93,21 @@ describe("the demo's MinIO", () => {
     expect(shown).toMatchObject([{ storageClass: "STANDARD_IA" }]);
     await run("minio_delete", { bucket, keys: [key] });
     expect(await run<ObjectVersion[]>("minio_versions", { bucket, key })).toEqual([]);
+  });
+
+  it("counts an S3 bucket as public only while nothing blocks it", async () => {
+    const flags = async (name: string) =>
+      (await run<Bucket[]>("minio_list_buckets", { handleId: "demo-s3" })).find(
+        (b) => b.name === name,
+      );
+    const bucket = "byteshop-static-site";
+    expect(await flags(bucket)).toMatchObject({ open: true, access: "public-read" });
+    await run("minio_set_public_block", { bucket, on: true });
+    expect(await flags(bucket)).toMatchObject({
+      open: false,
+      openBehindBlock: true,
+      access: "private",
+    });
   });
 
   it("is refused by a read-only session", async () => {

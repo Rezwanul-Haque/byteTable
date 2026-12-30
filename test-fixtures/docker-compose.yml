@@ -302,6 +302,16 @@ services:
       timeout: 3s
       retries: 12
 
+  # Amazon S3 — Moto, a stand-in for AWS that keeps everything in memory. It
+  # knows what MinIO does not: Block public access, buckets in several regions,
+  # the Glacier classes and restores. On 55100. `seed-s3.sh` makes the buckets;
+  # any access key works.
+  s3:
+    image: motoserver/moto:5.2.7
+    container_name: bt-s3
+    ports:
+      - "55100:5000"
+
 # Raft peering needs stable addresses, so the Typesense nodes get their own
 # subnet with fixed IPs rather than whatever the default bridge hands out.
 networks:

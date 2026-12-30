@@ -109,19 +109,21 @@ async fn fake() -> (Conn, Log) {
         path_style: true,
         ca_cert: None,
     };
-    let connection = MinioConnection::provider(
-        client::build(&target, "secret", None).unwrap(),
+    let built = client::build(&target, "secret", None).unwrap();
+    let mut connection = S3Connection::new(
+        built.client,
+        built.presigner,
+        built.region,
         EngineInfo {
             engine: Engine::R2,
             server_version: "S3 API".into(),
         },
         profile(ACCOUNT, Jurisdiction::Default),
-        Vec::new(),
-        vec![PublicAddress {
-            bucket: "cdn".into(),
-            address: "cdn.example.test".into(),
-        }],
     );
+    connection.public_addresses = vec![PublicAddress {
+        bucket: "cdn".into(),
+        address: "cdn.example.test".into(),
+    }];
     (Arc::new(connection), log)
 }
 

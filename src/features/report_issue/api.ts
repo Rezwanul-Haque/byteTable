@@ -125,6 +125,7 @@ export const AFFECTED_ENGINES: { id: AffectedEngine; label: string }[] = [
   { id: "typesense", label: "Typesense" },
   { id: "consul", label: "Consul" },
   { id: "minio", label: "MinIO" },
+  { id: "s3", label: "Amazon S3" },
   { id: "r2", label: "Cloudflare R2" },
 ];
 

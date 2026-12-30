@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-30
 - **Area:** Engines
-- **Related:** ADR-0002, ADR-0003, ADR-0004, ADR-0048, ADR-0060
+- **Related:** ADR-0002, ADR-0003, ADR-0004, ADR-0048, ADR-0060, ADR-0062
 
 ## Context
 
@@ -17,8 +17,8 @@ second storage class and a choice of location. More S3 providers will differ in 
   `src-tauri/src/shared/ports/object_store.rs` is part of the connection and travels to the
   renderer with the open result. Screens read it and never compare a provider's name. MinIO's
   screens were moved onto it first and look as they did.
-- **The adapter reads it too.** `engines/r2` is a connector alone: it opens the `engines/minio`
-  adapter on Cloudflare's endpoint. Every call the profile rules out is answered inside the
+- **The adapter reads it too.** `engines/r2` is a connector alone: it opens the object-store
+  adapter (`engines/minio` then, `engines/s3` since ADR-0062) on Cloudflare's endpoint. Every call the profile rules out is answered inside the
   adapter without a request, so a caller cannot send R2 an operation it does not implement. A
   test records every request the workspace's loaders and writes make and checks this.
 - **The wire kind stays `"minio"`**, because it names the workspace. The engine token is `"r2"`.

@@ -55,6 +55,7 @@ export const ENGINE_OBJECTS: Record<Engine, ObjectClass[]> = {
   consul: [],
   // MinIO: buckets and objects, browsed by the MinIO workspace itself.
   minio: [],
+  s3: [],
   r2: [],
 };
 
@@ -88,6 +89,7 @@ export const ENGINE_DIALECT: Record<Engine, string> = {
   typesense: "Typesense",
   consul: "Consul",
   minio: "MinIO",
+  s3: "Amazon S3",
   r2: "Cloudflare R2",
 };
 

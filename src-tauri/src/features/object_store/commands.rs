@@ -22,7 +22,9 @@ use super::transfers::{self, Destination, LocalFile, TransferView, Transfers, Wa
 use crate::features::connections::application::ConnectionHandleId;
 use crate::features::connections::commands::ConnectionsState;
 use crate::shared::error::AppError;
-use crate::shared::object_store::{NewBucket, ObjectHead, ObjectRef, ObjectVersion, ServerUsage};
+use crate::shared::object_store::{
+    NewBucket, ObjectHead, ObjectRef, ObjectVersion, RestoreSpeed, ServerUsage,
+};
 
 /// Running counts, finished counts and transfers.
 pub struct ObjectStoreState {
@@ -483,6 +485,31 @@ pub async fn minio_set_class(
     app::set_class(&conn, &bucket, &key, &class).await?;
     state.totals.wrote(&handle_id.0, &bucket);
     Ok(())
+}
+
+/// Ask for a readable copy of an archived object.
+#[tauri::command]
+pub async fn minio_restore(
+    conns: Conns<'_>,
+    handle_id: ConnectionHandleId,
+    bucket: String,
+    key: String,
+    days: u32,
+    speed: RestoreSpeed,
+) -> Result<(), AppError> {
+    let conn = writable(&conns, &handle_id, "restore objects").await?;
+    app::restore(&conn, &bucket, &key, days, speed).await
+}
+
+#[tauri::command]
+pub async fn minio_set_public_block(
+    conns: Conns<'_>,
+    handle_id: ConnectionHandleId,
+    bucket: String,
+    on: bool,
+) -> Result<(), AppError> {
+    let conn = writable(&conns, &handle_id, "change who can read a bucket").await?;
+    conn.set_public_block(&bucket, on).await
 }
 
 #[tauri::command]

@@ -41,10 +41,11 @@
 //! follow this, as does `typesense` (search), which swaps `value.rs` for
 //! `http.rs` (the reqwest transport) + `terms.rs` (the sampled term dictionary
 //! behind the empty-state diagnosis), and `consul` (registry), which keeps
-//! `http.rs` and needs no `terms.rs`, and `minio` (object_store), whose
-//! `client.rs` builds the S3 client and `admin.rs` signs the few MinIO-only calls.
-//! `r2` is a connector alone: it opens the `minio` adapter on Cloudflare's
-//! endpoint with R2's own profile. Their live suites stay in the crate-root `tests/` directory
+//! `http.rs` and needs no `terms.rs`, and `s3` (object_store), whose
+//! `client.rs` builds the S3 client and `aws/` is the Amazon S3 connector.
+//! `minio` and `r2` are connectors on top of `s3`: each opens its adapter on its own
+//! endpoint with its own profile, and `minio` adds the few MinIO-only calls
+//! (`admin.rs`). Their live suites stay in the crate-root `tests/` directory
 //! (public-API integration), gated behind `BYTETABLE_TEST_*_URL`.
 
 pub mod cassandra;
@@ -58,6 +59,7 @@ pub mod mysql;
 pub mod postgres;
 pub mod r2;
 pub mod redis;
+pub mod s3;
 pub mod sqlite;
 pub mod ssh;
 pub mod typesense;

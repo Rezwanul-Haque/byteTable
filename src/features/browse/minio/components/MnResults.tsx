@@ -3,9 +3,9 @@
 
 import { useT } from "../../../../shared/i18n/useT";
 import { Icon } from "../../../../shared/ui/Icon";
-import { ago } from "../context";
+import { ago, useMn } from "../context";
 import type { FindView } from "../hooks/useFind";
-import { dirOf, fmtBytes, KIND_LABEL, kindOf, leaf, splitMatch } from "../objects";
+import { dirOf, fmtBytes, isArchived, KIND_LABEL, kindOf, leaf, splitMatch } from "../objects";
 import { MnKindIcon } from "./MnBits";
 
 function Marked({ text, find }: { text: string; find: string }) {
@@ -40,6 +40,7 @@ export function MnResults({
   onDownload: (objects: { key: string; size: number }[]) => void;
 }) {
   const t = useT();
+  const { store } = useMn();
   const { found, scanned, error } = view;
   const objects = found?.objects ?? [];
   return (
@@ -106,14 +107,16 @@ export function MnResults({
               >
                 <Icon name="folder_open" size={13} />
               </button>
-              <button
-                type="button"
-                onClick={() => onDownload([o])}
-                title={t("minio.obj.download")}
-                aria-label={t("minio.list.download", { name })}
-              >
-                <Icon name="download" size={13} />
-              </button>
+              {isArchived(store.archived, o) ? null : (
+                <button
+                  type="button"
+                  onClick={() => onDownload([o])}
+                  title={t("minio.obj.download")}
+                  aria-label={t("minio.list.download", { name })}
+                >
+                  <Icon name="download" size={13} />
+                </button>
+              )}
             </span>
           </div>
         );

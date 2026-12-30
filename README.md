@@ -1,8 +1,8 @@
 # ByteTable
 
 A free, open-source, **local-first desktop database client** — a TablePlus / BeekeeperStudio
-like tool with first-class Linux, MacOS, Windows support, no pro tier, and no subscription. One window, Multiple workspace, thirteen engines:
-**SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO · Cloudflare R2**. Many more engines to come.
+like tool with first-class Linux, MacOS, Windows support, no pro tier, and no subscription. One window, Multiple workspace, fourteen engines:
+**SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO · Amazon S3 · Cloudflare R2**. Many more engines to come.
 
 <p align="center">
   <a href="https://rezwanul-haque.github.io/byteTable/v2/">
@@ -66,9 +66,11 @@ each with its own tab set and sidebar state.
 
 **MinIO** — an **object browser** for MinIO and other S3-compatible stores. Three layouts of the same folder: a **List** that stays smooth at any length, **Columns** with one column per level, and a **Map** whose blocks are sized by the space they take. Pictures, video, CSV, JSON and text preview without downloading the file. Large files upload in parts and can be **paused and resumed**, even after the connection drops. Every delete says what it will do: in a versioned bucket the data is kept and you can bring it back; otherwise it is permanent. Space a listing never shows (earlier versions, unfinished uploads) is counted. Plus share links, versions, metadata, tags and bucket settings: access, versioning, clean-up rules and size limits. A small read-only **console** finds files by name, size and age, which a listing cannot.
 
+**Amazon S3** — the same object browser on AWS. Sign in with a shared profile (SSO and assumed roles work, and nothing secret is stored) or with access keys. Buckets from every region are in one list and open without choosing a region. You see each object's **storage class** and can change it, or have a clean-up rule move it. An object in Glacier says it is archived and offers **Restore**, with what each speed takes, instead of a download that would fail. **Block public access** is shown for every bucket, and turning it off says when that alone makes the bucket public.
+
 **Cloudflare R2** — the same object browser on R2. You give an account ID, a jurisdiction and an API token, and ByteTable builds the endpoint. What R2 does not have (earlier versions, tags, object lock, bucket policies, size limits) is not shown, and every delete says it is permanent. You can move an object between **Standard and Infrequent Access**, add clean-up rules that move or delete, choose a location for a new bucket, and copy the public address of a bucket that has one.
 
-**Shared** — a VS Code-style **docked terminal panel** (per-engine REPL: psql/mysql/sqlite3-style for SQL, `sqlcmd` for SQL Server, redis-cli for Redis, mongosh for MongoDB, `cqlsh` for Cassandra, `clickhouse-client` for ClickHouse; PartiQL for DynamoDB; an HTTP console for Typesense and for Consul; a read-only console for MinIO and Cloudflare R2; `Ctrl+\``), command palette (`⌘K`), system tray, and live theming via the Settings modal.
+**Shared** — a VS Code-style **docked terminal panel** (per-engine REPL: psql/mysql/sqlite3-style for SQL, `sqlcmd` for SQL Server, redis-cli for Redis, mongosh for MongoDB, `cqlsh` for Cassandra, `clickhouse-client` for ClickHouse; PartiQL for DynamoDB; an HTTP console for Typesense and for Consul; a read-only console for MinIO, Amazon S3 and Cloudflare R2; `Ctrl+\``), command palette (`⌘K`), system tray, and live theming via the Settings modal.
 
 ## Tech stack
 
@@ -143,7 +145,7 @@ compiles the Rust core, so it takes a few minutes; subsequent runs are fast.
 A ready-to-use set of throwaway databases lives in [`test-fixtures/`](test-fixtures/):
 
 ```sh
-make db-up          # Postgres + MySQL + SQL Server + Redis + DynamoDB + MongoDB + Cassandra + ClickHouse + Typesense + Consul + MinIO (seeded) on offset ports
+make db-up          # Postgres + MySQL + SQL Server + Redis + DynamoDB + MongoDB + Cassandra + ClickHouse + Typesense + Consul + MinIO + S3 (seeded) on offset ports
 ```
 
 Then in the app's **New connection** modal (TLS: disable), use the credentials in

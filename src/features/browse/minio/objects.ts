@@ -3,6 +3,7 @@
 // Map lays out its blocks.
 
 import type { StringKey } from "../../../shared/i18n";
+import type { Restore, RestoreSpeed } from "./api";
 
 const KB = 1024;
 const MB = 1024 * KB;
@@ -59,9 +60,40 @@ export const KIND_LABEL: Record<Kind, StringKey> = {
 const CLASS_LABEL: Record<string, StringKey> = {
   STANDARD: "minio.class.standard",
   STANDARD_IA: "minio.class.standardIa",
+  INTELLIGENT_TIERING: "objstore.s3.class.tiering",
+  GLACIER_IR: "objstore.s3.class.instant",
+  GLACIER: "objstore.s3.class.flexible",
+  DEEP_ARCHIVE: "objstore.s3.class.deep",
 };
 /** What a list shows beside a file that is not in the ordinary class. */
-const CLASS_MARK: Record<string, string> = { STANDARD_IA: "IA" };
+const CLASS_MARK: Record<string, string> = {
+  STANDARD_IA: "IA",
+  INTELLIGENT_TIERING: "INT",
+  GLACIER_IR: "GIR",
+};
+
+/** It cannot be read now: its class is an archive, and no restored copy of it is
+ *  still in date. */
+export function isArchived(
+  archived: readonly string[],
+  o: { storageClass: string; restore: Restore | null },
+): boolean {
+  if (!archived.includes(o.storageClass)) return false;
+  return !o.restore || o.restore.ongoing || (o.restore.until ?? 0) <= Date.now();
+}
+
+/** The speeds AWS offers per archive class, with what each takes. */
+export const RESTORE_SPEEDS: Record<string, readonly [RestoreSpeed, StringKey][]> = {
+  GLACIER: [
+    ["expedited", "objstore.s3.speed.flexExpedited"],
+    ["standard", "objstore.s3.speed.flexStandard"],
+    ["bulk", "objstore.s3.speed.flexBulk"],
+  ],
+  DEEP_ARCHIVE: [
+    ["standard", "objstore.s3.speed.deepStandard"],
+    ["bulk", "objstore.s3.speed.deepBulk"],
+  ],
+};
 export const classLabel = (c: string): StringKey | null => CLASS_LABEL[c] ?? null;
 export const classMark = (c: string): string | null => CLASS_MARK[c] ?? null;
 

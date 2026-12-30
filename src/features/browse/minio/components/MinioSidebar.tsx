@@ -11,8 +11,8 @@ import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
 import { LanguageChip } from "../../../../shared/ui/LanguageChip";
 import type { Workspace } from "../../../workspaces/types";
-import { isPublic, type Bucket } from "../api";
-import { useMn } from "../context";
+import type { Bucket } from "../api";
+import { blockedPublic, placeIn, useMn } from "../context";
 import { fmtBytes } from "../objects";
 import type { MnTabKind } from "../workspaceTabs";
 import { MnBucketIcon } from "./MnBits";
@@ -61,7 +61,7 @@ export function MinioSidebar({
   const [q, setQ] = useState("");
   const env = workspace.saved.env;
   const needle = q.trim().toLowerCase();
-  const placeOf = (b: Bucket) => (b.place ? [t("minio.place.in", { place: b.place })] : []);
+  const placeOf = (b: Bucket) => (b.place ? [placeIn(t, store, b.place)] : []);
   const shown = buckets.filter((b) => b.name.includes(needle));
   return (
     <aside className="sidebar">
@@ -147,18 +147,23 @@ export function MinioSidebar({
       </div>
       <div className="sidebar-tables mn-buckets">
         {shown.map((b) => {
-          const why = blocked(b.name);
+          const why = b.problem ?? blocked(b.name) ?? blockedPublic(t, b);
           const state = t(`minio.access.${b.access}`);
           return (
-            <div key={b.name} className={"mn-bucket" + (current === b.name ? " cur" : "")}>
+            <div
+              key={b.name}
+              className={
+                "mn-bucket" + (current === b.name ? " cur" : "") + (b.problem ? " off" : "")
+              }
+            >
               <button
                 type="button"
                 className="mn-bucket-open"
                 aria-current={current === b.name ? "true" : undefined}
                 onClick={() => onPick(b.name)}
-                title={[b.name, state, ...placeOf(b)].join(" · ")}
+                title={[b.name, ...(b.problem ? [b.problem] : [state, ...placeOf(b)])].join(" · ")}
               >
-                <MnBucketIcon access={b.access} />
+                <MnBucketIcon bucket={b} />
                 <span className="mn-bucket-n">{b.name}</span>
                 {b.versioning === "on" ? (
                   <span className="mn-mark" title={t("minio.side.versioned")}>
@@ -175,12 +180,12 @@ export function MinioSidebar({
               {/* On is public. It asks before anything changes. Where the provider
                   decides, there is nothing to switch, so it is only said. */}
               {store.access === "external" ? (
-                <span className={"mn-pub" + (isPublic(b.access) ? "" : " private")}>{state}</span>
+                <span className={"mn-pub" + (b.open ? "" : " private")}>{state}</span>
               ) : b.access === "unknown" ? null : (
                 <button
                   type="button"
                   role="switch"
-                  aria-checked={isPublic(b.access)}
+                  aria-checked={b.open}
                   aria-label={t("minio.side.publicSwitch", { bucket: b.name })}
                   className={"mn-pubsw " + b.access}
                   disabled={why !== null}

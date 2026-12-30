@@ -371,7 +371,7 @@ export const en = {
   "ws.connect.removeConn": "Remove connection",
   "ws.connect.openFileTitle": "Open a database or data file",
   "ws.connect.footnote":
-    "SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO · Cloudflare R2 — more engines coming. Your credentials never leave this machine.",
+    "SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO · Amazon S3 · Cloudflare R2 — more engines coming. Your credentials never leave this machine.",
   "ws.connect.dropOnProject": "drop on a project",
   "ws.connect.fail": "Could not connect to “{name}”",
   "ws.openFile.saveFail": "Connected, but the file could not be added to saved connections",
@@ -6339,6 +6339,86 @@ export const en = {
   "consul.console.inputLabel": "HTTP request",
 
   // ---- Object storage providers: what only some have, and what they lack ----
+  "minio.usage.stop": "Stop counting",
+  "minio.usage.resume": "Go on counting",
+  "objstore.s3.region": "region {place}",
+  "objstore.s3.regions": "{count, plural, one {# region} other {# regions}}",
+  "objstore.s3.regionTitle": "Region",
+  "objstore.s3.regionHint": "cannot be changed later",
+  "objstore.s3.globalNames":
+    "Bucket names are shared by every AWS customer, so a common name is likely taken.",
+  "objstore.s3.newPrivate":
+    "A new bucket is private. Block public access is on, so no policy can open it until you turn that off.",
+  "objstore.s3.class.tiering": "Intelligent-Tiering",
+  "objstore.s3.class.instant": "Glacier Instant Retrieval",
+  "objstore.s3.class.flexible": "Glacier Flexible Retrieval",
+  "objstore.s3.class.deep": "Glacier Deep Archive",
+  "objstore.s3.class.minimum":
+    "They also bill for a minimum of 30 days, or 90 for Glacier Instant Retrieval.",
+  "objstore.s3.class.archives": "This archives the object.",
+  "objstore.s3.class.archivesBody":
+    "It will not be readable until you restore it, which takes minutes to hours and costs money. Archive classes also bill for a minimum of 90 or 180 days.",
+  "objstore.s3.archivedMark": "archived",
+  "objstore.s3.archivedHint": "archived, restore before reading",
+  "objstore.s3.skipped":
+    "{count, plural, one {# archived object was skipped: restore it first} other {# archived objects were skipped: restore them first}}",
+  "objstore.s3.frozen": "This object is archived. Restore it first.",
+  "objstore.s3.prev": "Archived: it cannot be read yet",
+  "objstore.s3.prevSub": "restore it first",
+  "objstore.s3.archived": "This object is archived.",
+  "objstore.s3.archivedBody":
+    "It cannot be downloaded, previewed or shared until it is restored, which takes minutes to hours and is billed by AWS.",
+  "objstore.s3.restoring": "Restore in progress.",
+  "objstore.s3.askedAt": "Asked {when}, {speed} speed.",
+  "objstore.s3.noProgress": "AWS gives no progress; ByteTable checks again when you refresh.",
+  "objstore.s3.restored": "Restored copy available until {date}. After that it is archived again.",
+  "objstore.s3.restoreBtn": "Restore…",
+  "objstore.s3.restoringBtn": "Restoring…",
+  "objstore.s3.restore.title": "Restore from archive",
+  "objstore.s3.restore.speed": "Restore speed",
+  "objstore.s3.restore.keep": "Keep the restored copy for",
+  "objstore.s3.restore.days": "days",
+  "objstore.s3.restore.how":
+    "AWS makes a temporary readable copy and bills for the retrieval and for storing that copy. The object stays archived; when the days run out, the copy is removed. ByteTable cannot show progress, only whether it has finished.",
+  "objstore.s3.restore.go": "Start restore",
+  "objstore.s3.restore.started": "Restore started. Refresh later to see whether it has finished",
+  "objstore.s3.speed.expedited": "Expedited",
+  "objstore.s3.speed.standard": "Standard",
+  "objstore.s3.speed.bulk": "Bulk",
+  "objstore.s3.speed.flexExpedited": "1 to 5 minutes · costs the most",
+  "objstore.s3.speed.flexStandard": "3 to 5 hours",
+  "objstore.s3.speed.flexBulk": "5 to 12 hours · costs the least",
+  "objstore.s3.speed.deepStandard": "within 12 hours",
+  "objstore.s3.speed.deepBulk": "within 48 hours · costs the least",
+  "objstore.s3.block.title": "Block public access",
+  "objstore.s3.block.on":
+    "On. No policy can make this bucket public, whatever it says. This is the AWS default.",
+  "objstore.s3.block.partly":
+    "Partly on: some of its four settings are set. Turning it on sets all four.",
+  "objstore.s3.block.off": "Off. A bucket policy decides who can read it.",
+  "objstore.s3.block.account":
+    "Blocked for the whole account. It can only be changed in the account's own S3 settings.",
+  "objstore.s3.block.unknown": "This key may not see whether it is on.",
+  "objstore.s3.block.nowOn": "Public access is blocked for {bucket}",
+  "objstore.s3.block.nowOff": "Block public access is off for {bucket}",
+  "objstore.s3.block.offTitle": "Turn off Block public access?",
+  "objstore.s3.block.net": "This removes the safety net.",
+  "objstore.s3.block.netBody":
+    "The bucket stays private for now, but a bucket policy will be able to make it public. AWS keeps this on for nearly every bucket.",
+  "objstore.s3.block.opens": "This makes the bucket public at once.",
+  "objstore.s3.block.opensBody":
+    "It already has a policy that lets anyone in, and only Block public access holds it back.",
+  "objstore.s3.block.keep": "Keep it on",
+  "objstore.s3.block.turnOff": "Turn off",
+  "objstore.s3.blockedHere":
+    "Block public access is on. Turn it off in the bucket's settings first.",
+  "objstore.s3.blockedAccount": "Public access is blocked for the whole account.",
+  "objstore.s3.blockedPrivate":
+    "Private. Block public access has to be off before this can change.",
+  "objstore.s3.accNote":
+    "Access can also come from IAM policies on users and roles, which ByteTable does not read.",
+  "objstore.s3.usageNote":
+    "S3 has no call for a bucket's size, so ByteTable lists every object and adds them up. Listing is billed per request: about 1,000 objects each. For very large buckets, the daily figure in CloudWatch is cheaper.",
   "minio.notAvailable": "Not available",
   "minio.status.pathStyle": "path-style",
   "minio.status.hostStyle": "host-style",

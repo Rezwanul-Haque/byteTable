@@ -13,13 +13,20 @@ import {
   minioCreateBucket,
   minioEmptyBucket,
   minioSetPublic,
+  minioSetPublicBlock,
   minioStop,
   type Bucket,
   type BucketStat,
 } from "../api";
-import { inFuture, placeName, useMn } from "../context";
+import { inFuture, placeIn, placeName, useMn } from "../context";
 import { bucketProblem, fmtBytes, parseGb } from "../objects";
 import { MnModal, MnMsg, MnNote, MnSwitch } from "./MnBits";
+
+const NEW_PRIVATE = {
+  policy: "minio.new.private",
+  guarded: "objstore.s3.newPrivate",
+  external: "objstore.r2.newPrivate",
+} as const;
 
 export function MnNewBucket({
   onClose,
@@ -36,7 +43,7 @@ export function MnNewBucket({
   const [lock, setLock] = useState(false);
   const [limitText, setLimitText] = useState("");
   /** "" leaves it to the store. */
-  const [place, setPlace] = useState("");
+  const [place, setPlace] = useState(store.homePlace ?? "");
   const [busy, setBusy] = useState(false);
   const n = name.trim();
   const problem = bucketProblem(
@@ -84,19 +91,27 @@ export function MnNewBucket({
           placeholder="byteshop-uploads"
         />
       </label>
-      {problem ? <MnMsg bad>{t(problem)}</MnMsg> : null}
+      {problem ? (
+        <MnMsg bad>{t(problem)}</MnMsg>
+      ) : store.globalNames ? (
+        <MnMsg>{t("objstore.s3.globalNames")}</MnMsg>
+      ) : null}
       {store.places.length ? (
         <div className="ckv-field">
           <span>
-            {t("minio.place.title")} <em>{t("minio.place.hint")}</em>
+            {t(store.homePlace ? "objstore.s3.regionTitle" : "minio.place.title")}{" "}
+            <em>{t(store.homePlace ? "objstore.s3.regionHint" : "minio.place.hint")}</em>
           </span>
           <Select
             className="mn-place"
             value={place}
-            options={["", ...store.places].map((p) => ({ value: p, label: placeName(t, p) }))}
+            options={(store.homePlace ? store.places : ["", ...store.places]).map((p) => ({
+              value: p,
+              label: placeName(t, p),
+            }))}
             onChange={setPlace}
             mono={false}
-            aria-label={t("minio.place.title")}
+            aria-label={t(store.homePlace ? "objstore.s3.regionTitle" : "minio.place.title")}
           />
         </div>
       ) : null}
@@ -145,9 +160,7 @@ export function MnNewBucket({
           />
         </label>
       ) : null}
-      <p className="cs-modal-p">
-        {t(store.access === "external" ? "objstore.r2.newPrivate" : "minio.new.private")}
-      </p>
+      <p className="cs-modal-p">{t(NEW_PRIVATE[store.access])}</p>
       <div className="modal-actions">
         <Btn variant="text" onClick={onClose}>
           {t("common.cancel")}
@@ -266,6 +279,62 @@ export function MnBucketDanger({
         <button type="button" className="btn btn-danger" disabled={!ok} onClick={() => void go()}>
           <Icon name={remove ? "delete_forever" : "delete_sweep"} size={17} />
           <span>{t(remove ? "minio.danger.deleteTitle" : "minio.danger.emptyTitle")}</span>
+        </button>
+      </div>
+    </MnModal>
+  );
+}
+
+/** Turn Block public access off. It says so when that alone opens the bucket. */
+export function MnUnblock({
+  bucket,
+  onClose,
+  onDone,
+}: {
+  bucket: Bucket;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const t = useT();
+  const toast = useToast();
+  const { handleId, store, production, failed } = useMn();
+  const [busy, setBusy] = useState(false);
+  const opens = bucket.openBehindBlock;
+  const go = async () => {
+    setBusy(true);
+    try {
+      await minioSetPublicBlock(handleId, bucket.name, false);
+      toast(t("objstore.s3.block.nowOff", { bucket: bucket.name }), "ok");
+      onDone();
+    } catch (e) {
+      failed(bucket.name, e, false);
+      setBusy(false);
+    }
+  };
+  return (
+    <MnModal title={t("objstore.s3.block.offTitle")} onClose={onClose}>
+      <div className="mn-del-what">
+        <code>{bucket.name}</code>
+        <span>
+          {[
+            ...(production ? [t("minio.production")] : []),
+            ...(bucket.place ? [placeIn(t, store, bucket.place)] : []),
+          ].join(" · ")}
+        </span>
+      </div>
+      <MnNote
+        tone={opens ? "bad" : "warn"}
+        icon={opens ? "public" : "shield"}
+        title={t(opens ? "objstore.s3.block.opens" : "objstore.s3.block.net")}
+      >
+        {t(opens ? "objstore.s3.block.opensBody" : "objstore.s3.block.netBody")}
+      </MnNote>
+      <div className="modal-actions">
+        <Btn variant="text" onClick={onClose}>
+          {t("objstore.s3.block.keep")}
+        </Btn>
+        <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void go()}>
+          <span>{t("objstore.s3.block.turnOff")}</span>
         </button>
       </div>
     </MnModal>

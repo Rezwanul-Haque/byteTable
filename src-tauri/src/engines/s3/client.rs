@@ -22,8 +22,8 @@ use aws_sdk_s3::Client;
 use aws_smithy_http_client::tls::{rustls_provider::CryptoMode, Provider, TlsContext, TrustStore};
 use aws_smithy_http_client::Builder;
 use aws_smithy_runtime_api::client::dns::{DnsFuture, ResolveDns};
+use aws_smithy_runtime_api::client::http::SharedHttpClient;
 
-use crate::shared::engine::ConnectionParams;
 use crate::shared::error::AppError;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -55,36 +55,6 @@ pub(in crate::engines) struct Target {
     pub ca_cert: Option<String>,
 }
 
-impl Target {
-    pub fn minio(params: &ConnectionParams) -> Result<Self, AppError> {
-        let ConnectionParams::Minio {
-            protocol,
-            host,
-            port,
-            region,
-            access_key,
-            path_style,
-            ca_cert,
-            ..
-        } = params
-        else {
-            return Err(AppError::Invalid(format!(
-                "the MinIO connector received {} parameters",
-                params.engine().display_name()
-            )));
-        };
-        Ok(Self {
-            scheme: protocol.as_scheme(),
-            host: host.clone(),
-            port: *port,
-            region: region.clone().unwrap_or_else(|| "us-east-1".to_string()),
-            access_key: access_key.clone(),
-            path_style: *path_style,
-            ca_cert: ca_cert.clone(),
-        })
-    }
-}
-
 /// Every name resolves to the tunnel's local end.
 #[derive(Debug, Clone)]
 struct ToTunnel;
@@ -93,6 +63,50 @@ impl ResolveDns for ToTunnel {
     fn resolve_dns<'a>(&'a self, _name: &'a str) -> DnsFuture<'a> {
         DnsFuture::ready(Ok(vec![IpAddr::V4(Ipv4Addr::LOCALHOST)]))
     }
+}
+
+/// The TLS transport the SDK sends with.
+pub(in crate::engines) fn connector(
+    ca_pem: Option<Vec<u8>>,
+    tunnelled: bool,
+) -> Result<SharedHttpClient, AppError> {
+    let mut trust = TrustStore::empty().with_native_roots(true);
+    if let Some(pem) = ca_pem {
+        trust = trust.with_pem_certificate(pem);
+    }
+    let tls = TlsContext::builder()
+        .with_trust_store(trust)
+        .build()
+        .map_err(|e| AppError::Database(format!("TLS could not be set up ({e}).")))?;
+    let connector = Builder::new()
+        .tls_provider(Provider::Rustls(CryptoMode::AwsLc))
+        .tls_context(tls);
+    Ok(if tunnelled {
+        connector.build_with_resolver(ToTunnel)
+    } else {
+        connector.build_https()
+    })
+}
+
+/// What every client has in common.
+pub(in crate::engines) fn config(
+    region: &str,
+    http: SharedHttpClient,
+) -> aws_sdk_s3::config::Builder {
+    aws_sdk_s3::Config::builder()
+        .behavior_version(BehaviorVersion::latest())
+        .region(Region::new(region.to_string()))
+        // The newer checksum trailers are refused by many S3-compatible
+        // stores, so send one only where the call requires it.
+        .request_checksum_calculation(RequestChecksumCalculation::WhenRequired)
+        .response_checksum_validation(ResponseChecksumValidation::WhenRequired)
+        .retry_config(RetryConfig::standard().with_max_attempts(ATTEMPTS))
+        .timeout_config(
+            TimeoutConfig::builder()
+                .connect_timeout(CONNECT_TIMEOUT)
+                .build(),
+        )
+        .http_client(http)
 }
 
 pub(in crate::engines) fn build(
@@ -138,46 +152,18 @@ pub(in crate::engines) fn build(
         AppError::Invalid("the CA certificate is not one this computer can use".into())
     })?;
 
-    let mut trust = TrustStore::empty().with_native_roots(true);
-    if let Some(ca) = &ca {
-        trust = trust.with_pem_certificate(ca.pem.clone());
-    }
-    let tls = TlsContext::builder()
-        .with_trust_store(trust)
-        .build()
-        .map_err(|e| AppError::Database(format!("TLS could not be set up ({e}).")))?;
-    let connector = Builder::new()
-        .tls_provider(Provider::Rustls(CryptoMode::AwsLc))
-        .tls_context(tls);
-    let connector = if tunnel_port.is_some() {
-        connector.build_with_resolver(ToTunnel)
-    } else {
-        connector.build_https()
-    };
+    let connector = connector(ca.map(|c| c.pem), tunnel_port.is_some())?;
 
-    let config = |url: &str| {
-        aws_sdk_s3::Config::builder()
-            .behavior_version(BehaviorVersion::latest())
-            .region(Region::new(region.clone()))
+    let to = |url: &str| {
+        config(&region, connector.clone())
             .credentials_provider(credentials.clone())
             .endpoint_url(url)
             .force_path_style(*path_style)
-            // The newer checksum trailers are refused by many S3-compatible
-            // stores, so send one only where the call requires it.
-            .request_checksum_calculation(RequestChecksumCalculation::WhenRequired)
-            .response_checksum_validation(ResponseChecksumValidation::WhenRequired)
-            .retry_config(RetryConfig::standard().with_max_attempts(ATTEMPTS))
-            .timeout_config(
-                TimeoutConfig::builder()
-                    .connect_timeout(CONNECT_TIMEOUT)
-                    .build(),
-            )
-            .http_client(connector.clone())
             .build()
     };
     Ok(Built {
-        client: Client::from_conf(config(&dial)),
-        presigner: Client::from_conf(config(&endpoint)),
+        client: Client::from_conf(to(&dial)),
+        presigner: Client::from_conf(to(&endpoint)),
         http,
         dial,
         region,

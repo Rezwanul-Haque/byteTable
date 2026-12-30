@@ -29,7 +29,8 @@ Five facts about it shape everything below:
   `OpenConnection::Object` (wire token `"minio"`). The Rust slice is
   `src-tauri/src/features/object_store/`; its commands are prefixed `minio_`.
 - **Transport: `aws-sdk-s3`.** `src-tauri/src/engines/minio/` has `client.rs` (endpoint, trust,
-  tunnel), `reader.rs`, `writer.rs`, `body.rs`, `admin.rs` and `error.rs`. The SDK's default
+  tunnel), `reader.rs`, `writer.rs`, `body.rs`, `admin.rs` and `error.rs`. (Since ADR-0062
+  all but `admin.rs` are in `engines/s3/`, shared with S3 and R2.) The SDK's default
   features are off, because they bring a second, older TLS stack. It is the only new crate; the
   other AWS crates named in `Cargo.toml` were already in the tree through DynamoDB (ADR-0042).
   Checksum trailers are sent only where S3 requires them, because many compatible stores refuse

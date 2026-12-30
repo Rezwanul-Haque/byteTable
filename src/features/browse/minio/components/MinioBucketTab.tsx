@@ -19,6 +19,7 @@ import {
   minioCountOlder,
   minioRemoveRule,
   minioSetBucketTags,
+  minioSetPublicBlock,
   minioSetQuota,
   minioSetVersioning,
   minioStop,
@@ -28,11 +29,11 @@ import {
   type NewRule,
   type RuleKind,
 } from "../api";
-import { ago, placeName, useMn, when } from "../context";
+import { ago, blockedPublic, placeIn, useMn, when } from "../context";
 import { useBucketStat } from "../hooks/useCounts";
 import { classLabel, fmtBytes, GB, parseGb } from "../objects";
-import { MnBucketIcon, MnMsg, MnPairs, MnSeg } from "./MnBits";
-import { MnAccess, MnBucketDanger } from "./MnBucketDialogs";
+import { MnBucketIcon, MnMsg, MnPairs, MnSeg, MnSwitch } from "./MnBits";
+import { MnAccess, MnBucketDanger, MnUnblock } from "./MnBucketDialogs";
 
 type T = ReturnType<typeof useT>;
 
@@ -192,7 +193,7 @@ export function MinioBucketTab({
   const stat = useBucketStat(bucket ? name : null);
   const [settings, setSettings] = useState<BucketSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [ask, setAsk] = useState<"access" | "empty" | "delete" | null>(null);
+  const [ask, setAsk] = useState<"access" | "unblock" | "empty" | "delete" | null>(null);
   const [adding, setAdding] = useState(false);
   const [limitText, setLimitText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -240,7 +241,8 @@ export function MinioBucketTab({
   };
 
   const flags = settings?.flags ?? bucket;
-  const { access, listable, versioning, lock, place, publicAddress } = flags;
+  const { access, listable, versioning, lock, place, publicAddress, block } = flags;
+  const noPublic = blockedPublic(t, { ...bucket, ...flags });
   const uploads = stat?.uploads ?? [];
   const uploadBytes = uploads.reduce((a, u) => a + u.size, 0);
   const total = stat ? stat.size + stat.hidden + uploadBytes : 0;
@@ -256,7 +258,7 @@ export function MinioBucketTab({
     <div className="cs-pane mn" data-screen-label={store.name + " bucket settings"}>
       <div className="mn-set">
         <header className="mn-set-h">
-          <MnBucketIcon access={access} size={22} />
+          <MnBucketIcon bucket={flags} size={22} />
           <div>
             <h2>{name}</h2>
             {bucket.created || place ? (
@@ -265,7 +267,7 @@ export function MinioBucketTab({
                   ...(bucket.created
                     ? [t("minio.set.created", { date: fmtDate(bucket.created) })]
                     : []),
-                  ...(place ? [t("minio.place.in", { place: placeName(t, place) })] : []),
+                  ...(place ? [placeIn(t, store, place, true)] : []),
                 ].join(" · ")}
               </span>
             ) : null}
@@ -340,11 +342,34 @@ export function MinioBucketTab({
           </section>
         ) : (
           <section className="mn-card">
+            {block ? (
+              <div className="mn-card-h">
+                <div>
+                  <h3>{t("objstore.s3.block.title")}</h3>
+                  <p>{t(`objstore.s3.block.${block}`)}</p>
+                </div>
+                <MnSwitch
+                  on={noPublic !== null}
+                  label={t("objstore.s3.block.title")}
+                  disabled={off || block === "account" || block === "unknown"}
+                  onChange={(on) =>
+                    on
+                      ? void save(
+                          () => minioSetPublicBlock(handleId, name, true),
+                          t("objstore.s3.block.nowOn", { bucket: name }),
+                        )
+                      : setAsk("unblock")
+                  }
+                />
+              </div>
+            ) : null}
             <div className="mn-card-h">
               <div>
                 <h3>{t("minio.acc.title")}</h3>
                 <p>
-                  {t(`minio.acc.${access}`)}
+                  {noPublic && access === "private"
+                    ? t("objstore.s3.blockedPrivate")
+                    : t(`minio.acc.${access}`)}
                   {listable ? " " + t("minio.acc.listable") : ""}
                 </p>
               </div>
@@ -355,12 +380,12 @@ export function MinioBucketTab({
                   {
                     value: "private",
                     label: t("minio.acc.privateBtn"),
-                    disabled: off || access === "unknown",
+                    disabled: off || access === "unknown" || noPublic !== null,
                   },
                   {
                     value: "public-read",
                     label: t("minio.acc.publicBtn"),
-                    disabled: off || access === "unknown",
+                    disabled: off || access === "unknown" || noPublic !== null,
                   },
                   ...(access === "public-write"
                     ? [{ value: "public-write" as const, label: t("minio.access.public-write") }]
@@ -372,7 +397,7 @@ export function MinioBucketTab({
                 onPick={() => setAsk("access")}
               />
             </div>
-            {policy ? (
+            {policy && (access === "custom" || !noPublic) ? (
               <details className="mn-policy">
                 <summary>
                   {t(access === "custom" ? "minio.acc.ownPolicy" : "minio.acc.policy")}
@@ -382,6 +407,7 @@ export function MinioBucketTab({
               </details>
             ) : null}
             {settings?.policy.error ? <MnMsg icon="lock">{settings.policy.error}</MnMsg> : null}
+            {block ? <p className="mn-card-note">{t("objstore.s3.accNote")}</p> : null}
           </section>
         )}
 
@@ -702,6 +728,16 @@ export function MinioBucketTab({
         </section>
       </div>
 
+      {ask === "unblock" ? (
+        <MnUnblock
+          bucket={{ ...bucket, ...flags }}
+          onClose={() => setAsk(null)}
+          onDone={() => {
+            setAsk(null);
+            void Promise.all([load(), reloadBuckets()]);
+          }}
+        />
+      ) : null}
       {ask === "access" ? (
         <MnAccess
           bucket={{ ...bucket, ...flags }}

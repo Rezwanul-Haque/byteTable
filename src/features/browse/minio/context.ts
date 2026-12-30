@@ -69,6 +69,23 @@ const PLACE_NAME: Record<string, StringKey> = {
   OC: "objstore.r2.place.oc",
 };
 
+/** "region eu-west-1", or "location WEUR" where a place is only a hint. */
+export const placeIn = (
+  t: ReturnType<typeof useT>,
+  store: StoreProfile,
+  place: string,
+  long = false,
+): string =>
+  t(store.homePlace ? "objstore.s3.region" : "minio.place.in", {
+    place: long ? placeName(t, place) : place,
+  });
+
+/** Why no policy can open this bucket, or null. */
+export function blockedPublic(t: ReturnType<typeof useT>, bucket: Bucket): string | null {
+  if (bucket.block === "account") return t("objstore.s3.blockedAccount");
+  return bucket.block === "on" ? t("objstore.s3.blockedHere") : null;
+}
+
 /** "WEUR · Western Europe"; the plain code when it has no name here. */
 export function placeName(t: ReturnType<typeof useT>, place: string): string {
   const key = PLACE_NAME[place];

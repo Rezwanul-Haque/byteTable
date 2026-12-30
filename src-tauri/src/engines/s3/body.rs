@@ -2,20 +2,41 @@
 //! a 16 MB part shows progress before it is finished. Nothing is buffered beyond
 //! one chunk, whatever the part size.
 
-use std::io::SeekFrom;
+use std::io::{Read, Seek, SeekFrom};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
 use aws_sdk_s3::primitives::{ByteStream, SdkBody};
+use base64::Engine;
 use bytes::Bytes;
 use http_body::{Body, Frame, SizeHint};
+use md5::{Digest, Md5};
 use tokio::io::{AsyncRead, AsyncSeek, ReadBuf};
 
+use crate::shared::error::AppError;
 use crate::shared::object_store::FileSlice;
 
 const CHUNK: usize = 64 * 1024;
+/// The checksum of nothing.
+pub(super) const EMPTY_MD5: &str = "1B2M2Y8AsgTpgAmY7PhCfg==";
+
+/// The slice's MD5 as `Content-MD5` takes it. It is read once more for this.
+pub(super) async fn md5(slice: &FileSlice) -> Result<String, AppError> {
+    let slice = slice.clone();
+    let read = move || -> std::io::Result<String> {
+        let mut file = std::fs::File::open(&slice.path)?;
+        file.seek(SeekFrom::Start(slice.offset))?;
+        let mut hash = Md5::new();
+        std::io::copy(&mut file.take(slice.len), &mut hash)?;
+        Ok(base64::engine::general_purpose::STANDARD.encode(hash.finalize()))
+    };
+    tokio::task::spawn_blocking(read)
+        .await
+        .map_err(|_| AppError::Io("the file could not be read".into()))?
+        .map_err(|e| AppError::Io(format!("the file could not be read ({e})")))
+}
 
 struct FileBody {
     file: std::io::Result<tokio::fs::File>,

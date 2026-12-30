@@ -4,6 +4,8 @@
 
 import { create } from "zustand";
 
+import type { RestoreSpeed } from "./api";
+
 export type MnTabKind = "objects" | "bucket" | "usage";
 
 export interface MnTab {
@@ -35,6 +37,9 @@ export interface MnState {
   revs: Record<string, number>;
   /** Buckets where this key was refused a write, with what the server said. */
   denied: Record<string, string>;
+  /** Restores asked for in this session, by "bucket/key": S3 says neither when
+   *  one was asked nor how fast it goes. */
+  restores: Record<string, { at: number; speed: RestoreSpeed }>;
 }
 
 export function initialMnState(): MnState {
@@ -47,6 +52,7 @@ export function initialMnState(): MnState {
     transfersOpen: false,
     revs: {},
     denied: {},
+    restores: {},
   };
 }
 

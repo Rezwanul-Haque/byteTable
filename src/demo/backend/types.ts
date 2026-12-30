@@ -24,6 +24,7 @@ export const HANDLE = {
   mongo: "demo-mongo",
   consul: "demo-consul",
   minio: "demo-minio",
+  s3: "demo-s3",
   r2: "demo-r2",
 } as const;
 
@@ -35,6 +36,7 @@ export const CONN_ID = {
   mongo: "demo-catalog",
   consul: "demo-mesh",
   minio: "demo-files",
+  s3: "demo-assets",
   r2: "demo-cdn",
 } as const;
 

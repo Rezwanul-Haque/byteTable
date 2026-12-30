@@ -12,8 +12,8 @@ use super::domain::{group_of, Group};
 use crate::shared::error::AppError;
 use crate::shared::object_store::{
     public_read_policy, BucketAccess, BucketFlags, BucketInfo, DeleteFailure, LifecycleRule,
-    ListQuery, NewBucket, ObjectEntry, ObjectRef, ObjectStoreConnection, ObjectVersion, Quota,
-    UnfinishedUpload, Versioning,
+    ListQuery, NewBucket, ObjectEntry, ObjectRef, ObjectStoreConnection, ObjectVersion,
+    PublicBlock, Quota, RestoreSpeed, UnfinishedUpload, Versioning,
 };
 
 pub type Conn = Arc<dyn ObjectStoreConnection>;
@@ -127,7 +127,8 @@ pub async fn list(
                     size: v.size,
                     modified: v.modified,
                     etag: String::new(),
-                    storage_class: String::new(),
+                    storage_class: v.storage_class,
+                    restore: v.restore,
                 },
             }),
         }
@@ -1002,7 +1003,13 @@ pub async fn set_public(
     public: bool,
     replace: bool,
 ) -> Result<(), AppError> {
-    let access = conn.bucket_flags(bucket).await.access;
+    let flags = conn.bucket_flags(bucket).await;
+    let access = flags.access;
+    if public && matches!(flags.block, Some(PublicBlock::On | PublicBlock::Account)) {
+        return Err(AppError::Invalid(
+            "Block public access is on, so no policy can make this bucket public".into(),
+        ));
+    }
     if !replace && matches!(access, BucketAccess::Custom | BucketAccess::Unknown) {
         return Err(AppError::Invalid(
             "this bucket has a policy of its own, which would be lost".into(),
@@ -1041,6 +1048,31 @@ fn known_class(conn: &Conn, class: &str) -> Result<(), AppError> {
         "{} has no storage class {class}",
         profile.name
     )))
+}
+
+/// Ask for an archived object back.
+pub async fn restore(
+    conn: &Conn,
+    bucket: &str,
+    key: &str,
+    days: u32,
+    speed: RestoreSpeed,
+) -> Result<(), AppError> {
+    if days == 0 {
+        return Err(AppError::Invalid(
+            "keep the copy for at least one day".into(),
+        ));
+    }
+    let class = conn.head(bucket, key, None).await?.storage_class;
+    if !conn.profile().archived.contains(&class) {
+        return Err(AppError::Invalid("this object is not archived".into()));
+    }
+    if class == "DEEP_ARCHIVE" && speed == RestoreSpeed::Expedited {
+        return Err(AppError::Invalid(
+            "Glacier Deep Archive has no expedited speed".into(),
+        ));
+    }
+    conn.restore(bucket, key, days, speed).await
 }
 
 pub async fn set_class(conn: &Conn, bucket: &str, key: &str, class: &str) -> Result<(), AppError> {

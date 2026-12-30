@@ -228,6 +228,7 @@ pub fn dialect(engine: Engine, server_version: &str) -> String {
         Engine::Typesense => "Typesense",
         Engine::Consul => "Consul",
         Engine::Minio => "MinIO",
+        Engine::S3 => "Amazon S3",
         Engine::R2 => "Cloudflare R2",
         Engine::Redis => "Redis",
         #[allow(unreachable_patterns)]

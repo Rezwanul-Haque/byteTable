@@ -3,12 +3,16 @@
 //! - **AccessDenied** → [`AppError::Unsupported`]: a key that reads and may not
 //!   write is ordinary, and it is the kind the renderer turns actions off on.
 //! - **NoSuch…** → [`AppError::NotFound`].
-//! - The five ways a connect goes wrong each get their own sentence.
+//! - The ways a connect goes wrong each get their own sentence.
 
 use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use std::error::Error as StdError;
 
 use crate::shared::error::AppError;
+
+/// Temporary credentials or an SSO session that ran out while connected.
+const SIGN_IN_EXPIRED: &str =
+    "Your sign-in has expired. For an SSO profile, run `aws sso login` for it. Then connect again.";
 
 /// Codes that mean "this key may not".
 pub(in crate::engines) fn is_denied(code: &str, status: Option<u16>) -> bool {
@@ -54,6 +58,19 @@ pub(super) fn from_code(what: &str, code: &str, message: &str, status: Option<u1
         "AuthorizationHeaderMalformed" | "InvalidRegion" => AppError::Database(format!(
             "The server is set up for another region. {message}"
         )),
+        "ExpiredToken" | "ExpiredTokenException" | "TokenRefreshRequired" => {
+            AppError::Database(SIGN_IN_EXPIRED.into())
+        }
+        "InvalidObjectState" => AppError::Database(
+            "This object is archived, so it cannot be read or copied until it is restored.".into(),
+        ),
+        "RestoreAlreadyInProgress" => {
+            AppError::Database("A restore of this object is already in progress.".into())
+        }
+        "GlacierExpeditedRetrievalNotAvailable" => AppError::Database(
+            "AWS has no room for an expedited restore now. Try again later, or use Standard speed."
+                .into(),
+        ),
         "NoSuchBucket" => AppError::NotFound("This bucket no longer exists.".into()),
         "NoSuchKey" | "NotFound" | "NoSuchVersion" => {
             AppError::NotFound("This object no longer exists.".into())
@@ -90,7 +107,9 @@ pub(super) fn from_code(what: &str, code: &str, message: &str, status: Option<u1
 /// A failure below S3, said plainly.
 fn transport(chain: &str) -> String {
     let low = chain.to_lowercase();
-    if ["certificate", "unknownissuer", "tls", "handshake"]
+    if low.contains("credentials") || low.contains("sso ") {
+        SIGN_IN_EXPIRED.into()
+    } else if ["certificate", "unknownissuer", "tls", "handshake"]
         .iter()
         .any(|w| low.contains(w))
     {
@@ -117,23 +136,6 @@ pub(in crate::engines) fn chain(err: &dyn StdError) -> String {
     out
 }
 
-/// The console port answers S3 calls with this sentence, or with its web page.
-pub(super) fn is_console_answer(body: &str) -> bool {
-    body.contains("must be made to API port")
-        || body.contains("MinIO Console")
-        || body
-            .trim_start()
-            .to_lowercase()
-            .starts_with("<!doctype html")
-}
-
-pub(super) fn console_port(port: u16) -> AppError {
-    AppError::Database(format!(
-        "Port {port} is the web console, not the S3 API. Use the API port, which is 9000 unless \
-         the server was set up with another."
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -158,25 +160,12 @@ mod tests {
         ]
         .iter()
         .map(|c| from_code("list buckets", c, "", Some(403)).to_string())
-        .chain([
-            transport("invalid peer certificate: UnknownIssuer"),
-            console_port(9001).to_string(),
-        ])
+        .chain([transport("invalid peer certificate: UnknownIssuer")])
         .collect();
         let unique: std::collections::HashSet<_> = said.iter().collect();
-        assert_eq!(unique.len(), 5, "{said:?}");
+        assert_eq!(unique.len(), 4, "{said:?}");
         assert!(said[1].contains("secret key"));
         assert!(said[2].contains("clock"));
         assert!(said[3].contains("trust"));
-        assert!(said[4].contains("web console"));
-    }
-
-    #[test]
-    fn the_console_is_recognised_by_what_it_answers() {
-        assert!(is_console_answer(
-            "<Message>S3 API Requests must be made to API port.</Message>"
-        ));
-        assert!(is_console_answer("<!DOCTYPE html><html>"));
-        assert!(!is_console_answer("<ListAllMyBucketsResult/>"));
     }
 }

@@ -124,6 +124,15 @@ const DRAWN_GLYPHS: Partial<Record<BadgeEngine, ReactNode>> = {
       <path d="M12 4.4c-4.2 0-7.4 1.1-7.4 2.7l1.7 10.7c.2 1.1 2.6 1.9 5.7 1.9s5.5-.8 5.7-1.9l1.7-10.7c0-1.6-3.2-2.7-7.4-2.7zm0 1.6c3.2 0 5.4.7 5.4 1.1S15.2 8.2 12 8.2s-5.4-.7-5.4-1.1S8.8 6 12 6z" />
     </g>
   ),
+  // The same bucket with a window in it, for the store the others are named after.
+  s3: (
+    <g transform={DRAWN_FIT}>
+      <path
+        fillRule="evenodd"
+        d="M12 4.4c-4.2 0-7.4 1.1-7.4 2.7l1.7 10.7c.2 1.1 2.6 1.9 5.7 1.9s5.5-.8 5.7-1.9l1.7-10.7c0-1.6-3.2-2.7-7.4-2.7zm0 1.6c3.2 0 5.4.7 5.4 1.1S15.2 8.2 12 8.2s-5.4-.7-5.4-1.1S8.8 6 12 6zM9.6 11.2h4.8V16H9.6z"
+      />
+    </g>
+  ),
   // Not an engine: the M35 data-file workspace. A table, since that is all a
   // CSV is.
   csv: (

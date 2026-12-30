@@ -19,6 +19,7 @@ use engines::mysql::MysqlConnector;
 use engines::postgres::PostgresConnector;
 use engines::r2::R2Connector;
 use engines::redis::RedisConnector;
+use engines::s3::S3Connector;
 use engines::sqlite::SqliteConnector;
 use engines::typesense::TypesenseConnector;
 use features::connection_bundle::commands::ConnectionBundleState;
@@ -482,6 +483,8 @@ pub fn run() {
             // connector returns an `OpenConnection::Object`, kept apart from
             // every other family by the manager's `get_object_store` seam.
             registry.register(Engine::Minio, Arc::new(MinioConnector));
+            // Amazon S3: the same adapter, one client per region.
+            registry.register(Engine::S3, Arc::new(S3Connector));
             // Cloudflare R2: the same adapter, on Cloudflare's endpoint.
             registry.register(Engine::R2, Arc::new(R2Connector));
             app.manage(ConnectionsState::new(
@@ -907,6 +910,8 @@ pub fn run() {
             features::object_store::commands::minio_remove_version,
             features::object_store::commands::minio_set_metadata,
             features::object_store::commands::minio_set_class,
+            features::object_store::commands::minio_restore,
+            features::object_store::commands::minio_set_public_block,
             features::object_store::commands::minio_set_tags,
             features::object_store::commands::minio_create_bucket,
             features::object_store::commands::minio_empty_bucket,

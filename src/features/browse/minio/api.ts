@@ -16,6 +16,15 @@ import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { isAppErrorPayload } from "../../../shared/api/error";
 import type { Group } from "./objects";
 
+/** Block public access, S3's switch over every policy. */
+export type PublicBlock = "on" | "partly" | "off" | "account" | "unknown";
+/** An archived object's restore. S3 tells no speed and no progress. */
+export interface Restore {
+  ongoing: boolean;
+  /** Until when the finished copy can be read. */
+  until: number | null;
+}
+export type RestoreSpeed = "expedited" | "standard" | "bulk";
 export type BucketAccess = "private" | "public-read" | "public-write" | "custom" | "unknown";
 export type Versioning = "off" | "on" | "paused" | "unknown";
 
@@ -35,6 +44,14 @@ export interface BucketFlags {
   place: string | null;
   /** The host its objects can be downloaded from without a key, where known. */
   publicAddress: string | null;
+  /** Anyone can read something in it now. */
+  open: boolean;
+  /** Null where the store has no such switch. */
+  block: PublicBlock | null;
+  /** A public policy that only the block holds back. */
+  openBehindBlock: boolean;
+  /** Why the bucket cannot be used at all, when that is known. */
+  problem: string | null;
 }
 
 export interface Bucket extends BucketFlags {
@@ -48,6 +65,7 @@ export interface S3Object {
   modified: number;
   etag: string;
   storageClass: string;
+  restore: Restore | null;
   /** Its latest version is a delete marker; `modified` is then when. */
   deleted: boolean;
   /** 0 when the listing did not look. */
@@ -74,6 +92,7 @@ export interface ObjectHead {
   lockUntil: number | null;
   legalHold: boolean;
   versionId: string | null;
+  restore: Restore | null;
 }
 
 export interface ObjectVersion {
@@ -83,6 +102,8 @@ export interface ObjectVersion {
   modified: number;
   latest: boolean;
   marker: boolean;
+  storageClass: string;
+  restore: Restore | null;
 }
 
 export interface GroupTotal {
@@ -208,7 +229,7 @@ export interface FindQuery {
 }
 
 export interface Found {
-  objects: Pick<S3Object, "key" | "size" | "modified">[];
+  objects: Pick<S3Object, "key" | "size" | "modified" | "storageClass" | "restore">[];
   /** Every match, also those past the limit. */
   count: number;
   size: number;
@@ -225,9 +246,6 @@ export interface NewRule {
   class?: string;
 }
 export type Destination = { file: string } | { folder: string };
-
-export const isPublic = (access: BucketAccess): boolean =>
-  access === "public-read" || access === "public-write";
 
 /** True when a call failed because the access key may not make it. */
 export function isDenied(error: unknown): boolean {
@@ -460,6 +478,22 @@ export function minioSetClass(
   storageClass: string,
 ): Promise<void> {
   return invoke("minio_set_class", { handleId, bucket, key, class: storageClass });
+}
+
+/** Ask for a readable copy of an archived object. It takes minutes to hours. */
+export function minioRestore(
+  handleId: string,
+  bucket: string,
+  key: string,
+  days: number,
+  speed: RestoreSpeed,
+): Promise<void> {
+  return invoke("minio_restore", { handleId, bucket, key, days, speed });
+}
+
+/** All four settings of Block public access together. */
+export function minioSetPublicBlock(handleId: string, bucket: string, on: boolean): Promise<void> {
+  return invoke("minio_set_public_block", { handleId, bucket, on });
 }
 
 export function minioSetTags(

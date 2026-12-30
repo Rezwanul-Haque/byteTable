@@ -1,5 +1,5 @@
 //! The **object-storage port family**: buckets of files, each under a key,
-//! reached over the S3 API. MinIO and Cloudflare R2 are the engines; any
+//! reached over the S3 API. MinIO, Amazon S3 and Cloudflare R2 are the engines; any
 //! S3-compatible store fits. What a store can do is its [`StoreProfile`].
 //!
 //! Two facts about the shape decide what is here:
@@ -31,6 +31,9 @@ use crate::shared::error::AppError;
 pub enum AccessModel {
     /// A bucket policy, which ByteTable reads and writes.
     Policy,
+    /// A bucket policy, behind a switch that overrules it: S3's Block public
+    /// access.
+    Guarded,
     /// The provider's own settings, which the S3 API can neither read nor
     /// change. ByteTable knows only the addresses the connection was given.
     External,
@@ -57,13 +60,24 @@ pub struct StoreProfile {
     pub access: AccessModel,
     /// Storage classes an object can be in, the ordinary one first.
     pub classes: Vec<String>,
+    /// The classes an object cannot be read in until it has been restored.
+    pub archived: Vec<String>,
+    /// Cheaper classes bill for a least number of days.
+    pub minimum_storage: bool,
     /// Where a new bucket can be put. Empty when there is no choice.
     pub places: Vec<String>,
+    /// The place a new bucket goes unless another is picked. With one, a bucket
+    /// always is in a place (S3's regions); without, a place is only a hint.
+    pub home_place: Option<String>,
+    /// A bucket's name is taken for every customer, not only for this one.
+    pub global_names: bool,
     /// It accepts a lifecycle rule that clears unfinished uploads.
     pub abort_rule: bool,
     /// The server measures its buckets by itself. Without this every size comes
     /// from listing, which some providers charge for.
     pub scans_usage: bool,
+    /// Each request is billed, listing included.
+    pub paid_requests: bool,
     pub path_style: bool,
     /// Address of the provider's page about its buckets: a bucket's own page is
     /// this, its name and `/settings`.
@@ -94,6 +108,39 @@ pub enum Versioning {
     /// Was on. Versions made then are kept; writes made since replace.
     Paused,
     Unknown,
+}
+
+/// S3's Block public access, whose four settings ByteTable keeps as one switch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PublicBlock {
+    On,
+    /// Some of the four settings.
+    Partly,
+    Off,
+    /// On for the whole account, whatever the bucket says.
+    Account,
+    /// The key may not read it.
+    Unknown,
+}
+
+/// Where an archived object's restore stands.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Restore {
+    /// It has been asked for and is not finished. S3 tells no more than that.
+    pub ongoing: bool,
+    /// Until when the finished copy can be read.
+    pub until: Option<i64>,
+}
+
+/// How fast an archived object is brought back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RestoreSpeed {
+    Expedited,
+    Standard,
+    Bulk,
 }
 
 /// Object lock's default retention.
@@ -127,6 +174,14 @@ pub struct BucketFlags {
     /// The host its objects can be downloaded from without a key, when the
     /// connection was given one.
     pub public_address: Option<String>,
+    /// Anyone can read something in it now.
+    pub open: bool,
+    /// `None` where the store has no such switch.
+    pub block: Option<PublicBlock>,
+    /// It has a public policy that only the block holds back.
+    pub open_behind_block: bool,
+    /// Why the bucket cannot be used at all, when that is known.
+    pub problem: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,6 +192,8 @@ pub struct ObjectEntry {
     pub modified: i64,
     pub etag: String,
     pub storage_class: String,
+    /// Only for an archived object whose restore was asked for.
+    pub restore: Option<Restore>,
 }
 
 /// One page of a listing.
@@ -159,6 +216,8 @@ pub struct ObjectVersion {
     pub latest: bool,
     /// A delete marker: it holds no data and hides the versions under it.
     pub marker: bool,
+    pub storage_class: String,
+    pub restore: Option<Restore>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -188,6 +247,7 @@ pub struct ObjectHead {
     pub lock_until: Option<i64>,
     pub legal_hold: bool,
     pub version_id: Option<String>,
+    pub restore: Option<Restore>,
 }
 
 /// Bytes of one range of an object.
@@ -406,6 +466,16 @@ pub trait ObjectWriter: Send + Sync {
     /// Move an object to another storage class. S3 does it by copying the object
     /// onto itself, so everything else about it is carried over.
     async fn set_class(&self, bucket: &str, key: &str, class: &str) -> Result<(), AppError>;
+    /// Ask for a readable copy of an archived object, kept for some days.
+    async fn restore(
+        &self,
+        bucket: &str,
+        key: &str,
+        days: u32,
+        speed: RestoreSpeed,
+    ) -> Result<(), AppError>;
+    /// All four settings of Block public access together.
+    async fn set_public_block(&self, bucket: &str, on: bool) -> Result<(), AppError>;
     async fn set_tags(
         &self,
         bucket: &str,

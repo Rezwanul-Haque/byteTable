@@ -1,8 +1,8 @@
 // In-memory MinIO backend for the /v2 demo.
 //
 // Serves the `minio_*` commands from `src/features/browse/minio/api.ts` over
-// five small MinIO buckets and three Cloudflare R2 ones; bucket names are
-// unique across both, so only a listing asks which connection it is for. It follows S3's own rules where the workspace leans on
+// five small MinIO buckets and four Amazon S3 ones and three Cloudflare R2 ones; bucket names are
+// unique across them, so only a listing asks which connection it is for. It follows S3's own rules where the workspace leans on
 // them: a listing folds keys at the next slash and matches the start of a name,
 // a delete in a versioned bucket adds a marker, a paused bucket replaces its
 // `null` version, and only removing a version frees space.
@@ -12,6 +12,7 @@
 
 import type {
   Bucket,
+  BucketFlags,
   BucketSettings,
   BucketStat,
   Deleted,
@@ -31,7 +32,7 @@ import type {
   Transfer,
   UnfinishedUpload,
 } from "../../features/browse/minio/api";
-import { groupOf, partCount, PART, s3uri } from "../../features/browse/minio/objects";
+import { groupOf, partCount, PART } from "../../features/browse/minio/objects";
 import type { OpenResult } from "../../features/connections/api";
 import { HANDLE, fail, type HandlerTable, type InvokeArgs } from "./types";
 
@@ -97,6 +98,7 @@ function version(key: string, size: number, at: number, extra: Partial<Stored> =
     modified: at,
     latest: true,
     marker: false,
+    restore: null,
     type: typeOf(key),
     body: null,
     metadata: {},
@@ -121,6 +123,10 @@ function bucket(name: string, ageDays: number, extra: Partial<Bucket> = {}): Sto
       lock: null,
       place: null,
       publicAddress: null,
+      open: false,
+      block: null,
+      openBehindBlock: false,
+      problem: null,
       ...extra,
     },
     keys: new Map(),
@@ -340,8 +346,77 @@ function seed(): Map<string, Store> {
   add(offsite, "postgres/2026-07-10/byteshop_prod.sql.gz", 388 * MB, 24 * 62, cold);
   add(offsite, "redis/dump-2026-09-10.rdb", 86 * MB, 8);
 
+  const s3 = (name: string, ageDays: number, place: string, extra: Partial<Bucket> = {}) => ({
+    ...bucket(name, ageDays, { place, block: "on", ...extra }),
+    handle: HANDLE.s3,
+  });
+  const assets = s3("byteshop-assets-prod", 610, "eu-central-1", { versioning: "on" });
+  assets.tags = { team: "storefront", env: "prod" };
+  assets.rules = [rule("class", 90, "products/", "STANDARD_IA"), rule("versions", 60, "")];
+  add(assets, "brand/logo.svg", 312, 5200);
+  add(assets, "banners/hero.mp4", 18.4 * MB, 310, { type: "video/mp4", ...cold });
+  for (const [i, kb] of [284, 301, 96, 742, 255, 268].entries()) {
+    add(assets, "products/p-" + (1001 + i) + "-front.jpg", kb * KB, 52 - i * 8, {
+      ...(i % 4 === 1 ? cold : {}),
+      tags: { range: "autumn" },
+    });
+  }
+  const site = s3("byteshop-static-site", 300, "us-east-1", {
+    access: "public-read",
+    block: "off",
+  });
+  add(site, "index.html", 4 * KB, 40, {
+    type: "text/html",
+    ...text("<!doctype html>\n<title>ByteShop</title>\n<h1>ByteShop</h1>\n"),
+  });
+  add(site, "assets/logo.svg", 312, 400);
+  add(site, "assets/app.js", 212 * KB, 40);
+  const archive = s3("byteshop-archive", 900, "eu-west-1", {
+    versioning: "on",
+    lock: { mode: "compliance", days: 365 },
+  });
+  archive.rules = [rule("class", 180, "postgres/", "DEEP_ARCHIVE")];
+  const dump = (month: string, mb: number, days: number, extra: Partial<Stored>) =>
+    add(archive, `postgres/${month}/byteshop_prod-${month}-01.sql.gz`, mb * MB, 24 * days, extra);
+  dump("2026-09", 418, 10, { storageClass: "GLACIER_IR" });
+  dump("2026-06", 402, 100, { storageClass: "GLACIER" });
+  dump("2026-03", 391, 190, { storageClass: "DEEP_ARCHIVE" });
+  dump("2025-12", 377, 280, {
+    storageClass: "DEEP_ARCHIVE",
+    restore: { ongoing: false, until: now + 3 * DAY },
+  });
+  dump("2025-09", 360, 370, {
+    storageClass: "DEEP_ARCHIVE",
+    restore: { ongoing: true, until: null },
+  });
+  add(
+    archive,
+    "README.txt",
+    0,
+    24 * 400,
+    text("Cold backups. Monthly dumps move to Deep Archive after 180 days.\n"),
+  );
+  const lake = s3("byteshop-data-lake", 200, "eu-central-1");
+  lake.rules = [rule("uploads", 7, "")];
+  lake.uploads = [
+    {
+      key: "orders/dt=2026-09-10/part-0003.parquet",
+      id: hex(16),
+      started: now - 2 * DAY,
+      parts: 12,
+      size: 192 * MB,
+    },
+  ];
+  for (const [i, day] of ["10", "09", "08"].entries()) {
+    for (const n of [0, 1, 2]) {
+      add(lake, `orders/dt=2026-09-${day}/part-000${n}.parquet`, (118 + n * 9) * MB, 6 + 24 * i, {
+        storageClass: "INTELLIGENT_TIERING",
+      });
+    }
+  }
+
   return new Map(
-    [backups, exports, logs, media, tmp, cdn, offsite, avatars].map(
+    [backups, exports, logs, media, tmp, assets, site, archive, lake, cdn, offsite, avatars].map(
       (b) => [b.info.name, b] as const,
     ),
   );
@@ -372,10 +447,60 @@ export function minioOpenResult(wantReadOnly: boolean): OpenResult {
       quota: true,
       access: "policy",
       classes: ["STANDARD"],
+      archived: [],
+      minimumStorage: false,
+      homePlace: null,
+      globalNames: false,
+      paidRequests: false,
       places: [],
       abortRule: false,
       scansUsage: true,
       pathStyle: true,
+      dashboard: null,
+    },
+    readOnly: wantReadOnly,
+  };
+}
+
+export function s3OpenResult(wantReadOnly: boolean): OpenResult {
+  return {
+    handleId: HANDLE.s3,
+    engineInfo: { engine: "s3", serverVersion: "S3 API" },
+    kind: "minio",
+    schemas: [],
+    store: {
+      name: "Amazon S3",
+      shortName: "S3",
+      versioning: true,
+      lock: true,
+      tags: true,
+      bucketTags: true,
+      quota: false,
+      access: "guarded",
+      classes: [
+        "STANDARD",
+        "INTELLIGENT_TIERING",
+        "STANDARD_IA",
+        "GLACIER_IR",
+        "GLACIER",
+        "DEEP_ARCHIVE",
+      ],
+      archived: ["GLACIER", "DEEP_ARCHIVE"],
+      minimumStorage: true,
+      places: [
+        "us-east-1",
+        "us-west-2",
+        "eu-west-1",
+        "eu-central-1",
+        "ap-south-1",
+        "ap-southeast-1",
+      ],
+      homePlace: "eu-central-1",
+      globalNames: true,
+      abortRule: true,
+      scansUsage: false,
+      paidRequests: true,
+      pathStyle: false,
       dashboard: null,
     },
     readOnly: wantReadOnly,
@@ -398,6 +523,11 @@ export function r2OpenResult(wantReadOnly: boolean): OpenResult {
       quota: false,
       access: "external",
       classes: ["STANDARD", "STANDARD_IA"],
+      archived: [],
+      minimumStorage: false,
+      homePlace: null,
+      globalNames: false,
+      paidRequests: false,
       places: ["WNAM", "ENAM", "WEUR", "EEUR", "APAC", "OC"],
       abortRule: true,
       scansUsage: false,
@@ -412,6 +542,34 @@ export function r2OpenResult(wantReadOnly: boolean): OpenResult {
 
 const of = (name: unknown): Store =>
   buckets.get(String(name)) ?? fail("notFound", "Not found: This bucket no longer exists.");
+/** Where a share link to a bucket's object starts. */
+function linkBase({ handle, info: { name, place } }: Store): string {
+  if (handle === HANDLE.s3) return `https://${name}.s3.${place}.amazonaws.com/`;
+  return handle === HANDLE.r2
+    ? `https://7d0c3e5a9b1f42c8a6e4d2b0f9c7a531.r2.cloudflarestorage.com/${name}/`
+    : `https://files.byteshop.local:9000/${name}/`;
+}
+
+/** What a bucket is set to, as the screens read it: a public policy does not
+ *  count while Block public access holds it back. */
+function flagsOf({ info }: Store): BucketFlags {
+  const { access, listable, versioning, lock, place, publicAddress, block } = info;
+  const isPublic = access === "public-read";
+  const held = block === "on";
+  return {
+    access: isPublic && held ? "private" : access,
+    listable,
+    versioning,
+    lock,
+    place,
+    publicAddress,
+    block,
+    open: isPublic && !held,
+    openBehindBlock: isPublic && held,
+    problem: null,
+  };
+}
+
 /** One connection's buckets, by name. */
 const mine = (handleId: unknown): Store[] =>
   [...buckets.values()]
@@ -464,6 +622,7 @@ const entry = (v: Stored, deleted: boolean, versions: number, size = v.size): S3
   modified: v.modified,
   etag: v.etag,
   storageClass: v.storageClass,
+  restore: v.restore,
   deleted,
   versions,
 });
@@ -602,10 +761,10 @@ function setTransfer(id: unknown, state: Transfer["state"]): void {
 
 export const minioHandlers: HandlerTable = {
   minio_stop: () => undefined,
-  minio_list_buckets: (a) => mine(a.handleId).map((b) => ({ ...b.info })),
+  minio_list_buckets: (a) => mine(a.handleId).map((b) => ({ ...b.info, ...flagsOf(b) })),
   minio_bucket_names: (a) => mine(a.handleId).map((b) => b.info.name),
   minio_server_usage: (a): ServerUsage | null =>
-    a.handleId === HANDLE.r2
+    a.handleId === HANDLE.r2 || a.handleId === HANDLE.s3
       ? null
       : {
           drives: 4,
@@ -639,17 +798,22 @@ export const minioHandlers: HandlerTable = {
       lockUntil: until || null,
       legalHold: false,
       versionId: v.id,
+      restore: v.restore,
     };
   },
   minio_versions: (a): ObjectVersion[] =>
-    (of(a.bucket).keys.get(a.key) ?? []).map(({ key, id, size, modified, latest, marker }) => ({
-      key,
-      id,
-      size,
-      modified,
-      latest,
-      marker,
-    })),
+    (of(a.bucket).keys.get(a.key) ?? []).map(
+      ({ key, id, size, modified, latest, marker, storageClass, restore }) => ({
+        key,
+        id,
+        size,
+        modified,
+        latest,
+        marker,
+        storageClass,
+        restore,
+      }),
+    ),
   minio_existing: (a) => {
     const b = of(a.bucket);
     return (a.keys as string[]).filter((k) => current(b, k));
@@ -724,17 +888,16 @@ export const minioHandlers: HandlerTable = {
     };
   },
   minio_presign: (a) =>
-    (of(a.bucket).handle === HANDLE.r2
-      ? "https://7d0c3e5a9b1f42c8a6e4d2b0f9c7a531.r2.cloudflarestorage.com/"
-      : "https://files.byteshop.local:9000/") +
-    s3uri(String(a.bucket), String(a.key)).slice(5).split("/").map(encodeURIComponent).join("/") +
+    linkBase(of(a.bucket)) +
+    String(a.key).split("/").map(encodeURIComponent).join("/") +
     "?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=" +
     a.seconds +
     "&X-Amz-SignedHeaders=host&X-Amz-Signature=" +
     hex(64),
   minio_bucket_settings: (a): BucketSettings => {
     const b = of(a.bucket);
-    const { access, listable, versioning, lock, place, publicAddress } = b.info;
+    const flags = flagsOf(b);
+    const { access, publicAddress } = b.info;
     const policy = {
       Version: "2012-10-17",
       Statement: [
@@ -747,14 +910,15 @@ export const minioHandlers: HandlerTable = {
       ],
     };
     return {
-      flags: { access, listable, versioning, lock, place, publicAddress },
+      flags,
       policy: {
         value: access === "public-read" && !publicAddress ? JSON.stringify(policy, null, 2) : null,
         error: null,
       },
       rules: { value: b.rules.map((r) => ({ ...r })), error: null },
       tags: { value: { ...b.tags }, error: null },
-      quota: b.handle === HANDLE.r2 ? { kind: "unavailable" } : { kind: "known", limit: b.limit },
+      quota:
+        b.handle !== HANDLE.minio ? { kind: "unavailable" } : { kind: "known", limit: b.limit },
     };
   },
 
@@ -800,7 +964,14 @@ export const minioHandlers: HandlerTable = {
   minio_set_class: (a) => {
     const b = of(a.bucket);
     const v = current(b, a.key) ?? gone();
-    push(b, { ...v, storageClass: String(a.class), modified: Date.now() });
+    push(b, { ...v, storageClass: String(a.class), restore: null, modified: Date.now() });
+  },
+  minio_restore: (a) => {
+    const v = current(of(a.bucket), a.key) ?? gone();
+    v.restore = { ongoing: true, until: null };
+  },
+  minio_set_public_block: (a) => {
+    of(a.bucket).info.block = a.on ? "on" : "off";
   },
   minio_set_tags: (a) => {
     const v = current(of(a.bucket), a.key) ?? gone();
@@ -814,6 +985,7 @@ export const minioHandlers: HandlerTable = {
       versioning: a.versioning || a.lock ? "on" : "off",
       lock: a.lock ? { mode: "", days: 0 } : null,
       place: a.place ?? null,
+      block: a.handleId === HANDLE.s3 ? "on" : null,
     });
     b.handle = a.handleId ?? HANDLE.minio;
     b.limit = a.limit ?? null;

@@ -39,7 +39,6 @@ import { useWorkspacesStore } from "../../../workspaces/state";
 import type { Workspace } from "../../../workspaces/types";
 import {
   isDenied,
-  isPublic,
   minioBucketNames,
   minioListBuckets,
   minioServerUsage,
@@ -300,7 +299,7 @@ export function MinioWorkspace({ workspace }: { workspace: Workspace }) {
     () => Object.fromEntries(Object.entries(usage?.buckets ?? {}).map(([n, b]) => [n, b.size])),
     [usage],
   );
-  const publicCount = buckets?.filter((b) => isPublic(b.access)).length ?? 0;
+  const publicCount = buckets?.filter((b) => b.open).length ?? 0;
   const known = Object.values(usage?.buckets ?? {});
 
   const commands = useMemo<PaletteCommand[]>(() => {

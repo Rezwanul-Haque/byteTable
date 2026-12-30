@@ -1,8 +1,6 @@
-//! MinIO engine adapter: the [`Connector`] and
-//! [`ObjectStoreConnection`](crate::shared::object_store::ObjectStoreConnection)
-//! ports over the S3 API with `aws-sdk-s3`. MinIO speaks S3, so the same adapter
-//! serves any S3-compatible store; the MinIO-only calls (`admin.rs`) are allowed
-//! to be missing.
+//! MinIO: a [`Connector`] that opens the S3 adapter ([`crate::engines::s3`]) on
+//! the server the user typed. MinIO speaks S3, so this form also serves any other
+//! S3-compatible store; the MinIO-only calls (`admin.rs`) may be missing.
 //!
 //! # Secret key
 //!
@@ -13,31 +11,17 @@
 //! # Tunnel
 //!
 //! A tunnelled connection opens the SSH local-forward first and keeps it as long
-//! as the session; `client.rs` explains why the URL keeps the real host name.
-//!
-//! # What a store leaves out
-//!
-//! `engines::r2` opens this adapter too, with its own [`StoreProfile`]. Every
-//! call the profile rules out is answered here without a request, so no caller
-//! can send a provider an operation it does not implement.
+//! as the session; `s3/client.rs` explains why the URL keeps the real host name.
 
 mod admin;
-mod body;
-pub(in crate::engines) mod client;
-pub(in crate::engines) mod error;
-mod reader;
-mod writer;
-
-use std::collections::HashMap;
-use std::sync::Mutex;
 
 use async_trait::async_trait;
-use aws_sdk_s3::types::LifecycleRule as S3Rule;
-use aws_sdk_s3::Client;
 
-use crate::engines::ssh::{db_password, open_tunnel_if_needed, tunnel_override, SshTunnel};
+use crate::engines::s3::client::{self, Target};
+use crate::engines::s3::{error, S3Connection};
+use crate::engines::ssh::{db_password, open_tunnel_if_needed, tunnel_override};
 use crate::shared::engine::{
-    ConnectSecret, ConnectionParams, Connector, Engine, EngineInfo, OpenConnection, PublicAddress,
+    ConnectSecret, ConnectionParams, Connector, Engine, EngineInfo, OpenConnection,
 };
 use crate::shared::error::AppError;
 use crate::shared::object_store::{AccessModel, ObjectStoreConnection, StoreProfile};
@@ -46,58 +30,6 @@ use admin::Admin;
 
 /// Opens MinIO connections. Stateless; registered once in `lib.rs`.
 pub struct MinioConnector;
-
-pub struct MinioConnection {
-    client: Client,
-    /// Signs share links; never sends a request.
-    presigner: Client,
-    /// `None` for a store that is known to have no admin API.
-    admin: Option<Admin>,
-    region: String,
-    info: EngineInfo,
-    profile: StoreProfile,
-    /// The buckets of a key that may not list them, as the user named them.
-    named: Vec<String>,
-    public_addresses: Vec<PublicAddress>,
-    /// Where each bucket is. It never moves, so it is asked once.
-    places: Mutex<HashMap<String, Option<String>>>,
-    _tunnel: Option<SshTunnel>,
-}
-
-impl MinioConnection {
-    /// A connection to a store that is not MinIO.
-    pub(in crate::engines) fn provider(
-        built: client::Built,
-        info: EngineInfo,
-        profile: StoreProfile,
-        named: Vec<String>,
-        public_addresses: Vec<PublicAddress>,
-    ) -> Self {
-        Self {
-            client: built.client,
-            presigner: built.presigner,
-            admin: None,
-            region: built.region,
-            info,
-            profile,
-            named,
-            public_addresses,
-            places: Mutex::default(),
-            _tunnel: None,
-        }
-    }
-
-    /// Refuse a call this store has no word for, before it is sent.
-    fn needs(&self, has: bool, what: &str) -> Result<(), AppError> {
-        if has {
-            return Ok(());
-        }
-        Err(AppError::Unsupported(format!(
-            "{} has no {what}.",
-            self.profile.name
-        )))
-    }
-}
 
 /// `mine`: it is MinIO, and not another store reached with the MinIO form.
 fn profile(mine: bool, path_style: bool) -> StoreProfile {
@@ -112,7 +44,12 @@ fn profile(mine: bool, path_style: bool) -> StoreProfile {
         quota: true,
         access: AccessModel::Policy,
         classes: vec!["STANDARD".to_string()],
+        archived: Vec::new(),
+        minimum_storage: false,
         places: Vec::new(),
+        home_place: None,
+        global_names: false,
+        paid_requests: false,
         // MinIO refuses such a rule: it clears them by itself.
         abort_rule: !mine,
         scans_usage: true,
@@ -121,20 +58,59 @@ fn profile(mine: bool, path_style: bool) -> StoreProfile {
     }
 }
 
-/// A rule's id, or its place in the list for a store that gives none.
-fn rule_id(rule: &S3Rule, index: usize) -> String {
-    rule.id()
-        .filter(|i| !i.is_empty())
-        .map_or_else(|| format!("#{index}"), str::to_string)
+/// Where the form points.
+fn target(params: &ConnectionParams) -> Result<Target, AppError> {
+    let ConnectionParams::Minio {
+        protocol,
+        host,
+        port,
+        region,
+        access_key,
+        path_style,
+        ca_cert,
+        ..
+    } = params
+    else {
+        return Err(AppError::Invalid(format!(
+            "the MinIO connector received {} parameters",
+            params.engine().display_name()
+        )));
+    };
+    Ok(Target {
+        scheme: protocol.as_scheme(),
+        host: host.clone(),
+        port: *port,
+        region: region.clone().unwrap_or_else(|| "us-east-1".to_string()),
+        access_key: access_key.clone(),
+        path_style: *path_style,
+        ca_cert: ca_cert.clone(),
+    })
+}
+
+/// The console port answers S3 calls with this sentence, or with its web page.
+fn is_console_answer(body: &str) -> bool {
+    body.contains("must be made to API port")
+        || body.contains("MinIO Console")
+        || body
+            .trim_start()
+            .to_lowercase()
+            .starts_with("<!doctype html")
+}
+
+fn console_port(port: u16) -> AppError {
+    AppError::Database(format!(
+        "Port {port} is the web console, not the S3 API. Use the API port, which is 9000 unless \
+         the server was set up with another."
+    ))
 }
 
 async fn connect(
     params: &ConnectionParams,
     secret: Option<&ConnectSecret>,
-) -> Result<MinioConnection, AppError> {
+) -> Result<S3Connection, AppError> {
     let tunnel = open_tunnel_if_needed(params, secret).await?;
     let (_, tunnel_port) = tunnel_override(&tunnel);
-    let target = client::Target::minio(params)?;
+    let target = target(params)?;
     let path_style = target.path_style;
     let built = client::build(&target, db_password(secret).unwrap_or(""), tunnel_port)?;
 
@@ -145,8 +121,8 @@ async fn connect(
             .and_then(|r| r.body().bytes())
             .map(|b| String::from_utf8_lossy(b).into_owned())
             .unwrap_or_default();
-        return Err(if error::is_console_answer(&answer) {
-            error::console_port(built.port)
+        return Err(if is_console_answer(&answer) {
+            console_port(built.port)
         } else {
             error::map("list buckets", e)
         });
@@ -165,21 +141,15 @@ async fn connect(
         Some(v) => format!("MinIO {}", v.split('T').next().unwrap_or(&v)),
         None => "S3 API".to_string(),
     };
-    Ok(MinioConnection {
-        client: built.client,
-        presigner: built.presigner,
-        admin: Some(admin),
-        region: built.region,
-        info: EngineInfo {
-            engine: Engine::Minio,
-            server_version: version,
-        },
-        profile,
-        named: Vec::new(),
-        public_addresses: Vec::new(),
-        places: Mutex::default(),
-        _tunnel: tunnel,
-    })
+    let info = EngineInfo {
+        engine: Engine::Minio,
+        server_version: version,
+    };
+    let mut connection =
+        S3Connection::new(built.client, built.presigner, built.region, info, profile);
+    connection.admin = Some(Box::new(admin));
+    connection._tunnel = tunnel;
+    Ok(connection)
 }
 
 #[async_trait]
@@ -197,7 +167,7 @@ impl Connector for MinioConnector {
         params: &ConnectionParams,
         secret: Option<&ConnectSecret>,
     ) -> Result<EngineInfo, AppError> {
-        Ok(connect(params, secret).await?.info)
+        Ok(connect(params, secret).await?.engine_info())
     }
 
     async fn open_with_secret(
@@ -209,17 +179,17 @@ impl Connector for MinioConnector {
     }
 }
 
-#[async_trait]
-impl ObjectStoreConnection for MinioConnection {
-    fn engine_info(&self) -> EngineInfo {
-        self.info.clone()
-    }
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    fn profile(&self) -> &StoreProfile {
-        &self.profile
-    }
-
-    async fn close(&self) -> Result<(), AppError> {
-        Ok(())
+    #[test]
+    fn the_console_is_recognised_by_what_it_answers() {
+        assert!(is_console_answer(
+            "<Message>S3 API Requests must be made to API port.</Message>"
+        ));
+        assert!(is_console_answer("<!DOCTYPE html><html>"));
+        assert!(!is_console_answer("<ListAllMyBucketsResult/>"));
+        assert!(console_port(9001).to_string().contains("web console"));
     }
 }

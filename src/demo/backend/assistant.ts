@@ -340,7 +340,15 @@ const CONN_OF: Record<string, string> = {
   [HANDLE.mongo]: CONN_ID.mongo,
   [HANDLE.consul]: CONN_ID.consul,
   [HANDLE.minio]: CONN_ID.minio,
+  [HANDLE.s3]: CONN_ID.s3,
   [HANDLE.r2]: CONN_ID.r2,
+};
+
+/** The object stores, by the name the assistant is told. */
+const OBJECT_STORE: Record<string, string> = {
+  [HANDLE.minio]: "MinIO",
+  [HANDLE.s3]: "Amazon S3",
+  [HANDLE.r2]: "Cloudflare R2",
 };
 
 /** The saved connection behind a handle, and whether it is production —
@@ -358,7 +366,7 @@ function languageOf(handleId: string): Lang {
   if (handleId === HANDLE.redis) return "redis";
   if (handleId === HANDLE.mongo) return "mongo";
   if (handleId === HANDLE.consul) return "consul";
-  if (handleId === HANDLE.minio || handleId === HANDLE.r2) return "minio";
+  if (handleId in OBJECT_STORE) return "minio";
   return "sql";
 }
 
@@ -379,7 +387,7 @@ function dialectOf(handleId: string): string {
   if (handleId === HANDLE.mongo) return "MongoDB 7.0.14";
   if (handleId === HANDLE.consul) return "Consul 1.20.6";
   if (handleId === HANDLE.minio) return "MinIO 2026-08-04";
-  if (handleId === HANDLE.r2) return "Cloudflare R2";
+  if (handleId in OBJECT_STORE) return OBJECT_STORE[handleId]!;
   return "SQL";
 }
 
@@ -462,7 +470,7 @@ function minioSnapshot(handleId: string): SchemaSnapshot {
     const mb = (size / 1_048_576).toFixed(1);
     tables.push(snap(name, `${n} file${n === 1 ? "" : "s"}, ${mb} MB in the sample`));
   }
-  return { name: handleId === HANDLE.r2 ? "Cloudflare R2" : "MinIO", tables };
+  return { name: OBJECT_STORE[handleId] ?? "MinIO", tables };
 }
 
 /** Consul's structure (`consul_tables`): key paths as patterns, services by name. */

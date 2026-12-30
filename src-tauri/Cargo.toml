@@ -171,6 +171,9 @@ aws-smithy-runtime-api = { version = "1", features = ["client"] }
 aws-smithy-types = { version = "1", features = ["http-body-1-x", "rt-tokio"] }
 bytes = "1"
 http-body = "1"
+# The checksum S3 asks of an upload to a bucket with object lock. Already in the
+# tree through sqlx.
+md-5 = "0.10"
 # MongoDB engine (M18). The official async driver runs on the tokio runtime
 # already in the tree (Tauri's runtime), so the async `MongoConnection` methods
 # await the driver directly — no spawn_blocking, mirroring the sqlx/redis/dynamo

@@ -4,7 +4,7 @@
 
 import type { OpenResult, SavedConnection } from "../../features/connections/api";
 import { consulOpenResult, resetConsul } from "./consul";
-import { minioOpenResult, r2OpenResult, resetMinio } from "./minio";
+import { minioOpenResult, r2OpenResult, resetMinio, s3OpenResult } from "./minio";
 import { mongoOpenResult, resetMongo } from "./mongo";
 import { openMysql, resetMysql } from "./mysql";
 import { redisOpenResult, resetRedis } from "./redis";
@@ -100,6 +100,19 @@ export const DEMO_CONNECTIONS: SavedConnection[] = [
     createdAt: CREATED,
   },
   {
+    id: CONN_ID.s3,
+    name: "Assets",
+    engine: "s3",
+    params: {
+      engine: "s3",
+      region: "eu-central-1",
+      auth: { mode: "profile", profile: "byteshop" },
+    },
+    env: "production",
+    project: "ByteShop",
+    createdAt: CREATED,
+  },
+  {
     id: CONN_ID.r2,
     name: "CDN",
     engine: "r2",
@@ -163,6 +176,9 @@ async function open(id: string | undefined, wantReadOnly: boolean): Promise<Open
     case CONN_ID.minio:
       readOnly.set(HANDLE.minio, wantReadOnly);
       return minioOpenResult(wantReadOnly);
+    case CONN_ID.s3:
+      readOnly.set(HANDLE.s3, wantReadOnly);
+      return s3OpenResult(wantReadOnly);
     case CONN_ID.r2:
       readOnly.set(HANDLE.r2, wantReadOnly);
       return r2OpenResult(wantReadOnly);

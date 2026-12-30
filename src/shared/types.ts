@@ -18,6 +18,7 @@ export type Engine =
   | "typesense"
   | "consul"
   | "minio"
+  | "s3"
   | "r2";
 
 /**

@@ -20,6 +20,7 @@ import {
   minioPresign,
   minioRelocate,
   minioRemoveVersion,
+  minioRestore,
   minioSetClass,
   minioStop,
   minioUpload,
@@ -27,6 +28,7 @@ import {
   type LocalFile,
   type ObjectHead,
   type ObjectVersion,
+  type RestoreSpeed,
   type Versioning,
 } from "../api";
 import { inFuture, useMn, when } from "../context";
@@ -41,7 +43,9 @@ import {
   partCount,
   PART,
   publicUrl,
+  RESTORE_SPEEDS,
 } from "../objects";
+import { useMnStore } from "../workspaceTabs";
 import { MnKindIcon, MnModal, MnMsg, MnNote, MnSeg } from "./MnBits";
 
 export type Ask =
@@ -52,6 +56,7 @@ export type Ask =
   | { kind: "deleteFolder"; folder: string }
   | { kind: "version"; version: ObjectVersion }
   | { kind: "class"; key: string; size: number; storageClass: string }
+  | { kind: "restore"; key: string; size: number; storageClass: string }
   | { kind: "share"; key: string };
 
 /** Names an upload checks for before it starts. Past this it says it did not. */
@@ -687,10 +692,18 @@ export function MnClass({
           </label>
         ))}
       </div>
-      <p className="cs-modal-p">
-        {t("minio.class.how")}
-        {bucket.versioning === "on" ? " " + t("minio.class.kept") : ""}
-      </p>
+      {store.archived.includes(picked) ? (
+        <MnNote tone="warn" icon="ac_unit" title={t("objstore.s3.class.archives")}>
+          {t("objstore.s3.class.archivesBody")}
+          {bucket.versioning === "on" ? " " + t("minio.class.kept") : ""}
+        </MnNote>
+      ) : (
+        <p className="cs-modal-p">
+          {t("minio.class.how")}
+          {store.minimumStorage ? " " + t("objstore.s3.class.minimum") : ""}
+          {bucket.versioning === "on" ? " " + t("minio.class.kept") : ""}
+        </p>
+      )}
       <div className="modal-actions">
         <Btn variant="text" onClick={onClose}>
           {t("common.cancel")}
@@ -701,6 +714,96 @@ export function MnClass({
           onClick={() => void go()}
         >
           {t("minio.class.go")}
+        </Btn>
+      </div>
+    </MnModal>
+  );
+}
+
+/** Ask for an archived object back. */
+export function MnRestore({
+  bucket,
+  ask,
+  onClose,
+  onDone,
+}: {
+  bucket: Bucket;
+  ask: Extract<Ask, { kind: "restore" }>;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const t = useT();
+  const { workspaceId, handleId, failed } = useMn();
+  const speeds = RESTORE_SPEEDS[ask.storageClass] ?? [];
+  const [speed, setSpeed] = useState<RestoreSpeed>("standard");
+  const [daysText, setDays] = useState("7");
+  const [busy, setBusy] = useState(false);
+  const days = parseInt(daysText, 10) || 0;
+  const label = classLabel(ask.storageClass);
+  const go = async () => {
+    if (days < 1 || busy) return;
+    setBusy(true);
+    try {
+      await minioRestore(handleId, bucket.name, ask.key, days, speed);
+      useMnStore.getState().patch(workspaceId, (s) => ({
+        restores: { ...s.restores, [bucket.name + "/" + ask.key]: { at: Date.now(), speed } },
+      }));
+      onDone();
+    } catch (e) {
+      failed(bucket.name, e, false);
+      setBusy(false);
+    }
+  };
+  return (
+    <MnModal title={t("objstore.s3.restore.title")} onClose={onClose} width={500}>
+      <div className="mn-del-what">
+        <code>
+          {bucket.name}/{ask.key}
+        </code>
+        <span>
+          {fmtBytes(ask.size)} · {label ? t(label) : ask.storageClass}
+        </span>
+      </div>
+      <div className="mn-classes" role="radiogroup" aria-label={t("objstore.s3.restore.speed")}>
+        {speeds.map(([s, takes]) => (
+          <label key={s} className={"mn-class" + (speed === s ? " on" : "")}>
+            <input
+              type="radio"
+              name="mn-speed"
+              checked={speed === s}
+              onChange={() => setSpeed(s)}
+            />
+            <b>{t(`objstore.s3.speed.${s}`)}</b>
+            <span>{t(takes)}</span>
+          </label>
+        ))}
+      </div>
+      <label className="ckv-field">
+        <span>
+          {t("objstore.s3.restore.keep")} <em>{t("objstore.s3.restore.days")}</em>
+        </span>
+        <input
+          className={"ckv-input mn-days" + (days < 1 ? " bad" : "")}
+          value={daysText}
+          inputMode="numeric"
+          onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, 4))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void go();
+          }}
+        />
+      </label>
+      <p className="cs-modal-p">{t("objstore.s3.restore.how")}</p>
+      <div className="modal-actions">
+        <Btn variant="text" onClick={onClose}>
+          {t("common.cancel")}
+        </Btn>
+        <Btn
+          variant="filled"
+          icon="unarchive"
+          disabled={days < 1 || busy}
+          onClick={() => void go()}
+        >
+          {t("objstore.s3.restore.go")}
         </Btn>
       </div>
     </MnModal>

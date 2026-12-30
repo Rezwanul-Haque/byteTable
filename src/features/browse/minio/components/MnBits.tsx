@@ -14,7 +14,7 @@ import { useT } from "../../../../shared/i18n/useT";
 import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
 import { Modal, ModalTitle } from "../../../../shared/ui/Modal";
-import { isPublic, type BucketFlags, type GroupTotal } from "../api";
+import type { BucketFlags, GroupTotal } from "../api";
 import { KIND_ICON, kindOf } from "../objects";
 
 export function MnModal({
@@ -54,13 +54,12 @@ export function MnKindIcon({ name, size = 15 }: { name: string; size?: number })
 
 /** A public bucket is an amber globe wherever a bucket is drawn. */
 export function MnBucketIcon({
-  access,
+  bucket: { access, open },
   size = 15,
 }: {
-  access: BucketFlags["access"];
+  bucket: Pick<BucketFlags, "access" | "open">;
   size?: number;
 }) {
-  const open = isPublic(access);
   return (
     <Icon
       name={open ? "public" : access === "custom" ? "policy" : "inventory_2"}

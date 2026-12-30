@@ -12,7 +12,16 @@ import type { Bucket, S3Object } from "../api";
 import { ago, useMn } from "../context";
 import type { FolderCount } from "../hooks/useCounts";
 import type { FolderView } from "../hooks/useFolder";
-import { classLabel, classMark, dirOf, fmtBytes, KIND_LABEL, kindOf, leaf } from "../objects";
+import {
+  classLabel,
+  classMark,
+  dirOf,
+  fmtBytes,
+  isArchived,
+  KIND_LABEL,
+  kindOf,
+  leaf,
+} from "../objects";
 import { MnKindIcon } from "./MnBits";
 import type { Ask } from "./MnDialogs";
 
@@ -49,7 +58,7 @@ export function MnList({
   onDownload: (objects: { key: string; size: number }[]) => void;
 }) {
   const t = useT();
-  const { blocked: blockedIn } = useMn();
+  const { store, blocked: blockedIn } = useMn();
   const blocked = blockedIn(bucket.name);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -170,7 +179,8 @@ export function MnList({
     }
     const o = row.object;
     const name = leaf(o.key);
-    const mark = classMark(o.storageClass);
+    const archived = isArchived(store.archived, o);
+    const mark = archived ? t("objstore.s3.archivedMark") : classMark(o.storageClass);
     const label = classLabel(o.storageClass);
     return {
       className: (sel === o.key ? " sel" : "") + (o.deleted ? " gone" : ""),
@@ -202,8 +212,19 @@ export function MnList({
             {fmtBytes(o.size)}
           </span>
           <span role="cell" className="mn-c dim">
-            {o.deleted ? t("minio.list.deleted") : t(KIND_LABEL[kindOf(o.key)])}
-            {mark && !o.deleted ? <em title={label ? t(label) : o.storageClass}>{mark}</em> : null}
+            {/* The mark needs the room, and the icon says the kind as well. */}
+            {o.deleted ? t("minio.list.deleted") : archived ? null : t(KIND_LABEL[kindOf(o.key)])}
+            {mark && !o.deleted ? (
+              <em
+                className={archived ? "cold" : undefined}
+                title={
+                  (label ? t(label) : o.storageClass) +
+                  (archived ? " · " + t("objstore.s3.archivedHint") : "")
+                }
+              >
+                {mark}
+              </em>
+            ) : null}
             {o.versions > 1 && !o.deleted ? (
               <em title={t("minio.list.versions", { count: o.versions })}>{o.versions}</em>
             ) : null}
@@ -214,22 +235,26 @@ export function MnList({
           <span role="cell" className="ckv-acts">
             {o.deleted ? null : (
               <>
-                <button
-                  type="button"
-                  onClick={() => onDownload([o])}
-                  title={t("minio.obj.download")}
-                  aria-label={t("minio.list.download", { name })}
-                >
-                  <Icon name="download" size={13} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onAsk({ kind: "share", key: o.key })}
-                  title={t("minio.share.title")}
-                  aria-label={t("minio.list.share", { name })}
-                >
-                  <Icon name="link" size={13} />
-                </button>
+                {archived ? null : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onDownload([o])}
+                      title={t("minio.obj.download")}
+                      aria-label={t("minio.list.download", { name })}
+                    >
+                      <Icon name="download" size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onAsk({ kind: "share", key: o.key })}
+                      title={t("minio.share.title")}
+                      aria-label={t("minio.list.share", { name })}
+                    >
+                      <Icon name="link" size={13} />
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   className="del"

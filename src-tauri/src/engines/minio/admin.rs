@@ -8,6 +8,7 @@
 
 use std::time::SystemTime;
 
+use async_trait::async_trait;
 use aws_credential_types::Credentials;
 use aws_sigv4::http_request::{
     sign, PayloadChecksumKind, SignableBody, SignableRequest, SigningSettings,
@@ -16,6 +17,7 @@ use aws_sigv4::sign::v4;
 use aws_smithy_runtime_api::client::identity::Identity;
 use serde_json::Value;
 
+use crate::engines::s3::AdminApi;
 use crate::shared::error::AppError;
 use crate::shared::object_store::{Quota, ScannedBucket, ServerUsage};
 
@@ -77,14 +79,17 @@ impl Admin {
         let info = self.get("info").await?;
         Some(info.pointer("/servers/0/version")?.as_str()?.to_string())
     }
+}
 
-    pub async fn usage(&self) -> Option<ServerUsage> {
+#[async_trait]
+impl AdminApi for Admin {
+    async fn usage(&self) -> Option<ServerUsage> {
         let info = self.get("info").await?;
         let scan = self.get("datausageinfo").await.unwrap_or(Value::Null);
         Some(parse_usage(&info, &scan))
     }
 
-    pub async fn quota(&self, bucket: &str) -> Quota {
+    async fn quota(&self, bucket: &str) -> Quota {
         match self.get(&format!("get-bucket-quota?bucket={bucket}")).await {
             // Older servers say `quota`, newer ones fill `size` as well.
             Some(v) if v.is_object() => Quota::Known {
@@ -96,7 +101,7 @@ impl Admin {
         }
     }
 
-    pub async fn set_quota(&self, bucket: &str, limit: Option<u64>) -> Result<(), AppError> {
+    async fn set_quota(&self, bucket: &str, limit: Option<u64>) -> Result<(), AppError> {
         let body = match limit {
             Some(n) => serde_json::json!({ "quota": n, "quotatype": "hard" }),
             None => serde_json::json!({ "quota": 0 }),

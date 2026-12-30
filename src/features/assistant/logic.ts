@@ -28,6 +28,7 @@ const LANGUAGE: Record<Engine, Language | null> = {
   redis: "redis",
   minio: "minio",
   // The same object browser and the same console.
+  s3: "minio",
   r2: "minio",
 };
 

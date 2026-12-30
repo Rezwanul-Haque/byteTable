@@ -2,6 +2,7 @@
 
 import { fmtNumber } from "../../../../shared/i18n";
 import { useT } from "../../../../shared/i18n/useT";
+import { Btn } from "../../../../shared/ui/Btn";
 import { Icon } from "../../../../shared/ui/Icon";
 import type { ServerUsage } from "../api";
 import { useMn } from "../context";
@@ -19,7 +20,8 @@ export function MinioUsageTab({
 }) {
   const t = useT();
   const { buckets, store } = useMn();
-  const stats = useAllStats(buckets.map((b) => b.name));
+  const { stats, stopped, setStopped } = useAllStats(buckets.map((b) => b.name));
+  const regions = new Set(buckets.flatMap((b) => b.place ?? [])).size;
   const rows = buckets
     .map(({ name }) => {
       const s = stats[name];
@@ -58,9 +60,23 @@ export function MinioUsageTab({
               {t("minio.count.buckets", { count: buckets.length })}
               {usage ? " · " + t("minio.usage.drives", { count: usage.drives }) : ""}
               {store.scansUsage ? "" : " · " + store.name}
-              {counting ? " · " + t("minio.counting") : ""}
+              {store.homePlace && regions
+                ? " · " + t("objstore.s3.regions", { count: regions })
+                : ""}
+              {counting && !stopped ? " · " + t("minio.counting") : ""}
             </span>
           </div>
+          <div style={{ flex: 1 }} />
+          {counting ? (
+            <Btn
+              small
+              variant="tonal"
+              icon={stopped ? "play_arrow" : "stop"}
+              onClick={() => setStopped(!stopped)}
+            >
+              {t(stopped ? "minio.usage.resume" : "minio.usage.stop")}
+            </Btn>
+          ) : null}
         </header>
         <div className="mn-stats">
           <div>
@@ -145,7 +161,13 @@ export function MinioUsageTab({
             </div>
           ))}
           <p className="mn-card-note">
-            {t(store.scansUsage ? "minio.usage.note" : "objstore.r2.usageNote")}
+            {t(
+              store.scansUsage
+                ? "minio.usage.note"
+                : store.paidRequests
+                  ? "objstore.s3.usageNote"
+                  : "objstore.r2.usageNote",
+            )}
           </p>
         </section>
       </div>

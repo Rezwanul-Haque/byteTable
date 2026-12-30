@@ -10,6 +10,7 @@ import {
   dirOf,
   fmtBytes,
   groupOf,
+  isArchived,
   keyProblem,
   kindOf,
   leaf,
@@ -17,6 +18,7 @@ import {
   parseGb,
   partCount,
   publicUrl,
+  RESTORE_SPEEDS,
   splitMatch,
   treemap,
 } from "./objects";
@@ -156,6 +158,26 @@ describe("what only some stores have", () => {
     expect(classMark("STANDARD_IA")).toBe("IA");
     expect(classLabel("STANDARD_IA")).toBe("minio.class.standardIa");
     expect(classLabel("SOMETHING_ELSE")).toBeNull();
+  });
+
+  it("takes an object for archived until a restored copy is there, and after it ran out", () => {
+    const archived = (storageClass: string, restore: Parameters<typeof isArchived>[1]["restore"]) =>
+      isArchived(["GLACIER", "DEEP_ARCHIVE"], { storageClass, restore });
+    const day = 86_400_000;
+    expect(archived("STANDARD", null)).toBe(false);
+    expect(archived("GLACIER_IR", null)).toBe(false);
+    expect(archived("GLACIER", null)).toBe(true);
+    expect(archived("GLACIER", { ongoing: true, until: null })).toBe(true);
+    expect(archived("GLACIER", { ongoing: false, until: Date.now() + day })).toBe(false);
+    expect(archived("GLACIER", { ongoing: false, until: Date.now() - day })).toBe(true);
+    // A store without archives never has one, whatever the class is called.
+    expect(isArchived([], { storageClass: "GLACIER", restore: null })).toBe(false);
+  });
+
+  it("offers no expedited restore from Deep Archive", () => {
+    const speeds = (c: string) => RESTORE_SPEEDS[c]!.map(([s]) => s);
+    expect(speeds("GLACIER")).toEqual(["expedited", "standard", "bulk"]);
+    expect(speeds("DEEP_ARCHIVE")).toEqual(["standard", "bulk"]);
   });
 
   it("builds a public address a browser can open", () => {

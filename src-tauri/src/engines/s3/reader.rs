@@ -6,18 +6,21 @@ use std::time::Duration;
 use async_trait::async_trait;
 use aws_sdk_s3::error::ProvideErrorMetadata;
 use aws_sdk_s3::presigning::PresigningConfig;
-use aws_sdk_s3::primitives::DateTime;
-use aws_sdk_s3::types::{BucketVersioningStatus, ExpirationStatus};
+use aws_sdk_s3::primitives::{DateTime, DateTimeFormat};
+use aws_sdk_s3::types::{
+    BucketVersioningStatus, ExpirationStatus, OptionalObjectAttributes, RestoreStatus,
+};
 use futures_util::{stream, StreamExt};
 use serde::{Deserialize, Serialize};
 
 use super::error::map;
-use super::MinioConnection;
+use super::S3Connection;
 use crate::shared::error::AppError;
 use crate::shared::object_store::{
     classify_policy, AccessModel, BucketAccess, BucketFlags, BucketInfo, LifecycleRule, ListPage,
     ListQuery, LockRule, ObjectBytes, ObjectEntry, ObjectHead, ObjectReader, ObjectStream,
-    ObjectVersion, Quota, ServerUsage, UnfinishedUpload, VersionPage, Versioning,
+    ObjectVersion, PublicBlock, Quota, Restore, ServerUsage, UnfinishedUpload, VersionPage,
+    Versioning,
 };
 
 /// Names per listing request: the most S3 gives.
@@ -45,6 +48,25 @@ struct VersionToken {
     id: Option<String>,
 }
 
+fn restore_of(status: Option<&RestoreStatus>) -> Option<Restore> {
+    status.map(|s| Restore {
+        ongoing: s.is_restore_in_progress().unwrap_or(false),
+        until: s.restore_expiry_date().map(|d| millis(Some(d))),
+    })
+}
+
+/// `ongoing-request="false", expiry-date="Fri, 21 Dec 2012 00:00:00 GMT"`.
+fn parse_restore(header: &str) -> Restore {
+    Restore {
+        ongoing: header.contains("ongoing-request=\"true\""),
+        until: header
+            .split_once("expiry-date=\"")
+            .and_then(|(_, rest)| rest.split('"').next())
+            .and_then(|d| DateTime::from_str(d, DateTimeFormat::HttpDate).ok())
+            .map(|d| millis(Some(&d))),
+    }
+}
+
 /// Only the codes that mean "nothing is set" count as empty.
 fn or_unset<T, E>(
     what: &str,
@@ -61,28 +83,30 @@ where
     }
 }
 
-impl MinioConnection {
+impl S3Connection {
     /// Which of the profile's places a bucket is in. `None` when the store does
     /// not say, or says only that it chose by itself.
     async fn place(&self, bucket: &str) -> Option<String> {
         if self.profile.places.is_empty() {
             return None;
         }
+        if self.regional.is_some() {
+            return Some(self.region_of(bucket).await);
+        }
         let known = self.places.lock().unwrap().get(bucket).cloned();
         if let Some(place) = known {
             return place;
         }
         let out = self
-            .client
+            .at(bucket)
+            .await
             .get_bucket_location()
             .bucket(bucket)
             .send()
             .await
             .ok()?;
-        let place = out
-            .location_constraint()
-            .map(|l| l.as_str().to_uppercase())
-            .filter(|l| self.profile.places.contains(l));
+        let said = out.location_constraint().map_or("", |l| l.as_str());
+        let place = Some(said.to_uppercase()).filter(|l| self.profile.places.contains(l));
         self.places
             .lock()
             .unwrap()
@@ -90,9 +114,81 @@ impl MinioConnection {
         place
     }
 
+    /// Asked for with a listing where objects can be archived: without it a listing
+    /// cannot tell a restored object from one that is not.
+    fn restore_status(&self) -> Option<Vec<OptionalObjectAttributes>> {
+        (!self.profile.archived.is_empty()).then(|| vec![OptionalObjectAttributes::RestoreStatus])
+    }
+
+    /// A key that works at home and is unknown in another region means the
+    /// account has not turned that region on.
+    async fn region_problem(&self, bucket: &str, code: Option<&str>) -> Option<String> {
+        if !matches!(
+            code,
+            Some("InvalidAccessKeyId" | "InvalidToken" | "AuthFailure" | "InvalidClientTokenId")
+        ) {
+            return None;
+        }
+        let region = self.region_of(bucket).await;
+        (region != self.region)
+            .then(|| format!("Your AWS account has not turned on the region {region}."))
+    }
+
+    /// Block public access, and whether it holds a public policy back.
+    async fn public_block(&self, bucket: &str) -> (PublicBlock, bool) {
+        if self.account_blocked {
+            return (PublicBlock::Account, true);
+        }
+        let read = self
+            .at(bucket)
+            .await
+            .get_public_access_block()
+            .bucket(bucket)
+            .send()
+            .await;
+        match read {
+            Ok(out) => {
+                let Some(c) = out.public_access_block_configuration() else {
+                    return (PublicBlock::Off, false);
+                };
+                let set = [
+                    c.block_public_acls(),
+                    c.ignore_public_acls(),
+                    c.block_public_policy(),
+                    c.restrict_public_buckets(),
+                ];
+                let on = set.iter().filter(|s| **s == Some(true)).count();
+                let state = match on {
+                    4 => PublicBlock::On,
+                    0 => PublicBlock::Off,
+                    _ => PublicBlock::Partly,
+                };
+                (state, c.restrict_public_buckets() == Some(true))
+            }
+            Err(e) if e.code() == Some("NoSuchPublicAccessBlockConfiguration") => {
+                (PublicBlock::Off, false)
+            }
+            Err(_) => (PublicBlock::Unknown, false),
+        }
+    }
+
+    /// Whether a hand-written policy lets the public in, as S3 judges it.
+    async fn policy_is_public(&self, bucket: &str) -> bool {
+        self.at(bucket)
+            .await
+            .get_bucket_policy_status()
+            .bucket(bucket)
+            .send()
+            .await
+            .ok()
+            .and_then(|o| o.policy_status()?.is_public())
+            .unwrap_or(false)
+    }
+
     async fn lock(&self, bucket: &str) -> Option<LockRule> {
         let out = self
-            .client
+            .at(bucket)
+            .await
             .get_object_lock_configuration()
             .bucket(bucket)
             .send()
@@ -115,7 +211,7 @@ impl MinioConnection {
 }
 
 #[async_trait]
-impl ObjectReader for MinioConnection {
+impl ObjectReader for S3Connection {
     async fn list_buckets(&self) -> Result<Vec<BucketInfo>, AppError> {
         if !self.named.is_empty() {
             return Ok(self
@@ -133,10 +229,19 @@ impl ObjectReader for MinioConnection {
             let out = self
                 .client
                 .list_buckets()
+                // S3 names each bucket's region only in a listing by pages.
+                .set_max_buckets(self.regional.is_some().then_some(PAGE))
                 .set_continuation_token(token)
                 .send()
                 .await
                 .map_err(|e| map("list buckets", e))?;
+            if let Some(regional) = &self.regional {
+                for b in out.buckets() {
+                    if let (Some(name), Some(region)) = (b.name(), b.bucket_region()) {
+                        regional.learn(name, region);
+                    }
+                }
+            }
             found.extend(out.buckets().iter().filter_map(|b| {
                 Some(BucketInfo {
                     name: b.name()?.to_string(),
@@ -161,21 +266,28 @@ impl ObjectReader for MinioConnection {
             .map(|p| p.address.clone());
         let versioning = async {
             if !self.profile.versioning {
-                return Versioning::Off;
+                return (Versioning::Off, None);
             }
             match self
-                .client
+                .at(bucket)
+                .await
                 .get_bucket_versioning()
                 .bucket(bucket)
                 .send()
                 .await
             {
-                Ok(v) => match v.status() {
-                    Some(BucketVersioningStatus::Enabled) => Versioning::On,
-                    Some(BucketVersioningStatus::Suspended) => Versioning::Paused,
-                    _ => Versioning::Off,
-                },
-                Err(_) => Versioning::Unknown,
+                Ok(v) => (
+                    match v.status() {
+                        Some(BucketVersioningStatus::Enabled) => Versioning::On,
+                        Some(BucketVersioningStatus::Suspended) => Versioning::Paused,
+                        _ => Versioning::Off,
+                    },
+                    None,
+                ),
+                Err(e) => (
+                    Versioning::Unknown,
+                    self.region_problem(bucket, e.code()).await,
+                ),
             }
         };
         let lock = async {
@@ -184,15 +296,40 @@ impl ObjectReader for MinioConnection {
                 false => None,
             }
         };
-        let (policy, versioning, lock, place) =
-            tokio::join!(self.policy(bucket), versioning, lock, self.place(bucket));
+        let guarded = self.profile.access == AccessModel::Guarded;
+        let block = async {
+            match guarded {
+                true => Some(self.public_block(bucket).await),
+                false => None,
+            }
+        };
+        let (policy, (versioning, problem), lock, place, block) = tokio::join!(
+            self.policy(bucket),
+            versioning,
+            lock,
+            self.place(bucket),
+            block
+        );
         let (access, listable) = match (self.profile.access, policy) {
             (AccessModel::External, _) if public_address.is_some() => {
                 (BucketAccess::PublicRead, false)
             }
             (AccessModel::External, _) => (BucketAccess::Private, false),
-            (AccessModel::Policy, Ok(p)) => classify_policy(bucket, p.as_deref()),
-            (AccessModel::Policy, Err(_)) => (BucketAccess::Unknown, false),
+            (_, Ok(p)) => classify_policy(bucket, p.as_deref()),
+            (_, Err(_)) => (BucketAccess::Unknown, false),
+        };
+        let public = match access {
+            BucketAccess::PublicRead | BucketAccess::PublicWrite => true,
+            BucketAccess::Custom if guarded => self.policy_is_public(bucket).await,
+            _ => false,
+        };
+        let held = block.is_some_and(|(_, held)| held);
+        // What the policy says does not count while the block holds it back. A
+        // hand-written one is still named, so it is never replaced unseen.
+        let (access, listable) = match access {
+            BucketAccess::Custom => (access, listable),
+            _ if held => (BucketAccess::Private, false),
+            _ => (access, listable),
         };
         BucketFlags {
             access,
@@ -201,17 +338,23 @@ impl ObjectReader for MinioConnection {
             lock,
             place,
             public_address,
+            open: public && !held,
+            block: block.map(|(state, _)| state),
+            open_behind_block: public && held,
+            problem,
         }
     }
 
     async fn list(&self, q: &ListQuery) -> Result<ListPage, AppError> {
         let out = self
-            .client
+            .at(&q.bucket)
+            .await
             .list_objects_v2()
             .bucket(&q.bucket)
             .prefix(&q.prefix)
             .set_delimiter(q.folded.then(|| "/".to_string()))
             .set_continuation_token(q.token.clone())
+            .set_optional_object_attributes(self.restore_status())
             .max_keys(PAGE)
             .send()
             .await
@@ -235,6 +378,7 @@ impl ObjectReader for MinioConnection {
                             .storage_class()
                             .map_or("STANDARD", |c| c.as_str())
                             .to_string(),
+                        restore: restore_of(o.restore_status()),
                     })
                 })
                 .collect(),
@@ -250,13 +394,15 @@ impl ObjectReader for MinioConnection {
             .and_then(|t| serde_json::from_str(t).ok());
         let (key, id) = from.map_or((None, None), |t| (Some(t.key), t.id));
         let out = self
-            .client
+            .at(&q.bucket)
+            .await
             .list_object_versions()
             .bucket(&q.bucket)
             .prefix(&q.prefix)
             .set_delimiter(q.folded.then(|| "/".to_string()))
             .set_key_marker(key)
             .set_version_id_marker(id)
+            .set_optional_object_attributes(self.restore_status())
             .max_keys(PAGE)
             .send()
             .await
@@ -273,6 +419,11 @@ impl ObjectReader for MinioConnection {
                     modified: millis(v.last_modified()),
                     latest: v.is_latest().unwrap_or(false),
                     marker: false,
+                    storage_class: v
+                        .storage_class()
+                        .map_or("STANDARD", |c| c.as_str())
+                        .to_string(),
+                    restore: restore_of(v.restore_status()),
                 })
             })
             .chain(out.delete_markers().iter().filter_map(|m| {
@@ -283,6 +434,8 @@ impl ObjectReader for MinioConnection {
                     modified: millis(m.last_modified()),
                     latest: m.is_latest().unwrap_or(false),
                     marker: true,
+                    storage_class: String::new(),
+                    restore: None,
                 })
             }))
             .collect();
@@ -324,7 +477,8 @@ impl ObjectReader for MinioConnection {
         version: Option<&str>,
     ) -> Result<ObjectHead, AppError> {
         let head = self
-            .client
+            .at(bucket)
+            .await
             .head_object()
             .bucket(bucket)
             .key(key)
@@ -334,7 +488,8 @@ impl ObjectReader for MinioConnection {
                 return Some(BTreeMap::new());
             }
             let out = self
-                .client
+                .at(bucket)
+                .await
                 .get_object_tagging()
                 .bucket(bucket)
                 .key(key)
@@ -390,12 +545,14 @@ impl ObjectReader for MinioConnection {
                 .object_lock_legal_hold_status()
                 .is_some_and(|s| s.as_str() == "ON"),
             version_id: h.version_id().map(str::to_string),
+            restore: h.restore().map(parse_restore),
         })
     }
 
     async fn exists(&self, bucket: &str, key: &str) -> Result<bool, AppError> {
         match self
-            .client
+            .at(bucket)
+            .await
             .head_object()
             .bucket(bucket)
             .key(key)
@@ -419,7 +576,8 @@ impl ObjectReader for MinioConnection {
         len: u64,
     ) -> Result<ObjectBytes, AppError> {
         let sent = self
-            .client
+            .at(bucket)
+            .await
             .get_object()
             .bucket(bucket)
             .key(key)
@@ -466,7 +624,8 @@ impl ObjectReader for MinioConnection {
         if_etag: Option<&str>,
     ) -> Result<ObjectStream, AppError> {
         let out = self
-            .client
+            .at(bucket)
+            .await
             .get_object()
             .bucket(bucket)
             .key(key)
@@ -482,13 +641,18 @@ impl ObjectReader for MinioConnection {
     }
 
     async fn policy(&self, bucket: &str) -> Result<Option<String>, AppError> {
-        if self.profile.access != AccessModel::Policy {
+        if self.profile.access == AccessModel::External {
             return Ok(None);
         }
         Ok(or_unset(
             "read this bucket's policy",
             &["NoSuchBucketPolicy", "NotImplemented"],
-            self.client.get_bucket_policy().bucket(bucket).send().await,
+            self.at(bucket)
+                .await
+                .get_bucket_policy()
+                .bucket(bucket)
+                .send()
+                .await,
         )?
         .and_then(|o| o.policy().map(str::to_string)))
     }
@@ -555,7 +719,8 @@ impl ObjectReader for MinioConnection {
         let (mut key, mut id) = (None, None);
         loop {
             let out = self
-                .client
+                .at(bucket)
+                .await
                 .list_multipart_uploads()
                 .bucket(bucket)
                 .set_key_marker(key)
@@ -583,7 +748,8 @@ impl ObjectReader for MinioConnection {
             .map(|mut u| async move {
                 let mut marker = None;
                 while let Ok(out) = self
-                    .client
+                    .at(bucket)
+                    .await
                     .list_parts()
                     .bucket(bucket)
                     .key(&u.key)
@@ -615,7 +781,12 @@ impl ObjectReader for MinioConnection {
         Ok(or_unset(
             "read this bucket's tags",
             &["NoSuchTagSet", "NoSuchTagSetError", "NotImplemented"],
-            self.client.get_bucket_tagging().bucket(bucket).send().await,
+            self.at(bucket)
+                .await
+                .get_bucket_tagging()
+                .bucket(bucket)
+                .send()
+                .await,
         )?
         .map(|o| {
             o.tag_set()
@@ -629,8 +800,12 @@ impl ObjectReader for MinioConnection {
     async fn presign(&self, bucket: &str, key: &str, seconds: u64) -> Result<String, AppError> {
         let config = PresigningConfig::expires_in(Duration::from_secs(seconds))
             .map_err(|_| AppError::Invalid("a link can last at most seven days".into()))?;
-        let signed = self
-            .presigner
+        let presigner = match &self.regional {
+            // Without a tunnel the client that sends also knows the address.
+            Some(_) => self.at(bucket).await,
+            None => self.presigner.clone(),
+        };
+        let signed = presigner
             .get_object()
             .bucket(bucket)
             .key(key)
@@ -649,5 +824,20 @@ impl ObjectReader for MinioConnection {
             Some(admin) => admin.quota(bucket).await,
             None => Quota::Unavailable,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_restore_header_says_whether_and_until_when() {
+        let going = parse_restore("ongoing-request=\"true\"");
+        assert!(going.ongoing && going.until.is_none());
+        let done = parse_restore(
+            "ongoing-request=\"false\", expiry-date=\"Fri, 21 Dec 2012 00:00:00 GMT\"",
+        );
+        assert_eq!((done.ongoing, done.until), (false, Some(1_356_048_000_000)));
     }
 }

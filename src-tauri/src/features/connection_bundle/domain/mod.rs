@@ -437,6 +437,12 @@ pub fn detail_line(params: &ConnectionParams) -> String {
             port,
             ..
         } => format!("{}://{host}:{port}", protocol.as_scheme()),
+        P::S3 {
+            region, endpoint, ..
+        } => match endpoint {
+            Some(e) => format!("{e} · {region}"),
+            None => region.clone(),
+        },
         P::R2 {
             account_id,
             jurisdiction,
@@ -485,6 +491,11 @@ pub fn detail_line(params: &ConnectionParams) -> String {
 pub fn endpoint_fingerprint(params: &ConnectionParams) -> String {
     let user = match params {
         ConnectionParams::Sqlite { .. } | ConnectionParams::Dynamodb { .. } => None,
+        // Which profile or key signs is part of where a connection goes.
+        ConnectionParams::S3 { auth, .. } => Some(match auth {
+            crate::shared::engine::DynamoAuth::Profile { profile } => profile.as_str(),
+            crate::shared::engine::DynamoAuth::Keys { access_key_id } => access_key_id.as_str(),
+        }),
         ConnectionParams::Mysql { user, .. }
         | ConnectionParams::Postgres { user, .. }
         | ConnectionParams::Mssql { user, .. }

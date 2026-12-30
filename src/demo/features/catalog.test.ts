@@ -29,9 +29,9 @@ describe("feature catalog", () => {
     }
   });
 
-  it("matches the v1 landing page's list: 158 features in 12 sections", () => {
+  it("matches the v1 landing page's list: 159 features in 12 sections", () => {
     expect(FEATURE_GROUPS).toHaveLength(12);
-    expect(FEATURE_GROUPS.reduce((n, g) => n + g.items.length, 0)).toBe(158);
+    expect(FEATURE_GROUPS.reduce((n, g) => n + g.items.length, 0)).toBe(159);
   });
 
   it("renders a double-backtick span holding a backtick", () => {

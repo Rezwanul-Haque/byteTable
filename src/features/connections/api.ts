@@ -245,6 +245,19 @@ export type ConnectionParams =
       ssh?: SshConfig;
     }
   | {
+      // Amazon S3. No host: the endpoint follows from the region, and each
+      // bucket's own region is found. With a profile nothing secret is stored;
+      // with keys the secret (and the session token, on a second line) lives in
+      // the OS keychain.
+      engine: "s3";
+      region: string;
+      auth: DynamoAuth;
+      /** A VPC endpoint or a local stand-in. */
+      endpoint?: string;
+      /** Named here when the key may not list buckets. */
+      buckets?: string[];
+    }
+  | {
       // Cloudflare R2. The endpoint is built from the account ID and the
       // jurisdiction. The secret access key lives in the OS keychain.
       engine: "r2";
@@ -375,16 +388,27 @@ export interface StoreProfile {
   tags: boolean;
   bucketTags: boolean;
   quota: boolean;
-  /** `external`: public access is set at the provider, not through a policy. */
-  access: "policy" | "external";
+  /** `guarded`: a policy, behind a switch that overrules it. `external`: public access is set at the provider, not through a policy. */
+  access: "policy" | "guarded" | "external";
   /** The ordinary one first. */
   classes: string[];
+  /** The classes an object cannot be read in until it is restored. */
+  archived: string[];
+  /** Cheaper classes bill for a least number of days. */
+  minimumStorage: boolean;
   /** Where a new bucket can be put; empty when there is no choice. */
   places: string[];
+  /** Where a new bucket goes unless another place is picked. With one, places
+   *  are regions a bucket always is in; without, they are only hints. */
+  homePlace: string | null;
+  /** A bucket's name is taken for every customer. */
+  globalNames: boolean;
   /** It takes a clean-up rule for unfinished uploads. */
   abortRule: boolean;
   /** The server measures its buckets; without this, sizes come from listing. */
   scansUsage: boolean;
+  /** Each request is billed, listing included. */
+  paidRequests: boolean;
   pathStyle: boolean;
   /** The provider's page about its buckets, ending in a slash. */
   dashboard: string | null;
@@ -633,6 +657,11 @@ export function connectionDetail(params: ConnectionParams): string {
   if (params.engine === "minio") {
     return params.protocol + "://" + params.host + ":" + params.port;
   }
+  // S3: whose sign-in, and where from.
+  if (params.engine === "s3") {
+    const who = params.auth.mode === "profile" ? params.auth.profile : params.auth.accessKeyId;
+    return (params.endpoint ?? "AWS · " + params.region) + " · " + who;
+  }
   // R2: 32 characters of account ID would push out everything else.
   if (params.engine === "r2") return r2ShortHost(params.accountId, params.jurisdiction);
   // database is optional now; omit the " · db" suffix when absent.
@@ -654,6 +683,7 @@ export function connectionIsTunneled(params: ConnectionParams): boolean {
     params.engine === "dynamodb" ||
     params.engine === "mongodb" ||
     params.engine === "cassandra" ||
+    params.engine === "s3" ||
     params.engine === "r2"
   )
     return false;
@@ -671,6 +701,7 @@ export function tunnelTitle(params: ConnectionParams): string {
     params.engine === "dynamodb" ||
     params.engine === "mongodb" ||
     params.engine === "cassandra" ||
+    params.engine === "s3" ||
     params.engine === "r2"
   )
     return "";
@@ -709,6 +740,7 @@ export function connectionUser(params: ConnectionParams): string | null {
   }
   // The access key is who a MinIO or R2 connection signs in as.
   if (params.engine === "minio" || params.engine === "r2") return params.accessKey || null;
+  if (params.engine === "s3") return null;
   const user = params.user?.trim();
   return user ? user : null;
 }

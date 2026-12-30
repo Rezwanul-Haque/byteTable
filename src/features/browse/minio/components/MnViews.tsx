@@ -102,7 +102,7 @@ export function MnFolderInfo({
         {folder ? (
           <Icon name="folder_open" size={22} style={{ color: "var(--accent)" }} />
         ) : (
-          <MnBucketIcon access={bucket.access} size={22} />
+          <MnBucketIcon bucket={bucket} size={22} />
         )}
         <div>
           <h3>{folder ? leaf(folder) + "/" : bucket.name}</h3>

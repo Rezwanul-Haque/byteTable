@@ -1,5 +1,5 @@
-//! Cloudflare R2: a [`Connector`] that opens the MinIO adapter
-//! ([`crate::engines::minio`]) on Cloudflare's endpoint, with R2's own
+//! Cloudflare R2: a [`Connector`] that opens the S3 adapter
+//! ([`crate::engines::s3`]) on Cloudflare's endpoint, with R2's own
 //! [`StoreProfile`].
 //!
 //! Checked against Cloudflare's S3 compatibility page in December 2026. R2 has
@@ -17,10 +17,9 @@
 //!   account. A test that finds none says so.
 
 use async_trait::async_trait;
-use aws_sdk_s3::error::ProvideErrorMetadata;
 
-use crate::engines::minio::client::{self, Built, Target};
-use crate::engines::minio::{error, MinioConnection};
+use crate::engines::s3::client::{self, Target};
+use crate::engines::s3::{first_look, S3Connection};
 use crate::engines::ssh::db_password;
 use crate::shared::engine::{
     ConnectSecret, ConnectionParams, Connector, Engine, EngineInfo, Jurisdiction, OpenConnection,
@@ -46,6 +45,11 @@ fn profile(account_id: &str, jurisdiction: Jurisdiction) -> StoreProfile {
         quota: false,
         access: AccessModel::External,
         classes: own(&["STANDARD", "STANDARD_IA"]),
+        archived: Vec::new(),
+        minimum_storage: false,
+        home_place: None,
+        global_names: false,
+        paid_requests: false,
         // A jurisdiction already says where the data stays.
         places: match jurisdiction {
             Jurisdiction::Default => own(&PLACES),
@@ -76,46 +80,11 @@ fn unreachable(chain: &str) -> AppError {
     })
 }
 
-/// What a listing said: how many buckets there are.
-async fn first_look(built: &Built, named: &[String]) -> Result<usize, AppError> {
-    if named.is_empty() {
-        return match built.client.list_buckets().send().await {
-            Ok(out) => Ok(out.buckets().len()),
-            Err(e) => {
-                let status = e.raw_response().map(|r| r.status().as_u16());
-                let code = e.code().unwrap_or_default();
-                Err(match status {
-                    None => unreachable(&error::chain(&e)),
-                    Some(_) if error::is_denied(code, status) => AppError::Database(
-                        "This token may not list buckets, which is normal for one limited to some \
-                         of them. Enter a bucket name in the connection and try again."
-                            .into(),
-                    ),
-                    Some(_) => error::map("list buckets", e),
-                })
-            }
-        };
-    }
-    for name in named {
-        let sent = built.client.list_objects_v2().bucket(name).max_keys(1);
-        if let Err(e) = sent.send().await {
-            return Err(match (e.raw_response().is_some(), e.code()) {
-                (false, _) => unreachable(&error::chain(&e)),
-                (true, Some("NoSuchBucket")) => AppError::NotFound(format!(
-                    "There is no bucket {name} here. Check its name and the jurisdiction."
-                )),
-                _ => error::map(&format!("open the bucket {name}"), e),
-            });
-        }
-    }
-    Ok(named.len())
-}
-
 /// Connect, and say how many buckets were found.
 async fn connect(
     params: &ConnectionParams,
     secret: Option<&ConnectSecret>,
-) -> Result<(MinioConnection, usize), AppError> {
+) -> Result<(S3Connection, usize), AppError> {
     let ConnectionParams::R2 {
         account_id,
         jurisdiction,
@@ -144,18 +113,21 @@ async fn connect(
         ca_cert: None,
     };
     let built = client::build(&target, db_password(secret).unwrap_or(""), None)?;
-    let found = first_look(&built, buckets).await?;
+    let found = first_look(&built.client, buckets, &unreachable, &|_| None).await?;
     let info = EngineInfo {
         engine: Engine::R2,
         server_version: "S3 API".into(),
     };
-    let connection = MinioConnection::provider(
-        built,
+    let mut connection = S3Connection::new(
+        built.client,
+        built.presigner,
+        built.region,
         info,
         profile(account_id, *jurisdiction),
-        buckets.clone(),
-        public_addresses.clone(),
     );
+    connection.named = buckets.clone();
+    connection.public_addresses = public_addresses.clone();
+    connection.part_conditions = false;
     Ok((connection, found))
 }
 

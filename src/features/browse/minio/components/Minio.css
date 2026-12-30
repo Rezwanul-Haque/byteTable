@@ -1744,3 +1744,19 @@
   font-size: 11px;
   color: var(--text-dim);
 }
+.mn-class span {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.mn-c em.cold {
+  background: color-mix(in oklab, #5aa7f5 22%, var(--bg3));
+  color: var(--text);
+  margin-left: 0;
+}
+.mn-days {
+  width: 90px;
+}
+/* A bucket in a region the account has not turned on. */
+.mn-bucket.off .mn-bucket-open {
+  opacity: 0.5;
+}

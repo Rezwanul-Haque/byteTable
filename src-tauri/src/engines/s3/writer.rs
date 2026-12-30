@@ -10,18 +10,19 @@ use async_trait::async_trait;
 use aws_sdk_s3::types::{
     AbortIncompleteMultipartUpload, BucketLifecycleConfiguration, BucketLocationConstraint,
     BucketVersioningStatus, CompletedMultipartUpload, CompletedPart, CreateBucketConfiguration,
-    Delete, ExpirationStatus, LifecycleExpiration, LifecycleRule as S3Rule, LifecycleRuleFilter,
-    MetadataDirective, NoncurrentVersionExpiration, ObjectIdentifier, StorageClass, Tag, Tagging,
-    Transition, TransitionStorageClass, VersioningConfiguration,
+    Delete, ExpirationStatus, GlacierJobParameters, LifecycleExpiration, LifecycleRule as S3Rule,
+    LifecycleRuleFilter, MetadataDirective, NoncurrentVersionExpiration, ObjectIdentifier,
+    PublicAccessBlockConfiguration, RestoreRequest, StorageClass, Tag, Tagging, Tier, Transition,
+    TransitionStorageClass, VersioningConfiguration,
 };
 use futures_util::{stream, StreamExt, TryStreamExt};
 
 use super::error::{from_code, map};
-use super::{body, rule_id, MinioConnection};
+use super::{body, rule_id, S3Connection};
 use crate::shared::error::AppError;
 use crate::shared::object_store::{
     AccessModel, DeleteFailure, FileSlice, LifecycleRule, NewBucket, ObjectHead, ObjectReader,
-    ObjectRef, ObjectWriter,
+    ObjectRef, ObjectWriter, RestoreSpeed,
 };
 
 /// The most one `CopyObject` may copy.
@@ -99,13 +100,14 @@ fn tagging(what: &str, tags: &BTreeMap<String, String>) -> Result<Tagging, AppEr
         .map_err(|e| AppError::Invalid(format!("could not {what} ({e})")))
 }
 
-impl MinioConnection {
+impl S3Connection {
     /// The bucket's lifecycle rules as S3 has them, so changing one never
     /// rewrites a part of another that ByteTable does not show.
     pub(super) async fn rules(&self, bucket: &str) -> Result<Vec<S3Rule>, AppError> {
         use aws_sdk_s3::error::ProvideErrorMetadata;
         match self
-            .client
+            .at(bucket)
+            .await
             .get_bucket_lifecycle_configuration()
             .bucket(bucket)
             .send()
@@ -128,7 +130,8 @@ impl MinioConnection {
         let what = "change this bucket's clean-up rules";
         if rules.is_empty() {
             return self
-                .client
+                .at(bucket)
+                .await
                 .delete_bucket_lifecycle()
                 .bucket(bucket)
                 .send()
@@ -140,7 +143,8 @@ impl MinioConnection {
             .set_rules(Some(rules))
             .build()
             .map_err(|e| AppError::Invalid(format!("could not {what} ({e})")))?;
-        self.client
+        self.at(bucket)
+            .await
             .put_bucket_lifecycle_configuration()
             .bucket(bucket)
             .lifecycle_configuration(config)
@@ -163,7 +167,8 @@ impl MinioConnection {
         let what = "copy this object";
         let h = Headers::of(metadata);
         let upload = self
-            .client
+            .at(bucket)
+            .await
             .create_multipart_upload()
             .bucket(bucket)
             .key(to)
@@ -184,16 +189,17 @@ impl MinioConnection {
         let size = COPY_PART.max(head.size.div_ceil(MAX_PARTS));
         let source = copy_source(bucket, from);
         let (upload_id, source) = (&upload, &source);
-        // MinIO's admin API is what tells it apart. A provider may refuse the
-        // condition on a part (R2 does), so there the source is checked at the end.
-        let guarded = self.admin.is_some();
+        // A provider may refuse the condition on a part (R2 does), so there the
+        // source is checked at the end.
+        let guarded = self.part_conditions;
         let copied: Result<BTreeMap<i32, String>, AppError> =
             stream::iter(0..head.size.div_ceil(size))
                 .map(|i| async move {
                     let (start, end) = (i * size, ((i + 1) * size).min(head.size) - 1);
                     let number = i as i32 + 1;
                     let out = self
-                        .client
+                        .at(bucket)
+                        .await
                         .upload_part_copy()
                         .bucket(bucket)
                         .key(to)
@@ -239,6 +245,13 @@ impl MinioConnection {
         done
     }
 
+    async fn checksum(&self, part: &FileSlice) -> Result<Option<String>, AppError> {
+        match self.checksums {
+            true => body::md5(part).await.map(Some),
+            false => Ok(None),
+        }
+    }
+
     /// Copy an object onto itself with something about it changed. S3 keeps only
     /// what the request repeats, so everything else is read first and sent again.
     async fn rewrite(
@@ -264,7 +277,8 @@ impl MinioConnection {
                 .await;
         }
         let h = Headers::of(&metadata);
-        self.client
+        self.at(bucket)
+            .await
             .copy_object()
             .bucket(bucket)
             .key(key)
@@ -287,7 +301,7 @@ impl MinioConnection {
 }
 
 #[async_trait]
-impl ObjectWriter for MinioConnection {
+impl ObjectWriter for S3Connection {
     async fn put_file(
         &self,
         bucket: &str,
@@ -295,12 +309,14 @@ impl ObjectWriter for MinioConnection {
         content_type: &str,
         file: &FileSlice,
     ) -> Result<(), AppError> {
-        self.client
+        self.at(bucket)
+            .await
             .put_object()
             .bucket(bucket)
             .key(key)
             .content_type(content_type)
             .content_length(file.len as i64)
+            .set_content_md5(self.checksum(file).await?)
             .body(body::stream(file))
             .send()
             .await
@@ -309,12 +325,14 @@ impl ObjectWriter for MinioConnection {
     }
 
     async fn put_folder(&self, bucket: &str, prefix: &str) -> Result<(), AppError> {
-        self.client
+        self.at(bucket)
+            .await
             .put_object()
             .bucket(bucket)
             .key(prefix)
             .content_type("application/x-directory")
             .content_length(0)
+            .set_content_md5(self.checksums.then(|| body::EMPTY_MD5.to_string()))
             .send()
             .await
             .map(|_| ())
@@ -327,7 +345,8 @@ impl ObjectWriter for MinioConnection {
         key: &str,
         content_type: &str,
     ) -> Result<String, AppError> {
-        self.client
+        self.at(bucket)
+            .await
             .create_multipart_upload()
             .bucket(bucket)
             .key(key)
@@ -348,13 +367,15 @@ impl ObjectWriter for MinioConnection {
         number: i32,
         part: &FileSlice,
     ) -> Result<String, AppError> {
-        self.client
+        self.at(bucket)
+            .await
             .upload_part()
             .bucket(bucket)
             .key(key)
             .upload_id(upload)
             .part_number(number)
             .content_length(part.len as i64)
+            .set_content_md5(self.checksum(part).await?)
             .body(body::stream(part))
             .send()
             .await
@@ -373,7 +394,8 @@ impl ObjectWriter for MinioConnection {
             .iter()
             .map(|(n, etag)| CompletedPart::builder().part_number(*n).e_tag(etag).build())
             .collect();
-        self.client
+        self.at(bucket)
+            .await
             .complete_multipart_upload()
             .bucket(bucket)
             .key(key)
@@ -390,7 +412,8 @@ impl ObjectWriter for MinioConnection {
     }
 
     async fn abort_upload(&self, bucket: &str, key: &str, upload: &str) -> Result<(), AppError> {
-        self.client
+        self.at(bucket)
+            .await
             .abort_multipart_upload()
             .bucket(bucket)
             .key(key)
@@ -409,7 +432,8 @@ impl ObjectWriter for MinioConnection {
             let metadata = head.metadata.clone();
             return self.copy_in_parts(bucket, from, to, &head, &metadata).await;
         }
-        self.client
+        self.at(bucket)
+            .await
             .copy_object()
             .bucket(bucket)
             .key(to)
@@ -422,7 +446,8 @@ impl ObjectWriter for MinioConnection {
     }
 
     async fn delete(&self, bucket: &str, object: &ObjectRef) -> Result<(), AppError> {
-        self.client
+        self.at(bucket)
+            .await
             .delete_object()
             .bucket(bucket)
             .key(&object.key)
@@ -453,7 +478,8 @@ impl ObjectWriter for MinioConnection {
             .collect::<Result<Vec<_>, _>>()
             .map_err(bad)?;
         let out = self
-            .client
+            .at(bucket)
+            .await
             .delete_objects()
             .bucket(bucket)
             .delete(
@@ -497,6 +523,63 @@ impl ObjectWriter for MinioConnection {
         self.rewrite(what, bucket, key, None, Some(class)).await
     }
 
+    async fn restore(
+        &self,
+        bucket: &str,
+        key: &str,
+        days: u32,
+        speed: RestoreSpeed,
+    ) -> Result<(), AppError> {
+        self.needs(!self.profile.archived.is_empty(), "archive")?;
+        let what = "restore this object";
+        let job = GlacierJobParameters::builder()
+            .tier(match speed {
+                RestoreSpeed::Expedited => Tier::Expedited,
+                RestoreSpeed::Standard => Tier::Standard,
+                RestoreSpeed::Bulk => Tier::Bulk,
+            })
+            .build()
+            .map_err(|e| AppError::Invalid(format!("could not {what} ({e})")))?;
+        self.at(bucket)
+            .await
+            .restore_object()
+            .bucket(bucket)
+            .key(key)
+            .restore_request(
+                RestoreRequest::builder()
+                    .days(days as i32)
+                    .glacier_job_parameters(job)
+                    .build(),
+            )
+            .send()
+            .await
+            .map(|_| ())
+            .map_err(|e| map(what, e))
+    }
+
+    async fn set_public_block(&self, bucket: &str, on: bool) -> Result<(), AppError> {
+        self.needs(
+            self.profile.access == AccessModel::Guarded,
+            "Block public access",
+        )?;
+        self.at(bucket)
+            .await
+            .put_public_access_block()
+            .bucket(bucket)
+            .public_access_block_configuration(
+                PublicAccessBlockConfiguration::builder()
+                    .block_public_acls(on)
+                    .ignore_public_acls(on)
+                    .block_public_policy(on)
+                    .restrict_public_buckets(on)
+                    .build(),
+            )
+            .send()
+            .await
+            .map(|_| ())
+            .map_err(|e| map("change this bucket's Block public access", e))
+    }
+
     async fn set_tags(
         &self,
         bucket: &str,
@@ -505,7 +588,8 @@ impl ObjectWriter for MinioConnection {
     ) -> Result<(), AppError> {
         self.needs(self.profile.tags, "object tags")?;
         let what = "change this object's tags";
-        self.client
+        self.at(bucket)
+            .await
             .put_object_tagging()
             .bucket(bucket)
             .key(key)
@@ -524,16 +608,21 @@ impl ObjectWriter for MinioConnection {
         self.needs(self.profile.lock || !bucket.lock, "object lock")?;
         // A store with places is told only the one the user picked. Elsewhere the
         // signing region has to be repeated.
-        let place = match self.profile.places.is_empty() {
-            true => Some(self.region.as_str()).filter(|r| *r != "us-east-1"),
-            false => bucket.place.as_deref(),
+        let region = bucket.place.as_deref().unwrap_or(&self.region);
+        let place = match (&self.profile.home_place, self.profile.places.is_empty()) {
+            (None, false) => bucket.place.as_deref(),
+            _ => Some(region).filter(|r| *r != "us-east-1"),
         };
         let place = place.map(|p| {
             CreateBucketConfiguration::builder()
                 .location_constraint(BucketLocationConstraint::from(p))
                 .build()
         });
-        self.client
+        let client = match &self.regional {
+            Some(r) => r.client(region),
+            None => self.client.clone(),
+        };
+        client
             .create_bucket()
             .bucket(&bucket.name)
             .set_create_bucket_configuration(place)
@@ -541,6 +630,9 @@ impl ObjectWriter for MinioConnection {
             .send()
             .await
             .map_err(|e| map("create a bucket", e))?;
+        if let Some(r) = &self.regional {
+            r.learn(&bucket.name, region);
+        }
         if let Some(p) = &bucket.place {
             self.places
                 .lock()
@@ -555,7 +647,8 @@ impl ObjectWriter for MinioConnection {
     }
 
     async fn delete_bucket(&self, bucket: &str) -> Result<(), AppError> {
-        self.client
+        self.at(bucket)
+            .await
             .delete_bucket()
             .bucket(bucket)
             .send()
@@ -566,13 +659,14 @@ impl ObjectWriter for MinioConnection {
 
     async fn set_policy(&self, bucket: &str, policy: Option<&str>) -> Result<(), AppError> {
         self.needs(
-            self.profile.access == AccessModel::Policy,
+            self.profile.access != AccessModel::External,
             "bucket policies",
         )?;
         let what = "change who can read this bucket";
         match policy {
             Some(p) => self
-                .client
+                .at(bucket)
+                .await
                 .put_bucket_policy()
                 .bucket(bucket)
                 .policy(p)
@@ -581,7 +675,8 @@ impl ObjectWriter for MinioConnection {
                 .map(|_| ())
                 .map_err(|e| map(what, e)),
             None => self
-                .client
+                .at(bucket)
+                .await
                 .delete_bucket_policy()
                 .bucket(bucket)
                 .send()
@@ -593,7 +688,8 @@ impl ObjectWriter for MinioConnection {
 
     async fn set_versioning(&self, bucket: &str, on: bool) -> Result<(), AppError> {
         self.needs(self.profile.versioning, "earlier versions")?;
-        self.client
+        self.at(bucket)
+            .await
             .put_bucket_versioning()
             .bucket(bucket)
             .versioning_configuration(
@@ -673,7 +769,8 @@ impl ObjectWriter for MinioConnection {
         let what = "change this bucket's tags";
         if tags.is_empty() {
             return self
-                .client
+                .at(bucket)
+                .await
                 .delete_bucket_tagging()
                 .bucket(bucket)
                 .send()
@@ -681,7 +778,8 @@ impl ObjectWriter for MinioConnection {
                 .map(|_| ())
                 .map_err(|e| map(what, e));
         }
-        self.client
+        self.at(bucket)
+            .await
             .put_bucket_tagging()
             .bucket(bucket)
             .tagging(tagging(what, tags)?)

@@ -30,6 +30,7 @@ import {
   csvRows,
   dirOf,
   fmtBytes,
+  isArchived,
   isTable,
   KIND_ICON,
   KIND_LABEL,
@@ -38,7 +39,8 @@ import {
   MAX_TAGS,
   s3uri,
 } from "../objects";
-import { MnMenu, MnNote, MnPairs } from "./MnBits";
+import { useMnStore } from "../workspaceTabs";
+import { MnMenu, MnMsg, MnNote, MnPairs } from "./MnBits";
 import type { Ask } from "./MnDialogs";
 
 /** Rows of a CSV a preview shows, header included. */
@@ -206,7 +208,7 @@ function Versions({
 }) {
   const t = useT();
   const toast = useToast();
-  const { handleId, touch, failed } = useMn();
+  const { handleId, store, touch, failed } = useMn();
   const [busy, setBusy] = useState(false);
   const makeCurrent = async (v: ObjectVersion) => {
     setBusy(true);
@@ -237,9 +239,16 @@ function Versions({
           {!v.latest && !v.marker ? (
             <button
               type="button"
-              disabled={busy || blocked !== null}
+              disabled={busy || blocked !== null || isArchived(store.archived, v)}
               onClick={() => void makeCurrent(v)}
-              title={blocked ?? t("minio.ver.makeCurrentTitle")}
+              title={
+                blocked ??
+                t(
+                  isArchived(store.archived, v)
+                    ? "objstore.s3.frozen"
+                    : "minio.ver.makeCurrentTitle",
+                )
+              }
             >
               {t("minio.ver.makeCurrent")}
             </button>
@@ -276,12 +285,19 @@ export function MnDetail({
 }) {
   const t = useT();
   const toast = useToast();
-  const { handleId, store, blocked: blockedIn, touch, failed, copy } = useMn();
+  const { workspaceId, handleId, store, blocked: blockedIn, touch, failed, copy } = useMn();
   const view = useObject(bucket.name, objectKey, bucket.versioning !== "off");
   const blocked = blockedIn(bucket.name);
   const name = leaf(objectKey);
   const kind = kindOf(objectKey, view.state === "ready" ? view.head?.contentType : "");
   const head = view.state === "ready" ? view.head : null;
+  const asked = useMnStore(
+    (s) => s.byWorkspace[workspaceId]?.restores[bucket.name + "/" + objectKey],
+  );
+  const archived = !!head && isArchived(store.archived, head);
+  const restoring = archived && !!head.restore?.ongoing;
+  // S3 changes an object by copying it, and an archived one cannot be copied.
+  const frozen = blocked ?? (archived ? t("objstore.s3.frozen") : null);
 
   const write = async (call: Promise<void>, said: string | null): Promise<boolean> => {
     try {
@@ -320,7 +336,7 @@ export function MnDetail({
             },
             ...(head
               ? [
-                  ...(store.classes.length > 1
+                  ...(store.classes.length > 1 && !archived
                     ? [
                         {
                           icon: "layers",
@@ -341,13 +357,13 @@ export function MnDetail({
                     label: t("minio.obj.rename"),
                     run: () =>
                       onAsk({ kind: "move", key: objectKey, size: head.size, keep: false }),
-                    disabled: blocked,
+                    disabled: frozen,
                   },
                   {
                     icon: "file_copy",
                     label: t("minio.obj.duplicate"),
                     run: () => onAsk({ kind: "move", key: objectKey, size: head.size, keep: true }),
-                    disabled: blocked,
+                    disabled: frozen,
                   },
                   {
                     icon: "delete",
@@ -398,36 +414,91 @@ export function MnDetail({
 
       {head ? (
         <>
-          <MnPreview key={head.key + head.etag} bucket={bucket.name} head={head} />
-          <div className="mn-d-acts">
-            <Btn
-              small
-              variant="filled"
-              icon="download"
-              onClick={() => onDownload([{ key: head.key, size: head.size }])}
-            >
-              {t("minio.obj.download")}
-            </Btn>
-            <Btn
-              small
-              variant="tonal"
-              icon="link"
-              onClick={() => onAsk({ kind: "share", key: objectKey })}
-            >
-              {t("minio.obj.share")}
-            </Btn>
-            {isTable(kind) ? (
+          {archived ? (
+            <Placeholder
+              icon="ac_unit"
+              title={t("objstore.s3.prev")}
+              sub={
+                t(classLabel(head.storageClass) ?? "minio.kind.other") +
+                " · " +
+                fmtBytes(head.size) +
+                " · " +
+                t("objstore.s3.prevSub")
+              }
+            />
+          ) : (
+            <MnPreview key={head.key + head.etag} bucket={bucket.name} head={head} />
+          )}
+          {restoring ? (
+            <MnNote tone="warn" icon="hourglass_top" title={t("objstore.s3.restoring")}>
+              {asked
+                ? t("objstore.s3.askedAt", {
+                    when: ago(asked.at),
+                    speed: t(`objstore.s3.speed.${asked.speed}`),
+                  }) + " "
+                : ""}
+              {t("objstore.s3.noProgress")}
+            </MnNote>
+          ) : archived ? (
+            <MnNote tone="warn" icon="ac_unit" title={t("objstore.s3.archived")}>
+              {t("objstore.s3.archivedBody")}
+            </MnNote>
+          ) : head.restore?.until ? (
+            <MnMsg icon="check_circle">
+              {t("objstore.s3.restored", { date: fmtDate(head.restore.until) })}
+            </MnMsg>
+          ) : null}
+          {archived ? (
+            <div className="mn-d-acts">
+              <Btn
+                small
+                variant="filled"
+                icon="unarchive"
+                disabled={restoring || blocked !== null}
+                title={blocked ?? undefined}
+                onClick={() =>
+                  onAsk({
+                    kind: "restore",
+                    key: objectKey,
+                    size: head.size,
+                    storageClass: head.storageClass,
+                  })
+                }
+              >
+                {t(restoring ? "objstore.s3.restoringBtn" : "objstore.s3.restoreBtn")}
+              </Btn>
+            </div>
+          ) : (
+            <div className="mn-d-acts">
+              <Btn
+                small
+                variant="filled"
+                icon="download"
+                onClick={() => onDownload([{ key: head.key, size: head.size }])}
+              >
+                {t("minio.obj.download")}
+              </Btn>
               <Btn
                 small
                 variant="tonal"
-                icon="table_view"
-                title={t("minio.obj.asTableTitle")}
-                onClick={() => toast(t("minio.obj.asTableSoon"), "info")}
+                icon="link"
+                onClick={() => onAsk({ kind: "share", key: objectKey })}
               >
-                {t("minio.obj.asTable")}
+                {t("minio.obj.share")}
               </Btn>
-            ) : null}
-          </div>
+              {isTable(kind) ? (
+                <Btn
+                  small
+                  variant="tonal"
+                  icon="table_view"
+                  title={t("minio.obj.asTableTitle")}
+                  onClick={() => toast(t("minio.obj.asTableSoon"), "info")}
+                >
+                  {t("minio.obj.asTable")}
+                </Btn>
+              ) : null}
+            </div>
+          )}
 
           <div className="mn-sec">
             <div className="mn-sec-h">{t("minio.obj.details")}</div>
@@ -474,7 +545,7 @@ export function MnDetail({
             </div>
             <MnPairs
               pairs={head.metadata}
-              disabled={blocked}
+              disabled={frozen}
               namePlaceholder={t("minio.meta.name")}
               nameLabel={t("minio.meta.nameLabel")}
               valueLabel={t("minio.meta.valueLabel")}

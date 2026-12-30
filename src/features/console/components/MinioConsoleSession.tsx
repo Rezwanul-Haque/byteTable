@@ -27,7 +27,7 @@ import {
   type MinioCommand,
 } from "../../browse/minio/consoleCommand";
 import { when } from "../../browse/minio/context";
-import { dirOf, fmtBytes } from "../../browse/minio/objects";
+import { dirOf, fmtBytes, isArchived } from "../../browse/minio/objects";
 import { OBJECTS_TAB_ID, useMnStore } from "../../browse/minio/workspaceTabs";
 import { recordRun } from "../../query_history/record";
 import type { Workspace } from "../../workspaces/types";
@@ -208,7 +208,10 @@ export function MinioConsoleSession({
       }
       case "share": {
         // A link to nothing would look like it works, so look first.
-        await minioHead(handleId, c.bucket, c.key);
+        const head = await minioHead(handleId, c.bucket, c.key);
+        if (isArchived(workspace.store?.archived ?? [], head)) {
+          return [meta(t("objstore.s3.archived") + " " + t("objstore.s3.archivedBody"))];
+        }
         const url = await minioPresign(handleId, c.bucket, c.key, c.seconds);
         return [
           { cls: "", text: url },

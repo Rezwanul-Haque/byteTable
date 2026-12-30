@@ -32,6 +32,7 @@ const MARKS: BadgeEngine[] = [
   "typesense",
   "consul",
   "minio",
+  "s3",
   "r2",
   "csv",
 ];

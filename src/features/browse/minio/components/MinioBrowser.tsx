@@ -11,13 +11,13 @@ import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
 import { useToast } from "../../../../shared/ui/toastContext";
 import { useSettingsStore } from "../../../settings/state";
-import { minioDownload, type Bucket } from "../api";
+import { minioDownload, type Bucket, type Restore } from "../api";
 import { useMn } from "../context";
 import { pickDestination } from "../dialog";
 import { useBucketStat, useSummary } from "../hooks/useCounts";
 import { useFind } from "../hooks/useFind";
 import { useFolder } from "../hooks/useFolder";
-import { dirOf, fmtBytes, s3uri } from "../objects";
+import { dirOf, fmtBytes, isArchived, s3uri } from "../objects";
 import { MnBucketIcon, MnNote } from "./MnBits";
 import { MnDetail } from "./MnDetail";
 import {
@@ -25,6 +25,7 @@ import {
   MnDelete,
   MnMove,
   MnNewFolder,
+  MnRestore,
   MnShare,
   MnUpload,
   MnVersionDelete,
@@ -125,7 +126,18 @@ export function MinioBrowser({
     };
   }, [takesDrops]);
 
-  const download = async (objects: { key: string; size: number }[]) => {
+  const download = async (
+    wanted: { key: string; size: number; storageClass?: string; restore?: Restore | null }[],
+  ) => {
+    // An archived object has nothing to download until it is restored.
+    const objects = wanted.filter(
+      ({ storageClass = "", restore = null }) =>
+        !isArchived(store.archived, { storageClass, restore }),
+    );
+    if (objects.length < wanted.length) {
+      toast(t("objstore.s3.skipped", { count: wanted.length - objects.length }), "info");
+    }
+    if (!objects.length) return;
     try {
       const to = await pickDestination(objects.map((o) => o.key));
       if (!to) return;
@@ -218,7 +230,7 @@ export function MinioBrowser({
             onClick={() => onNav("", null)}
             title={bucket.name + " · " + t(`minio.access.${bucket.access}`)}
           >
-            <MnBucketIcon access={bucket.access} size={14} /> <span>{bucket.name}</span>
+            <MnBucketIcon bucket={bucket} size={14} /> <span>{bucket.name}</span>
           </button>
           {crumbs.map((c, i) => {
             const last = i === crumbs.length - 1;
@@ -549,6 +561,18 @@ export function MinioBrowser({
             close();
             touch(bucket.name);
             toast(t("minio.class.done", { name }), "ok");
+          }}
+        />
+      ) : null}
+      {ask?.kind === "restore" ? (
+        <MnRestore
+          bucket={bucket}
+          ask={ask}
+          onClose={close}
+          onDone={() => {
+            close();
+            touch(bucket.name);
+            toast(t("objstore.s3.restore.started"), "ok");
           }}
         />
       ) : null}

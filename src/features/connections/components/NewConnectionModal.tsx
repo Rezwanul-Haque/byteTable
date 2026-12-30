@@ -71,10 +71,11 @@ const ENGINES: { engine: Engine; label: string }[] = [
   { engine: "typesense", label: "Typesense" },
   { engine: "consul", label: "Consul" },
   { engine: "minio", label: "MinIO" },
+  { engine: "s3", label: "Amazon S3" },
   { engine: "r2", label: "R2" },
 ];
 
-/** AWS regions offered in the DynamoDB connect form (prototype `AWS_REGIONS`). */
+/** AWS regions offered in the DynamoDB and S3 forms. */
 const AWS_REGIONS = [
   "us-east-1",
   "us-east-2",
@@ -90,6 +91,22 @@ const AWS_REGIONS = [
   "ap-northeast-1",
   "sa-east-1",
   "ca-central-1",
+  "eu-west-3",
+  "eu-south-1",
+  "eu-south-2",
+  "eu-central-2",
+  "ap-east-1",
+  "ap-south-2",
+  "ap-northeast-2",
+  "ap-northeast-3",
+  "ap-southeast-3",
+  "ap-southeast-4",
+  "ca-west-1",
+  "me-south-1",
+  "me-central-1",
+  "il-central-1",
+  "af-south-1",
+  "mx-central-1",
 ];
 
 const DEFAULT_PORTS: Partial<Record<Engine, string>> = {
@@ -203,11 +220,15 @@ interface FormState {
   pathStyle: boolean;
   /** Consul and MinIO over https: a PEM file with the CA that signed the server's certificate. */
   caCert: string;
+  /** S3: only for temporary credentials. A secret, like `password`. */
+  s3Token: string;
+  /** S3: a VPC endpoint or a local stand-in. */
+  s3Endpoint: string;
   /** R2: 32 characters; with the jurisdiction it makes the endpoint. */
   r2Account: string;
   r2Jurisdiction: Jurisdiction;
-  /** R2: comma-separated, for a token that may not list buckets. */
-  r2Buckets: string;
+  /** S3 and R2: comma-separated, for a key that may not list buckets. */
+  bucketNames: string;
   /** R2: at least one row, so there is always one to fill in. */
   r2Public: PublicAddress[];
   // Transient secrets — sent to the backend, never part of saved params.
@@ -270,9 +291,11 @@ const INITIAL: FormState = {
   s3Region: "",
   pathStyle: true,
   caCert: "",
+  s3Token: "",
+  s3Endpoint: "",
   r2Account: "",
   r2Jurisdiction: "default",
-  r2Buckets: "",
+  bucketNames: "",
   r2Public: [{ bucket: "", address: "" }],
   password: "",
   importedSecret: "",
@@ -416,6 +439,18 @@ function formStateFromConnection(c: SavedConnection): FormState {
       tls: p.tlsMode,
     };
   }
+  // S3: no secret is prefilled; blank fields keep the stored pair.
+  if (p.engine === "s3") {
+    return {
+      ...base,
+      region: p.region,
+      awsAuth: p.auth.mode,
+      awsProfile: p.auth.mode === "profile" ? p.auth.profile : INITIAL.awsProfile,
+      awsAccessKeyId: p.auth.mode === "keys" ? p.auth.accessKeyId : "",
+      s3Endpoint: p.endpoint ?? "",
+      bucketNames: (p.buckets ?? []).join(", "),
+    };
+  }
   // R2: the secret is NOT prefilled; a blank field keeps the stored one.
   if (p.engine === "r2") {
     return {
@@ -423,7 +458,7 @@ function formStateFromConnection(c: SavedConnection): FormState {
       accessKey: p.accessKey,
       r2Account: p.accountId,
       r2Jurisdiction: p.jurisdiction,
-      r2Buckets: (p.buckets ?? []).join(", "),
+      bucketNames: (p.buckets ?? []).join(", "),
       r2Public: p.publicAddresses?.length ? p.publicAddresses : INITIAL.r2Public,
     };
   }
@@ -664,9 +699,11 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
     s3Region,
     pathStyle,
     caCert,
+    s3Token,
+    s3Endpoint,
     r2Account,
     r2Jurisdiction,
-    r2Buckets,
+    bucketNames,
     r2Public,
     password,
     importedSecret,
@@ -805,6 +842,8 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
   // Cloudflare R2: its own form. The endpoint is built from the account ID and
   // the jurisdiction, so there is no host or port, and no tunnel.
   const isR2 = engine === "r2";
+  // Amazon S3: a region and a way to sign in. No host, and no tunnel.
+  const isS3 = engine === "s3";
   const setPublic = (i: number, patch: Partial<PublicAddress>) =>
     field({ r2Public: r2Public.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
 
@@ -926,13 +965,35 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
         },
       };
     }
+    const buckets = bucketNames.split(/[\s,]+/).filter(Boolean);
+    // S3: the secret access key and the session token travel via `secrets()`.
+    if (engine === "s3") {
+      const auth =
+        awsAuth === "profile"
+          ? { mode: "profile" as const, profile: awsProfile.trim() || "default" }
+          : { mode: "keys" as const, accessKeyId: awsAccessKeyId.trim() };
+      if (auth.mode === "keys" && !auth.accessKeyId) {
+        return { error: "Access key ID is required" };
+      }
+      if (auth.mode === "keys" && s3Token.trim() && !password.trim()) {
+        return { error: "Enter the secret access key with its session token" };
+      }
+      return {
+        params: {
+          engine: "s3",
+          region: region.trim(),
+          auth,
+          ...(s3Endpoint.trim() ? { endpoint: s3Endpoint.trim() } : {}),
+          ...(buckets.length ? { buckets } : {}),
+        },
+      };
+    }
     // R2: the secret access key travels via `secrets()`, never in params.
     if (engine === "r2") {
       if (!isR2Account(r2Account)) {
         return { error: "Account ID is 32 letters and digits, from the R2 overview page" };
       }
       if (!accessKey.trim()) return { error: "Access key ID is required" };
-      const buckets = r2Buckets.split(/[\s,]+/).filter(Boolean);
       const rows = r2Public.map((p) => ({ bucket: p.bucket.trim(), address: bareHost(p.address) }));
       if (rows.some((p) => !p.bucket !== !p.address)) {
         return { error: "A public address needs both the bucket and the address" };
@@ -1069,7 +1130,12 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
   const secrets = (): { password?: string; sshSecret?: string } => ({
     // A typed password wins; an imported one is the fallback so a URL's
     // credential still reaches the keychain without ever being displayed.
-    password: password || importedSecret || undefined,
+    // S3's session token is only valid with its secret, so the two are kept as
+    // one keychain entry: the token on a second line.
+    password:
+      (isS3 && password && s3Token.trim() ? password.trim() + "\n" + s3Token.trim() : password) ||
+      importedSecret ||
+      undefined,
     // The SSH secret only applies when tunnelling with password/key auth.
     sshSecret: useSsh && sshAuth === "password" ? sshPassword || undefined : undefined,
   });
@@ -1313,7 +1379,7 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
           ) : null}
         </div>
 
-        {!isFileBased && !isDynamo && !isMongo && !isCassandra && !isR2 ? (
+        {!isFileBased && !isDynamo && !isMongo && !isCassandra && !isR2 && !isS3 ? (
           <div
             className="modal-tabs"
             role="tablist"
@@ -1660,6 +1726,128 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
               />
             </label>
           </div>
+        ) : isS3 ? (
+          <div className="form-grid">
+            <div className="span-2 form-note">
+              <Icon name="inventory_2" size={14} />
+              <span>
+                Amazon S3 has no host to type: ByteTable talks to the endpoint of the region you
+                choose and finds each bucket&apos;s own region by itself.
+              </span>
+            </div>
+            <div className="form-field span-2">
+              <span className="form-field-label">Home region</span>
+              <Select
+                className="sel-block"
+                aria-label="Home region"
+                value={region}
+                // A saved region that is not in the list is still offered.
+                options={[...new Set([region, ...AWS_REGIONS])]
+                  .sort()
+                  .map((r) => ({ value: r, label: r }))}
+                onChange={(v) => field({ region: v })}
+              />
+            </div>
+            <div className="form-field">
+              <span className="form-field-label">Credentials</span>
+              <Select
+                className="sel-block"
+                aria-label={t("conn.credAria")}
+                value={awsAuth}
+                options={[
+                  { value: "profile", label: "Shared profile" },
+                  { value: "keys", label: "Access keys" },
+                ]}
+                onChange={(v) => field({ awsAuth: v as "profile" | "keys" })}
+              />
+            </div>
+            {awsAuth === "profile" ? (
+              <label>
+                <span className="lbl-row">
+                  Profile
+                  <InfoHint text="A profile from ~/.aws/config or ~/.aws/credentials. SSO and assumed-role profiles work: ByteTable uses the same sign-in as the AWS CLI." />
+                </span>
+                <input
+                  value={awsProfile}
+                  onChange={(e) => field({ awsProfile: e.target.value })}
+                  placeholder="default"
+                  spellCheck={false}
+                />
+              </label>
+            ) : (
+              <>
+                <label>
+                  Access key ID
+                  <input
+                    value={awsAccessKeyId}
+                    onChange={(e) => field({ awsAccessKeyId: e.target.value })}
+                    placeholder="AKIA…"
+                    spellCheck={false}
+                    autoComplete="off"
+                  />
+                </label>
+                {/* Both are sent transiently and kept in the OS keychain on Save.
+                    In edit mode they stay empty, which keeps the stored pair. */}
+                <label className="span-2">
+                  Secret access key
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => field({ password: e.target.value })}
+                    placeholder="••••••••••••••••"
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="span-2">
+                  <span className="lbl-row">
+                    Session token <span className="opt-tag">optional</span>
+                    <InfoHint text="Only for temporary credentials, whose access key starts with ASIA. They expire, usually within hours, and so do share links made with them." />
+                  </span>
+                  <input
+                    type="password"
+                    value={s3Token}
+                    onChange={(e) => field({ s3Token: e.target.value })}
+                    placeholder="only for temporary credentials"
+                    autoComplete="off"
+                  />
+                </label>
+              </>
+            )}
+            <label className="span-2">
+              <span className="lbl-row">
+                Bucket names <span className="opt-tag">optional</span>
+                <InfoHint text="Only for a key that may not list buckets: name the ones it can open, separated by commas. Leave empty to list every bucket." />
+              </span>
+              <input
+                value={bucketNames}
+                onChange={(e) => field({ bucketNames: e.target.value })}
+                placeholder="byteshop-uploads"
+                spellCheck={false}
+              />
+            </label>
+            <label className="span-2">
+              <span className="lbl-row">
+                Custom endpoint <span className="opt-tag">optional</span>
+                <InfoHint text="Leave empty for AWS. Fill it for a VPC endpoint, or for a local stand-in such as LocalStack at http://localhost:4566." />
+              </span>
+              <input
+                value={s3Endpoint}
+                onChange={(e) => field({ s3Endpoint: e.target.value })}
+                placeholder="https://s3.eu-central-1.amazonaws.com"
+                spellCheck={false}
+              />
+            </label>
+            <div className="span-2 form-note">
+              <Icon name="lock" size={14} />
+              <span>
+                {awsAuth === "profile"
+                  ? "Nothing secret is stored: ByteTable reads the profile each time it connects."
+                  : "The secret key is kept in your system keychain."}{" "}
+                What you can see and change follows the IAM policy: an action you are not allowed is
+                turned off.
+              </span>
+            </div>
+          </div>
         ) : isR2 ? (
           <div className="form-grid">
             <div className="span-2 form-note">
@@ -1742,8 +1930,8 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
                 <InfoHint text="Only for a token limited to some buckets: it may not list them, so name them here, separated by commas. Leave empty to list every bucket." />
               </span>
               <input
-                value={r2Buckets}
-                onChange={(e) => field({ r2Buckets: e.target.value })}
+                value={bucketNames}
+                onChange={(e) => field({ bucketNames: e.target.value })}
                 placeholder="byteshop-uploads"
                 spellCheck={false}
               />

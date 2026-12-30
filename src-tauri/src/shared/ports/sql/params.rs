@@ -76,12 +76,15 @@ pub enum Engine {
     /// key and a secret key sign each request. The same adapter serves any
     /// S3-compatible store. It implements its own port family in
     /// [`crate::shared::object_store`]; the [`OpenConnection`] kind seam keeps it
-    /// apart from every other family. Reached with `aws-sdk-s3` in
-    /// [`crate::engines::minio`].
+    /// apart from every other family. Opened by
+    /// [`crate::engines::minio`] on the S3 adapter.
     Minio,
+    /// Amazon S3 — object storage in AWS regions. The same port family as MinIO,
+    /// with the adapter and the connector in [`crate::engines::s3`].
+    S3,
     /// Cloudflare R2 — object storage over the S3 API, without versions, tags or
     /// bucket policies. The same port family as MinIO, opened by
-    /// [`crate::engines::r2`] on the MinIO adapter.
+    /// [`crate::engines::r2`] on the S3 adapter.
     R2,
 }
 
@@ -101,6 +104,7 @@ impl Engine {
             Self::Typesense => "Typesense",
             Self::Consul => "Consul",
             Self::Minio => "MinIO",
+            Self::S3 => "Amazon S3",
             Self::R2 => "Cloudflare R2",
         }
     }
@@ -483,6 +487,22 @@ pub enum ConnectionParams {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ssh: Option<SshConfig>,
     },
+    /// Amazon S3. There is no host: the endpoint follows from the region, and each
+    /// bucket's own region is found.
+    ///
+    /// With a shared profile nothing is stored: the profile is read at each
+    /// connect. With keys, the secret access key lives in the OS keychain
+    /// (account `{id}`), and a session token shares its entry on a second line:
+    /// the two are only valid together. `endpoint` is for a VPC endpoint or a
+    /// stand-in. `buckets` names the buckets of a key that may not list them.
+    S3 {
+        region: String,
+        auth: DynamoAuth,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        endpoint: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        buckets: Vec<String>,
+    },
     /// Cloudflare R2. The endpoint is built from `account_id` and
     /// `jurisdiction`, never typed. `access_key` is an identifier and lives here;
     /// the **secret access key** lives in the OS keychain (account `{id}`).
@@ -558,6 +578,7 @@ impl ConnectionParams {
             Self::Typesense { .. } => Engine::Typesense,
             Self::Consul { .. } => Engine::Consul,
             Self::Minio { .. } => Engine::Minio,
+            Self::S3 { .. } => Engine::S3,
             Self::R2 { .. } => Engine::R2,
         }
     }
@@ -570,6 +591,7 @@ impl ConnectionParams {
             | Self::Dynamodb { .. }
             | Self::Mongodb { .. }
             | Self::Cassandra { .. }
+            | Self::S3 { .. }
             | Self::R2 { .. } => None,
             Self::Mysql { ssh, .. }
             | Self::Postgres { ssh, .. }
@@ -590,11 +612,13 @@ impl ConnectionParams {
     /// `X-TYPESENSE-API-KEY` is the secret and rides the same keychain slot a
     /// database password would. So does Consul: its optional ACL token is the
     /// secret (a connection saved without one simply finds the slot empty).
-    /// MinIO's secret key is one too, and so is R2's.
+    /// MinIO's secret key is one too, and so are R2's and, with keys, S3's.
     pub fn uses_password(&self) -> bool {
         match self {
             Self::Sqlite { .. } => false,
-            Self::Dynamodb { auth, .. } => matches!(auth, DynamoAuth::Keys { .. }),
+            Self::Dynamodb { auth, .. } | Self::S3 { auth, .. } => {
+                matches!(auth, DynamoAuth::Keys { .. })
+            }
             _ => true,
         }
     }
@@ -986,6 +1010,35 @@ impl<'de> Deserialize<'de> for ConnectionParams {
                         .unwrap_or(true),
                     ca_cert: opt_str("caCert"),
                     ssh,
+                })
+            }
+            "s3" => {
+                let text = |k: &str| {
+                    value
+                        .get(k)
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string)
+                };
+                Ok(ConnectionParams::S3 {
+                    region: text("region").unwrap_or_else(|| "us-east-1".to_string()),
+                    auth: match value.get("auth") {
+                        Some(a) => DynamoAuth::deserialize(a.clone()).map_err(D::Error::custom)?,
+                        None => DynamoAuth::Profile {
+                            profile: "default".to_string(),
+                        },
+                    },
+                    endpoint: text("endpoint"),
+                    buckets: value
+                        .get("buckets")
+                        .and_then(|v| v.as_array())
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|b| b.as_str())
+                        .map(|b| b.trim().to_string())
+                        .filter(|b| !b.is_empty())
+                        .collect(),
                 })
             }
             "r2" => {

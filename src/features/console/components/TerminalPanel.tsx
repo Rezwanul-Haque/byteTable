@@ -113,8 +113,8 @@ export function TerminalPanel({ workspace }: { workspace: Workspace }) {
     if (workspace.saved.engine === "consul") {
       return <ConsulHttpSession workspace={workspace} session={s} />;
     }
-    // MinIO's is a small read-only console over the object browser's own reads.
-    if (workspace.saved.engine === "minio") {
+    // Object storage's (MinIO, R2) is a small read-only console over the object browser's own reads.
+    if (workspace.kind === "minio") {
       return <MinioConsoleSession workspace={workspace} session={s} />;
     }
     return (

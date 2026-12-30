@@ -20,6 +20,7 @@ import {
   minioPresign,
   minioRelocate,
   minioRemoveVersion,
+  minioSetClass,
   minioStop,
   minioUpload,
   type Bucket,
@@ -31,7 +32,16 @@ import {
 import { inFuture, useMn, when } from "../context";
 import { pickUploads } from "../dialog";
 import { useSummary } from "../hooks/useCounts";
-import { deleteWord, dirOf, fmtBytes, keyProblem, partCount, PART } from "../objects";
+import {
+  classLabel,
+  deleteWord,
+  dirOf,
+  fmtBytes,
+  keyProblem,
+  partCount,
+  PART,
+  publicUrl,
+} from "../objects";
 import { MnKindIcon, MnModal, MnMsg, MnNote, MnSeg } from "./MnBits";
 
 export type Ask =
@@ -41,6 +51,7 @@ export type Ask =
   | { kind: "delete"; objects: { key: string; size: number }[] }
   | { kind: "deleteFolder"; folder: string }
   | { kind: "version"; version: ObjectVersion }
+  | { kind: "class"; key: string; size: number; storageClass: string }
   | { kind: "share"; key: string };
 
 /** Names an upload checks for before it starts. Past this it says it did not. */
@@ -61,7 +72,7 @@ export function MnUpload({
   onStarted: () => void;
 }) {
   const t = useT();
-  const { handleId, failed } = useMn();
+  const { handleId, store, failed } = useMn();
   const [files, setFiles] = useState<LocalFile[]>([]);
   const [into, setInto] = useState(folder);
   const [clash, setClash] = useState<string[]>([]);
@@ -131,7 +142,9 @@ export function MnUpload({
   const OVERWRITE: Record<Versioning, string> = {
     on: t("minio.up.keeps"),
     paused: t("minio.up.paused"),
-    off: t("minio.up.replaces"),
+    off: store.versioning
+      ? t("minio.up.replaces")
+      : t("minio.up.replacesNever", { name: store.name }),
     unknown: t("minio.up.unknown"),
   };
 
@@ -389,6 +402,7 @@ export function MnMove({
  *  while versioning was on, and really deletes what was written since. */
 function DeleteEffect({ versioning }: { versioning: Versioning }) {
   const t = useT();
+  const { store } = useMn();
   if (versioning === "on") {
     return (
       <MnNote tone="warn" icon="history" title={t("minio.del.kept")}>
@@ -408,7 +422,7 @@ function DeleteEffect({ versioning }: { versioning: Versioning }) {
       icon="warning"
       title={t(versioning === "paused" ? "minio.del.paused" : "minio.del.gone")}
     >
-      {t(body)}
+      {store.versioning ? t(body) : t("minio.del.neverBody", { name: store.name })}
     </MnNote>
   );
 }
@@ -619,6 +633,80 @@ export function MnVersionDelete({
   );
 }
 
+/** Move an object to another storage class. */
+export function MnClass({
+  bucket,
+  ask,
+  onClose,
+  onDone,
+}: {
+  bucket: Bucket;
+  ask: Extract<Ask, { kind: "class" }>;
+  onClose: () => void;
+  onDone: (storageClass: string) => void;
+}) {
+  const t = useT();
+  const { handleId, store, failed } = useMn();
+  const [picked, setPicked] = useState(ask.storageClass);
+  const [busy, setBusy] = useState(false);
+  const name = (c: string) => {
+    const label = classLabel(c);
+    return label ? t(label) : c;
+  };
+  const go = async () => {
+    setBusy(true);
+    try {
+      await minioSetClass(handleId, bucket.name, ask.key, picked);
+      onDone(name(picked));
+    } catch (e) {
+      failed(bucket.name, e);
+      setBusy(false);
+    }
+  };
+  return (
+    <MnModal title={t("minio.class.title")} onClose={onClose}>
+      <div className="mn-del-what">
+        <code>
+          {bucket.name}/{ask.key}
+        </code>
+        <span>
+          {fmtBytes(ask.size)} · {t("minio.class.now", { name: name(ask.storageClass) })}
+        </span>
+      </div>
+      <div className="mn-classes" role="radiogroup" aria-label={t("minio.class.aria")}>
+        {store.classes.map((c) => (
+          <label key={c} className={"mn-class" + (picked === c ? " on" : "")}>
+            <input
+              type="radio"
+              name="mn-class"
+              checked={picked === c}
+              onChange={() => setPicked(c)}
+            />
+            <b>{name(c)}</b>
+            <code>{c}</code>
+          </label>
+        ))}
+      </div>
+      <p className="cs-modal-p">
+        {t("minio.class.how")}
+        {bucket.versioning === "on" ? " " + t("minio.class.kept") : ""}
+      </p>
+      <div className="modal-actions">
+        <Btn variant="text" onClick={onClose}>
+          {t("common.cancel")}
+        </Btn>
+        <Btn
+          variant="filled"
+          disabled={picked === ask.storageClass || busy}
+          onClick={() => void go()}
+        >
+          {t("minio.class.go")}
+        </Btn>
+      </div>
+    </MnModal>
+  );
+}
+
 const EXPIRY = [
   [900, "minio.share.m15"],
   [3600, "minio.share.h1"],
@@ -654,6 +742,7 @@ export function MnShare({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const until = useMemo(() => Date.now() + seconds * 1000, [seconds, url]);
   const local = !!url && /^https?:\/\/([^/]*\.)?(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url);
+  const open = bucket.publicAddress ? publicUrl(bucket.publicAddress, objectKey) : null;
   return (
     <MnModal title={t("minio.share.title")} onClose={onClose} width={560}>
       <div className="mn-del-what">
@@ -676,7 +765,18 @@ export function MnShare({
       </MnNote>
       {local ? <MnMsg>{t("minio.share.local")}</MnMsg> : null}
       {bucket.access === "public-read" ? (
-        <MnMsg icon="public">{t("minio.share.public")}</MnMsg>
+        <MnMsg icon="public">
+          {open ? t("minio.share.publicAt", { url: open }) : t("minio.share.public")}{" "}
+          {open ? (
+            <button
+              type="button"
+              className="mn-link"
+              onClick={() => copy(open, t("minio.copied.link"))}
+            >
+              {t("minio.share.copyPublic")}
+            </button>
+          ) : null}
+        </MnMsg>
       ) : null}
       <div className="modal-actions">
         <Btn variant="text" onClick={onClose}>

@@ -216,6 +216,18 @@ BYTETABLE_TEST_MINIO_URL='http://localhost:59000' BYTETABLE_TEST_MINIO_READER=re
   cargo test --test minio_integration
 ```
 
+### Cloudflare R2
+
+There is no local stand-in for R2. To test against a real account, make an **Admin Read &
+Write** API token in Cloudflare (R2 → Manage API tokens). The suite makes one bucket and
+removes it.
+
+```sh
+cd src-tauri
+BYTETABLE_TEST_R2_ACCOUNT=… BYTETABLE_TEST_R2_KEY=… BYTETABLE_TEST_R2_SECRET=… \
+  cargo test --test r2_integration
+```
+
 ### Typesense
 
 New connection → **Typesense**. A search engine, not a table store: collections replace

@@ -1,8 +1,8 @@
 # ByteTable
 
 A free, open-source, **local-first desktop database client** — a TablePlus / BeekeeperStudio
-like tool with first-class Linux, MacOS, Windows support, no pro tier, and no subscription. One window, Multiple workspace, twelve engines:
-**SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO**. Many more engines to come.
+like tool with first-class Linux, MacOS, Windows support, no pro tier, and no subscription. One window, Multiple workspace, thirteen engines:
+**SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO · Cloudflare R2**. Many more engines to come.
 
 <p align="center">
   <a href="https://rezwanul-haque.github.io/byteTable/v2/">
@@ -66,7 +66,9 @@ each with its own tab set and sidebar state.
 
 **MinIO** — an **object browser** for MinIO and other S3-compatible stores. Three layouts of the same folder: a **List** that stays smooth at any length, **Columns** with one column per level, and a **Map** whose blocks are sized by the space they take. Pictures, video, CSV, JSON and text preview without downloading the file. Large files upload in parts and can be **paused and resumed**, even after the connection drops. Every delete says what it will do: in a versioned bucket the data is kept and you can bring it back; otherwise it is permanent. Space a listing never shows (earlier versions, unfinished uploads) is counted. Plus share links, versions, metadata, tags and bucket settings: access, versioning, clean-up rules and size limits. A small read-only **console** finds files by name, size and age, which a listing cannot.
 
-**Shared** — a VS Code-style **docked terminal panel** (per-engine REPL: psql/mysql/sqlite3-style for SQL, `sqlcmd` for SQL Server, redis-cli for Redis, mongosh for MongoDB, `cqlsh` for Cassandra, `clickhouse-client` for ClickHouse; PartiQL for DynamoDB; an HTTP console for Typesense and for Consul; a read-only console for MinIO; `Ctrl+\``), command palette (`⌘K`), system tray, and live theming via the Settings modal.
+**Cloudflare R2** — the same object browser on R2. You give an account ID, a jurisdiction and an API token, and ByteTable builds the endpoint. What R2 does not have (earlier versions, tags, object lock, bucket policies, size limits) is not shown, and every delete says it is permanent. You can move an object between **Standard and Infrequent Access**, add clean-up rules that move or delete, choose a location for a new bucket, and copy the public address of a bucket that has one.
+
+**Shared** — a VS Code-style **docked terminal panel** (per-engine REPL: psql/mysql/sqlite3-style for SQL, `sqlcmd` for SQL Server, redis-cli for Redis, mongosh for MongoDB, `cqlsh` for Cassandra, `clickhouse-client` for ClickHouse; PartiQL for DynamoDB; an HTTP console for Typesense and for Consul; a read-only console for MinIO and Cloudflare R2; `Ctrl+\``), command palette (`⌘K`), system tray, and live theming via the Settings modal.
 
 ## Tech stack
 

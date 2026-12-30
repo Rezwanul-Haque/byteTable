@@ -110,6 +110,7 @@ const TYPES_BY_ENGINE: Record<Engine, string[]> = {
   consul: [],
   // MinIO: a bucket holds files, not tables.
   minio: [],
+  r2: [],
 };
 
 /** The type a fresh column row defaults to per engine (the second-ish text type

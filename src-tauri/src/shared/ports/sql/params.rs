@@ -79,6 +79,10 @@ pub enum Engine {
     /// apart from every other family. Reached with `aws-sdk-s3` in
     /// [`crate::engines::minio`].
     Minio,
+    /// Cloudflare R2 — object storage over the S3 API, without versions, tags or
+    /// bucket policies. The same port family as MinIO, opened by
+    /// [`crate::engines::r2`] on the MinIO adapter.
+    R2,
 }
 
 impl Engine {
@@ -97,6 +101,7 @@ impl Engine {
             Self::Typesense => "Typesense",
             Self::Consul => "Consul",
             Self::Minio => "MinIO",
+            Self::R2 => "Cloudflare R2",
         }
     }
 }
@@ -478,6 +483,63 @@ pub enum ConnectionParams {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ssh: Option<SshConfig>,
     },
+    /// Cloudflare R2. The endpoint is built from `account_id` and
+    /// `jurisdiction`, never typed. `access_key` is an identifier and lives here;
+    /// the **secret access key** lives in the OS keychain (account `{id}`).
+    ///
+    /// `buckets` names the buckets of a token that may not list them.
+    /// `public_addresses` says which bucket can be read at which host: the S3 API
+    /// cannot tell, so it is only what the user entered.
+    R2 {
+        account_id: String,
+        jurisdiction: Jurisdiction,
+        access_key: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        buckets: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        public_addresses: Vec<PublicAddress>,
+    },
+}
+
+/// Where Cloudflare promises to keep an R2 bucket's data. Each has its own
+/// endpoint, and lists only its own buckets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Jurisdiction {
+    #[default]
+    Default,
+    Eu,
+    Us,
+    Fedramp,
+}
+
+impl Jurisdiction {
+    /// The token Cloudflare uses for it, in a host name and in the dashboard.
+    pub fn token(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::Eu => "eu",
+            Self::Us => "us",
+            Self::Fedramp => "fedramp",
+        }
+    }
+
+    /// The S3 host of an account in this jurisdiction.
+    pub fn r2_host(self, account_id: &str) -> String {
+        match self {
+            Self::Default => format!("{account_id}.r2.cloudflarestorage.com"),
+            other => format!("{account_id}.{}.r2.cloudflarestorage.com", other.token()),
+        }
+    }
+}
+
+/// A bucket and the host anyone can read it at: a custom domain or an r2.dev
+/// address.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicAddress {
+    pub bucket: String,
+    pub address: String,
 }
 
 impl ConnectionParams {
@@ -496,6 +558,7 @@ impl ConnectionParams {
             Self::Typesense { .. } => Engine::Typesense,
             Self::Consul { .. } => Engine::Consul,
             Self::Minio { .. } => Engine::Minio,
+            Self::R2 { .. } => Engine::R2,
         }
     }
 
@@ -506,7 +569,8 @@ impl ConnectionParams {
             Self::Sqlite { .. }
             | Self::Dynamodb { .. }
             | Self::Mongodb { .. }
-            | Self::Cassandra { .. } => None,
+            | Self::Cassandra { .. }
+            | Self::R2 { .. } => None,
             Self::Mysql { ssh, .. }
             | Self::Postgres { ssh, .. }
             | Self::Mssql { ssh, .. }
@@ -526,7 +590,7 @@ impl ConnectionParams {
     /// `X-TYPESENSE-API-KEY` is the secret and rides the same keychain slot a
     /// database password would. So does Consul: its optional ACL token is the
     /// secret (a connection saved without one simply finds the slot empty).
-    /// MinIO's secret key is one too.
+    /// MinIO's secret key is one too, and so is R2's.
     pub fn uses_password(&self) -> bool {
         match self {
             Self::Sqlite { .. } => false,
@@ -922,6 +986,42 @@ impl<'de> Deserialize<'de> for ConnectionParams {
                         .unwrap_or(true),
                     ca_cert: opt_str("caCert"),
                     ssh,
+                })
+            }
+            "r2" => {
+                let text = |v: Option<&serde_json::Value>| {
+                    v.and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .unwrap_or_default()
+                        .to_string()
+                };
+                let list = |k: &str| {
+                    value
+                        .get(k)
+                        .and_then(|v| v.as_array())
+                        .into_iter()
+                        .flatten()
+                };
+                Ok(ConnectionParams::R2 {
+                    account_id: text(value.get("accountId")),
+                    jurisdiction: match value.get("jurisdiction") {
+                        Some(j) => {
+                            Jurisdiction::deserialize(j.clone()).map_err(D::Error::custom)?
+                        }
+                        None => Jurisdiction::default(),
+                    },
+                    access_key: text(value.get("accessKey")),
+                    buckets: list("buckets")
+                        .map(|b| text(Some(b)))
+                        .filter(|b| !b.is_empty())
+                        .collect(),
+                    public_addresses: list("publicAddresses")
+                        .map(|p| PublicAddress {
+                            bucket: text(p.get("bucket")),
+                            address: text(p.get("address")),
+                        })
+                        .filter(|p| !p.bucket.is_empty() && !p.address.is_empty())
+                        .collect(),
                 })
             }
             other => Err(D::Error::custom(format!("unknown engine tag '{other}'"))),

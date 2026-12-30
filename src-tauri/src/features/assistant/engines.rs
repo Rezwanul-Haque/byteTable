@@ -137,7 +137,7 @@ impl Conn {
             Self::Doc(_) => "DynamoDB".to_string(),
             Self::Search(_) => "Typesense".to_string(),
             Self::Kv(_) => format!("db{}", db_of(scope)),
-            Self::Object(_) => "MinIO".to_string(),
+            Self::Object(c) => c.engine_info().engine.display_name().to_string(),
             Self::Registry(_) if scope.trim().is_empty() => "Consul".to_string(),
             _ => scope.to_string(),
         };
@@ -228,6 +228,7 @@ pub fn dialect(engine: Engine, server_version: &str) -> String {
         Engine::Typesense => "Typesense",
         Engine::Consul => "Consul",
         Engine::Minio => "MinIO",
+        Engine::R2 => "Cloudflare R2",
         Engine::Redis => "Redis",
         #[allow(unreachable_patterns)]
         _ => "SQL",

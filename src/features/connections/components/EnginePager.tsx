@@ -14,6 +14,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { useT } from "../../../shared/i18n/useT";
+import { engineLabel } from "../../../shared/ui/engineMeta";
 import { EngineMark } from "../../../shared/ui/EngineMark";
 import { Icon } from "../../../shared/ui/Icon";
 import type { Engine } from "../../../shared/types";
@@ -177,6 +178,9 @@ export function EnginePager({
                 className={"engine-choice" + (engine === e ? " active" : "")}
                 // Tiles on a page that isn't showing are skipped by Tab.
                 tabIndex={i === page ? 0 : -1}
+                // A tile has room for one short word; the full name is here.
+                title={engineLabel(e)}
+                aria-label={engineLabel(e)}
                 onClick={() => onPick(e)}
               >
                 {/* The largest the mark is used anywhere — this is where the

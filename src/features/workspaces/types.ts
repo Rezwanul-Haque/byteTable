@@ -23,6 +23,7 @@ import type {
   KeyspaceOverview,
   SavedConnection,
   SchemaInfo,
+  StoreProfile,
 } from "../connections/api";
 import type { BadgeEngine } from "../../shared/types";
 // Module-level summary builders read t() directly at call time; every caller
@@ -125,6 +126,8 @@ export interface WorkspaceConnection {
    * to sniff the engine string. SQL connections set `"sql"`.
    */
   kind: ConnectionKind;
+  /** What an object store can do; set for `kind === "minio"`. */
+  store?: StoreProfile;
   /**
    * This workspace is **read-only**: it hides every mutation affordance, and
    * the backend refuses the matching commands.

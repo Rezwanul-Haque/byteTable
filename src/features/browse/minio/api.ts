@@ -31,6 +31,10 @@ export interface BucketFlags {
   listable: boolean;
   versioning: Versioning;
   lock: LockRule | null;
+  /** Which of the store's places it is in, when the store says. */
+  place: string | null;
+  /** The host its objects can be downloaded from without a key, where known. */
+  publicAddress: string | null;
 }
 
 export interface Bucket extends BucketFlags {
@@ -127,6 +131,9 @@ export interface LifecycleRule {
   expireDays: number | null;
   noncurrentDays: number | null;
   abortDays: number | null;
+  /** Moves objects to this storage class, `moveDays` after they were made. */
+  moveTo: string | null;
+  moveDays: number | null;
   other: boolean;
 }
 
@@ -209,7 +216,14 @@ export interface Found {
   stopped: boolean;
 }
 
-export type RuleKind = "objects" | "versions" | "uploads";
+export type RuleKind = "objects" | "versions" | "uploads" | "class";
+export interface NewRule {
+  kind: RuleKind;
+  days: number;
+  prefix: string;
+  /** For `class`: the one to move to. */
+  class?: string;
+}
 export type Destination = { file: string } | { folder: string };
 
 export const isPublic = (access: BucketAccess): boolean =>
@@ -438,6 +452,16 @@ export function minioSetMetadata(
   return invoke("minio_set_metadata", { handleId, bucket, key, metadata });
 }
 
+/** Move an object to another storage class: a copy onto itself on the server. */
+export function minioSetClass(
+  handleId: string,
+  bucket: string,
+  key: string,
+  storageClass: string,
+): Promise<void> {
+  return invoke("minio_set_class", { handleId, bucket, key, class: storageClass });
+}
+
 export function minioSetTags(
   handleId: string,
   bucket: string,
@@ -452,7 +476,14 @@ export function minioSetTags(
 /** Resolves to why the size limit was not set, when only that failed. */
 export function minioCreateBucket(
   handleId: string,
-  bucket: { name: string; versioning: boolean; lock: boolean; limit: number | null },
+  bucket: {
+    name: string;
+    versioning: boolean;
+    lock: boolean;
+    limit: number | null;
+    /** One of the store's places; null leaves it to the store. */
+    place: string | null;
+  },
 ): Promise<string | null> {
   return invoke("minio_create_bucket", { handleId, ...bucket });
 }
@@ -488,11 +519,7 @@ export function minioSetVersioning(handleId: string, bucket: string, on: boolean
   return invoke("minio_set_versioning", { handleId, bucket, on });
 }
 
-export function minioAddRule(
-  handleId: string,
-  bucket: string,
-  rule: { kind: RuleKind; days: number; prefix: string },
-): Promise<void> {
+export function minioAddRule(handleId: string, bucket: string, rule: NewRule): Promise<void> {
   return invoke("minio_add_rule", { handleId, bucket, ...rule });
 }
 

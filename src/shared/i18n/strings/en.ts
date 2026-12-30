@@ -371,7 +371,7 @@ export const en = {
   "ws.connect.removeConn": "Remove connection",
   "ws.connect.openFileTitle": "Open a database or data file",
   "ws.connect.footnote":
-    "SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO — more engines coming. Your credentials never leave this machine.",
+    "SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO · Cloudflare R2 — more engines coming. Your credentials never leave this machine.",
   "ws.connect.dropOnProject": "drop on a project",
   "ws.connect.fail": "Could not connect to “{name}”",
   "ws.openFile.saveFail": "Connected, but the file could not be added to saved connections",
@@ -6338,6 +6338,67 @@ export const en = {
   "consul.console.notSent": "The request could not be sent.",
   "consul.console.inputLabel": "HTTP request",
 
+  // ---- Object storage providers: what only some have, and what they lack ----
+  "minio.notAvailable": "Not available",
+  "minio.status.pathStyle": "path-style",
+  "minio.status.hostStyle": "host-style",
+  "minio.vers.never":
+    "{name} does not keep earlier versions. An overwrite or a delete is final, and ByteTable cannot bring anything back.",
+  "minio.new.noVersions": "{name} keeps no earlier versions.",
+  "minio.new.noVersionsBody": "An overwrite or a delete in this bucket is final.",
+  "minio.del.neverBody":
+    "{name} keeps no earlier versions, so nothing is kept and ByteTable cannot bring it back.",
+  "minio.up.replacesNever":
+    "{name} keeps no earlier versions, so the upload replaces what is there. That cannot be undone.",
+  "minio.danger.emptyWhatPlain":
+    "Removes every object and every unfinished upload. Keeps the bucket and these settings.",
+  "minio.class.standard": "Standard",
+  "minio.class.standardIa": "Infrequent Access",
+  "minio.class.change": "Change storage class…",
+  "minio.class.title": "Change storage class",
+  "minio.class.aria": "Storage class",
+  "minio.class.now": "now {name}",
+  "minio.class.how":
+    "The class is changed by copying the object onto itself on the server. Cheaper classes charge for reading the data back.",
+  "minio.class.kept":
+    "With versioning on, the old copy stays as an earlier version in its old class.",
+  "minio.class.go": "Change class",
+  "minio.class.done": "Now in {name}",
+  "minio.rule.bodyMoves":
+    "Lifecycle rules. The server moves or deletes matching data by itself; nothing asks first.",
+  "minio.rule.kindClass": "Move to {name} after",
+  "minio.rule.move":
+    "Move objects to {name} {count, plural, one {# day after they were created} other {# days after they were created}}",
+  "minio.place.title": "Location hint",
+  "minio.place.hint": "where the data should live; cannot be changed later",
+  "minio.place.in": "location {place}",
+  "minio.share.publicAt":
+    "This bucket is public. {url} already works for everyone, with no expiry.",
+  "minio.share.copyPublic": "Copy public address",
+  "objstore.r2.noBuckets":
+    "If you have buckets, they may be in another jurisdiction: each one lists only its own. Edit the connection to change it.",
+  "objstore.r2.newPrivate":
+    "A new bucket is private. It can be given a public address later, in Cloudflare.",
+  "objstore.r2.accPublic":
+    "Anyone can download objects through the public address below. Requests signed with your key work as well.",
+  "objstore.r2.accPrivate":
+    "Only requests signed with an access key. This connection has no public address for the bucket.",
+  "objstore.r2.accNote":
+    "R2 has no bucket policy. A bucket is made public by giving it a custom domain or an r2.dev address in Cloudflare, which the S3 API can neither change nor report. ByteTable shows the addresses you enter for this connection so it can build public links.",
+  "objstore.r2.customDomain": "custom domain",
+  "objstore.r2.devAddress": "r2.dev address · rate limited, for testing",
+  "objstore.r2.open": "Open in Cloudflare",
+  "objstore.r2.openFailed": "The browser could not be opened.",
+  "objstore.r2.usageNote":
+    "R2's S3 API has no call for a bucket's size, so ByteTable lists every object and adds them up. Listing counts as Class A operations.",
+  "objstore.r2.place.auto": "Automatic · closest to the first upload",
+  "objstore.r2.place.wnam": "Western North America",
+  "objstore.r2.place.enam": "Eastern North America",
+  "objstore.r2.place.weur": "Western Europe",
+  "objstore.r2.place.eeur": "Eastern Europe",
+  "objstore.r2.place.apac": "Asia-Pacific",
+  "objstore.r2.place.oc": "Oceania",
+
   // ---- MinIO ----
 
   // General
@@ -6841,13 +6902,13 @@ export const en = {
   "minio.x.closeAnyway": "Cancel transfers and close",
 
   // Console
-  "minio.con.title": "MinIO console",
-  "minio.con.toolTitle": "MinIO console (⌘` / Ctrl+`)",
-  "minio.con.banner": "MinIO console · {name}",
+  "minio.con.title": "{name} console",
+  "minio.con.toolTitle": "{name} console (⌘` / Ctrl+`)",
+  "minio.con.banner": "{store} console · {name}",
   "minio.con.hint": "It only reads. Type help for the commands.",
   "minio.con.help":
     "ls [bucket[/folder/]]        list buckets, or what is in a folder\ndu <bucket[/folder/]>        size of a folder and of each folder in it\nfind <bucket[/folder/]>      look at every file under a place\n     --name GLOB             the file's name, with * and ?\n     --larger / --smaller    a size: 500KB, 100MB, 2GB\n     --older-than / --newer-than   an age: 12h, 30d\n     --sort name|size|age    largest or newest first\n     --limit N               at most 1,000, 100 unless set\nstat <bucket/key>            details, metadata and tags\nversions <bucket/key>        every version\nshare <bucket/key> [--expire 1h]   a download link, 7d at most\nclear                        clear the screen\nPut quotes around a name with spaces. Click a result to open it.",
-  "minio.con.input": "MinIO console command",
+  "minio.con.input": "{name} console command",
   "minio.con.open": "Open in the browser",
   "minio.con.nothing": "Nothing there.",
   "minio.con.more": "Only the first 1,000 names. Use find to look through all of them.",

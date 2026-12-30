@@ -4,15 +4,17 @@
 
 import { createContext, useContext } from "react";
 
-import { fmtDate, fmtRelative, fmtTime } from "../../../shared/i18n";
+import { fmtDate, fmtRelative, fmtTime, type StringKey } from "../../../shared/i18n";
+import type { useT } from "../../../shared/i18n/useT";
+import type { StoreProfile } from "../../connections/api";
 import type { Bucket } from "./api";
 
 export interface MnContextValue {
   workspaceId: string;
   handleId: string;
   production: boolean;
-  /** It is MinIO and not another S3-compatible store. */
-  isMinio: boolean;
+  /** What this store can do. Ask this, never which provider it is. */
+  store: StoreProfile;
   /** The admin API answers this key, so size limits can be read and set. */
   hasLimits: boolean;
   buckets: readonly Bucket[];
@@ -55,3 +57,21 @@ export function ago(at: number): string {
 export const inFuture = (at: number | null): boolean => (at ?? 0) > Date.now();
 
 export const when = (at: number): string => fmtDate(at) + " " + fmtTime(at);
+
+/** The long names of the places a provider has. */
+const PLACE_NAME: Record<string, StringKey> = {
+  "": "objstore.r2.place.auto",
+  WNAM: "objstore.r2.place.wnam",
+  ENAM: "objstore.r2.place.enam",
+  WEUR: "objstore.r2.place.weur",
+  EEUR: "objstore.r2.place.eeur",
+  APAC: "objstore.r2.place.apac",
+  OC: "objstore.r2.place.oc",
+};
+
+/** "WEUR · Western Europe"; the plain code when it has no name here. */
+export function placeName(t: ReturnType<typeof useT>, place: string): string {
+  const key = PLACE_NAME[place];
+  if (!key) return place;
+  return place ? place + " · " + t(key) : t(key);
+}

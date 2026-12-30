@@ -21,6 +21,7 @@ import { dirOf, fmtBytes, s3uri } from "../objects";
 import { MnBucketIcon, MnNote } from "./MnBits";
 import { MnDetail } from "./MnDetail";
 import {
+  MnClass,
   MnDelete,
   MnMove,
   MnNewFolder,
@@ -63,7 +64,7 @@ export function MinioBrowser({
 }) {
   const t = useT();
   const toast = useToast();
-  const { handleId, blocked: blockedIn, touch, failed, copy } = useMn();
+  const { handleId, store, blocked: blockedIn, touch, failed, copy } = useMn();
   const blocked = blockedIn(bucket.name);
   const layout = useSettingsStore((s) => s.settings.objectLayout);
   const setSetting = useSettingsStore((s) => s.setSetting);
@@ -208,7 +209,7 @@ export function MinioBrowser({
   };
 
   return (
-    <div className="cs-pane mn" data-screen-label={"MinIO objects: " + layout}>
+    <div className="cs-pane mn" data-screen-label={store.name + " objects: " + layout}>
       <div className="ckv-bar mn-bar">
         <nav className="ckv-crumbs" aria-label={t("minio.bar.folder")}>
           <button
@@ -536,6 +537,18 @@ export function MinioBrowser({
             toast(t(ask.version.marker ? "minio.vdel.markerDone" : "minio.vdel.done"), "ok");
             close();
             touch(bucket.name);
+          }}
+        />
+      ) : null}
+      {ask?.kind === "class" ? (
+        <MnClass
+          bucket={bucket}
+          ask={ask}
+          onClose={close}
+          onDone={(name) => {
+            close();
+            touch(bucket.name);
+            toast(t("minio.class.done", { name }), "ok");
           }}
         />
       ) : null}

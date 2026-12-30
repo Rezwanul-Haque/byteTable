@@ -1,5 +1,6 @@
 //! The **object-storage port family**: buckets of files, each under a key,
-//! reached over the S3 API. MinIO is the engine; any S3-compatible store fits.
+//! reached over the S3 API. MinIO and Cloudflare R2 are the engines; any
+//! S3-compatible store fits. What a store can do is its [`StoreProfile`].
 //!
 //! Two facts about the shape decide what is here:
 //!
@@ -23,6 +24,51 @@ use tokio::io::AsyncRead;
 
 use crate::shared::engine::EngineInfo;
 use crate::shared::error::AppError;
+
+/// Who decides whether a bucket is public.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AccessModel {
+    /// A bucket policy, which ByteTable reads and writes.
+    Policy,
+    /// The provider's own settings, which the S3 API can neither read nor
+    /// change. ByteTable knows only the addresses the connection was given.
+    External,
+}
+
+/// What a store can do. The screens read this and never test for a provider by
+/// name; the adapter reads it too, and never sends a request it rules out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreProfile {
+    /// The provider's own name.
+    pub name: String,
+    /// The same, where there is room for one word.
+    pub short_name: String,
+    /// It can keep earlier versions. Without this every overwrite and delete is
+    /// final.
+    pub versioning: bool,
+    pub lock: bool,
+    /// Tags on objects.
+    pub tags: bool,
+    pub bucket_tags: bool,
+    /// A size limit per bucket.
+    pub quota: bool,
+    pub access: AccessModel,
+    /// Storage classes an object can be in, the ordinary one first.
+    pub classes: Vec<String>,
+    /// Where a new bucket can be put. Empty when there is no choice.
+    pub places: Vec<String>,
+    /// It accepts a lifecycle rule that clears unfinished uploads.
+    pub abort_rule: bool,
+    /// The server measures its buckets by itself. Without this every size comes
+    /// from listing, which some providers charge for.
+    pub scans_usage: bool,
+    pub path_style: bool,
+    /// Address of the provider's page about its buckets: a bucket's own page is
+    /// this, its name and `/settings`.
+    pub dashboard: Option<String>,
+}
 
 /// Who can read a bucket without a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,6 +122,11 @@ pub struct BucketFlags {
     pub versioning: Versioning,
     /// `Some` when object lock is on.
     pub lock: Option<LockRule>,
+    /// Which of [`StoreProfile::places`] it is in, when the store says.
+    pub place: Option<String>,
+    /// The host its objects can be downloaded from without a key, when the
+    /// connection was given one.
+    pub public_address: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,6 +215,9 @@ pub struct LifecycleRule {
     pub expire_days: Option<u32>,
     pub noncurrent_days: Option<u32>,
     pub abort_days: Option<u32>,
+    /// Moves objects to this storage class, `move_days` after they were made.
+    pub move_to: Option<String>,
+    pub move_days: Option<u32>,
     /// It also does something ByteTable does not show (a tag filter, a move to
     /// another storage class, a fixed date).
     pub other: bool,
@@ -240,6 +294,8 @@ pub struct NewBucket {
     pub name: String,
     pub versioning: bool,
     pub lock: bool,
+    /// One of [`StoreProfile::places`]; `None` leaves it to the store.
+    pub place: Option<String>,
 }
 
 /// Where an object listing starts and how it is folded.
@@ -347,6 +403,9 @@ pub trait ObjectWriter: Send + Sync {
         key: &str,
         metadata: &BTreeMap<String, String>,
     ) -> Result<(), AppError>;
+    /// Move an object to another storage class. S3 does it by copying the object
+    /// onto itself, so everything else about it is carried over.
+    async fn set_class(&self, bucket: &str, key: &str, class: &str) -> Result<(), AppError>;
     async fn set_tags(
         &self,
         bucket: &str,
@@ -373,6 +432,7 @@ pub trait ObjectWriter: Send + Sync {
 #[async_trait]
 pub trait ObjectStoreConnection: ObjectReader + ObjectWriter {
     fn engine_info(&self) -> EngineInfo;
+    fn profile(&self) -> &StoreProfile;
     async fn close(&self) -> Result<(), AppError>;
 }
 

@@ -78,6 +78,23 @@ describe("the demo's MinIO", () => {
     ).rejects.toMatchObject({ kind: "invalid" });
   });
 
+  it("keeps R2's buckets apart and never says they are versioned", async () => {
+    const names = (handleId: string) => run<string[]>("minio_bucket_names", { handleId });
+    expect(await names("demo-r2")).toEqual([
+      "byteshop-cdn",
+      "byteshop-offsite",
+      "byteshop-uploads",
+    ]);
+    expect(await names("demo-minio")).not.toContain("byteshop-cdn");
+    const bucket = "byteshop-cdn";
+    const key = "products/p-1001-front.jpg";
+    await run("minio_set_class", { bucket, key, class: "STANDARD_IA" });
+    const shown = (await ls(bucket, "products/", { startsWith: "p-1001" })).objects;
+    expect(shown).toMatchObject([{ storageClass: "STANDARD_IA" }]);
+    await run("minio_delete", { bucket, keys: [key] });
+    expect(await run<ObjectVersion[]>("minio_versions", { bucket, key })).toEqual([]);
+  });
+
   it("is refused by a read-only session", async () => {
     await route("connection_open", { id: "demo-files", readOnly: true });
     await expect(

@@ -347,7 +347,7 @@ export const zhHans: StringTable = {
   "ws.connect.removeConn": "移除连接",
   "ws.connect.openFileTitle": "打开数据库或数据文件",
   "ws.connect.footnote":
-    "SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO — 更多引擎持续接入。您的凭据绝不离开本机。",
+    "SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO · Cloudflare R2 — 更多引擎持续接入。您的凭据绝不离开本机。",
   "ws.connect.dropOnProject": "拖到项目上",
   "ws.connect.fail": "无法连接到“{name}”",
   "ws.openFile.saveFail": "已连接，但无法将该文件添加到已保存的连接",
@@ -5990,6 +5990,56 @@ export const zhHans: StringTable = {
   "consul.console.notSent": "无法发送请求。",
   "consul.console.inputLabel": "HTTP 请求",
 
+  // ---- Object storage providers: what only some have, and what they lack ----
+  "minio.notAvailable": "不可用",
+  "minio.status.pathStyle": "路径样式",
+  "minio.status.hostStyle": "主机样式",
+  "minio.vers.never": "{name} 不保留早期版本。覆盖或删除都是最终的，ByteTable 无法恢复任何内容。",
+  "minio.new.noVersions": "{name} 不保留早期版本。",
+  "minio.new.noVersionsBody": "在此存储桶中，覆盖或删除都是最终的。",
+  "minio.del.neverBody": "{name} 不保留早期版本，因此不会保留任何内容，ByteTable 也无法恢复。",
+  "minio.up.replacesNever": "{name} 不保留早期版本，上传会替换现有内容，且无法撤销。",
+  "minio.danger.emptyWhatPlain": "移除所有对象和所有未完成的上传。保留存储桶及这些设置。",
+  "minio.class.standard": "标准",
+  "minio.class.standardIa": "不频繁访问",
+  "minio.class.change": "更改存储类别…",
+  "minio.class.title": "更改存储类别",
+  "minio.class.aria": "存储类别",
+  "minio.class.now": "当前为{name}",
+  "minio.class.how": "更改类别的方式是在服务器上将对象复制到自身。更便宜的类别会对读取数据收费。",
+  "minio.class.kept": "版本控制已开启，旧副本会作为早期版本保留在原类别中。",
+  "minio.class.go": "更改类别",
+  "minio.class.done": "现在为{name}",
+  "minio.rule.bodyMoves": "生命周期规则。服务器会自行移动或删除匹配的数据，不会事先询问。",
+  "minio.rule.kindClass": "移至{name}，时间为",
+  "minio.rule.move": "{count, plural, one {创建 # 天后} other {创建 # 天后}}将对象移至{name}",
+  "minio.place.title": "位置提示",
+  "minio.place.hint": "数据应存放的位置；之后无法更改",
+  "minio.place.in": "位置 {place}",
+  "minio.share.publicAt": "此存储桶是公开的。{url} 对所有人都有效，且不会过期。",
+  "minio.share.copyPublic": "复制公开地址",
+  "objstore.r2.noBuckets":
+    "如果你已有存储桶，它们可能位于其他管辖区：每个管辖区只列出自己的存储桶。编辑连接即可更改。",
+  "objstore.r2.newPrivate": "新存储桶是私有的。之后可以在 Cloudflare 中为其设置公开地址。",
+  "objstore.r2.accPublic":
+    "任何人都可以通过下面的公开地址下载对象。使用你的密钥签名的请求同样有效。",
+  "objstore.r2.accPrivate": "仅限使用访问密钥签名的请求。此连接中没有该存储桶的公开地址。",
+  "objstore.r2.accNote":
+    "R2 没有存储桶策略。在 Cloudflare 中为存储桶设置自定义域名或 r2.dev 地址即可公开它，S3 API 既无法更改也无法查询。ByteTable 会显示你为此连接输入的地址，以便生成公开链接。",
+  "objstore.r2.customDomain": "自定义域名",
+  "objstore.r2.devAddress": "r2.dev 地址 · 有速率限制，仅供测试",
+  "objstore.r2.open": "在 Cloudflare 中打开",
+  "objstore.r2.openFailed": "无法打开浏览器。",
+  "objstore.r2.usageNote":
+    "R2 的 S3 API 没有查询存储桶大小的调用，因此 ByteTable 会列出每个对象并累加。列出操作计为 A 类操作。",
+  "objstore.r2.place.auto": "自动 · 离首次上传最近",
+  "objstore.r2.place.wnam": "北美西部",
+  "objstore.r2.place.enam": "北美东部",
+  "objstore.r2.place.weur": "西欧",
+  "objstore.r2.place.eeur": "东欧",
+  "objstore.r2.place.apac": "亚太",
+  "objstore.r2.place.oc": "大洋洲",
+
   // ---- MinIO ----
 
   // General
@@ -6463,13 +6513,13 @@ export const zhHans: StringTable = {
   "minio.x.closeAnyway": "取消传输并关闭",
 
   // Console
-  "minio.con.title": "MinIO 控制台",
-  "minio.con.toolTitle": "MinIO 控制台（⌘` / Ctrl+`）",
-  "minio.con.banner": "MinIO 控制台 · {name}",
+  "minio.con.title": "{name} 控制台",
+  "minio.con.toolTitle": "{name} 控制台（⌘` / Ctrl+`）",
+  "minio.con.banner": "{store} 控制台 · {name}",
   "minio.con.hint": "仅可读取。输入 help 查看命令。",
   "minio.con.help":
     "ls [bucket[/folder/]]        列出存储桶，或文件夹中的内容\ndu <bucket[/folder/]>        文件夹及其各子文件夹的大小\nfind <bucket[/folder/]>      逐个检查某处之下的所有文件\n     --name GLOB             文件名，可用 * 和 ?\n     --larger / --smaller    大小：500KB、100MB、2GB\n     --older-than / --newer-than   时长：12h、30d\n     --sort name|size|age    按最大或最新排序\n     --limit N               最多 1,000，默认 100\nstat <bucket/key>            详细信息、元数据和标签\nversions <bucket/key>        所有版本\nshare <bucket/key> [--expire 1h]   下载链接，最长 7d\nclear                        清屏\n名称含空格时请加引号。点击结果即可打开。",
-  "minio.con.input": "MinIO 控制台命令",
+  "minio.con.input": "{name} 控制台命令",
   "minio.con.open": "在浏览器中打开",
   "minio.con.nothing": "没有内容。",
   "minio.con.more": "仅显示前 1,000 个名称。请使用 find 查看全部。",

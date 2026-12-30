@@ -11,7 +11,7 @@ use std::error::Error as StdError;
 use crate::shared::error::AppError;
 
 /// Codes that mean "this key may not".
-fn is_denied(code: &str, status: Option<u16>) -> bool {
+pub(in crate::engines) fn is_denied(code: &str, status: Option<u16>) -> bool {
     matches!(
         code,
         "AccessDenied" | "AllAccessDisabled" | "AccountProblem"
@@ -19,7 +19,7 @@ fn is_denied(code: &str, status: Option<u16>) -> bool {
 }
 
 /// Map a failed call. `what` reads after "to" ("list this bucket").
-pub(super) fn map<E>(what: &str, err: SdkError<E>) -> AppError
+pub(in crate::engines) fn map<E>(what: &str, err: SdkError<E>) -> AppError
 where
     E: ProvideErrorMetadata + StdError + Send + Sync + 'static,
 {
@@ -40,7 +40,7 @@ pub(super) fn from_code(what: &str, code: &str, message: &str, status: Option<u1
         return AppError::Unsupported(format!("This access key is not allowed to {what}."));
     }
     match code {
-        "InvalidAccessKeyId" => AppError::Database(
+        "InvalidAccessKeyId" | "Unauthorized" => AppError::Database(
             "The server does not know this access key. Check the access key.".into(),
         ),
         "SignatureDoesNotMatch" => AppError::Database(
@@ -65,7 +65,7 @@ pub(super) fn from_code(what: &str, code: &str, message: &str, status: Option<u1
         "XMinioAdminBucketQuotaExceeded" | "QuotaExceeded" => {
             AppError::Database("The bucket has reached its size limit.".into())
         }
-        "BucketAlreadyOwnedByYou" | "BucketAlreadyExists" => {
+        "BucketAlreadyOwnedByYou" | "BucketAlreadyExists" | "BucketConflict" => {
             AppError::Invalid("a bucket with this name already exists".into())
         }
         "BucketNotEmpty" => AppError::Invalid("the bucket is not empty".into()),
@@ -106,7 +106,7 @@ fn transport(chain: &str) -> String {
     }
 }
 
-fn chain(err: &dyn StdError) -> String {
+pub(in crate::engines) fn chain(err: &dyn StdError) -> String {
     let mut out = err.to_string();
     let mut cur = err.source();
     while let Some(e) = cur {

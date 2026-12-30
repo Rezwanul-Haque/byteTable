@@ -57,16 +57,17 @@ export function MinioSidebar({
   onClose: () => void;
 }) {
   const t = useT();
-  const { buckets, isMinio, blocked } = useMn();
+  const { buckets, store, blocked } = useMn();
   const [q, setQ] = useState("");
   const env = workspace.saved.env;
   const needle = q.trim().toLowerCase();
+  const placeOf = (b: Bucket) => (b.place ? [t("minio.place.in", { place: b.place })] : []);
   const shown = buckets.filter((b) => b.name.includes(needle));
   return (
     <aside className="sidebar">
       <div className="sidebar-conn" title={detail}>
         <span className="ws-color-bar" style={{ background: workspace.color }} />
-        <EngineMark engine="minio" size={26} />
+        <EngineMark engine={workspace.saved.engine} size={26} />
         <div className="sidebar-conn-info">
           <div className="sidebar-conn-name">
             <span className="sidebar-conn-label" title={workspace.name}>
@@ -77,7 +78,9 @@ export function MinioSidebar({
             <span className="conn-env" style={{ color: ENV_COLOR[env] }}>
               {env}
             </span>
-            <span className="conn-eng">{isMinio ? "MinIO" : "S3"}</span>
+            <span className="conn-eng" title={store.name}>
+              {store.shortName}
+            </span>
           </div>
         </div>
         <LanguageChip />
@@ -153,7 +156,7 @@ export function MinioSidebar({
                 className="mn-bucket-open"
                 aria-current={current === b.name ? "true" : undefined}
                 onClick={() => onPick(b.name)}
-                title={b.name + " · " + state}
+                title={[b.name, state, ...placeOf(b)].join(" · ")}
               >
                 <MnBucketIcon access={b.access} />
                 <span className="mn-bucket-n">{b.name}</span>
@@ -169,8 +172,11 @@ export function MinioSidebar({
                 ) : null}
                 <em>{sizes[b.name] === undefined ? "" : fmtBytes(sizes[b.name]!)}</em>
               </button>
-              {/* On is public. It asks before anything changes. */}
-              {b.access === "unknown" ? null : (
+              {/* On is public. It asks before anything changes. Where the provider
+                  decides, there is nothing to switch, so it is only said. */}
+              {store.access === "external" ? (
+                <span className={"mn-pub" + (isPublic(b.access) ? "" : " private")}>{state}</span>
+              ) : b.access === "unknown" ? null : (
                 <button
                   type="button"
                   role="switch"
@@ -201,7 +207,7 @@ export function MinioSidebar({
           onClick={onOpenConsole}
           style={{ width: "100%", justifyContent: "center" }}
         >
-          {t("minio.con.title")}
+          {t("minio.con.title", { name: store.name })}
         </Btn>
       </div>
     </aside>

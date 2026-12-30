@@ -15,9 +15,9 @@ use super::error::map;
 use super::MinioConnection;
 use crate::shared::error::AppError;
 use crate::shared::object_store::{
-    classify_policy, BucketAccess, BucketFlags, BucketInfo, LifecycleRule, ListPage, ListQuery,
-    LockRule, ObjectBytes, ObjectEntry, ObjectHead, ObjectReader, ObjectStream, ObjectVersion,
-    Quota, ServerUsage, UnfinishedUpload, VersionPage, Versioning,
+    classify_policy, AccessModel, BucketAccess, BucketFlags, BucketInfo, LifecycleRule, ListPage,
+    ListQuery, LockRule, ObjectBytes, ObjectEntry, ObjectHead, ObjectReader, ObjectStream,
+    ObjectVersion, Quota, ServerUsage, UnfinishedUpload, VersionPage, Versioning,
 };
 
 /// Names per listing request: the most S3 gives.
@@ -62,6 +62,34 @@ where
 }
 
 impl MinioConnection {
+    /// Which of the profile's places a bucket is in. `None` when the store does
+    /// not say, or says only that it chose by itself.
+    async fn place(&self, bucket: &str) -> Option<String> {
+        if self.profile.places.is_empty() {
+            return None;
+        }
+        let known = self.places.lock().unwrap().get(bucket).cloned();
+        if let Some(place) = known {
+            return place;
+        }
+        let out = self
+            .client
+            .get_bucket_location()
+            .bucket(bucket)
+            .send()
+            .await
+            .ok()?;
+        let place = out
+            .location_constraint()
+            .map(|l| l.as_str().to_uppercase())
+            .filter(|l| self.profile.places.contains(l));
+        self.places
+            .lock()
+            .unwrap()
+            .insert(bucket.to_string(), place.clone());
+        place
+    }
+
     async fn lock(&self, bucket: &str) -> Option<LockRule> {
         let out = self
             .client
@@ -89,6 +117,16 @@ impl MinioConnection {
 #[async_trait]
 impl ObjectReader for MinioConnection {
     async fn list_buckets(&self) -> Result<Vec<BucketInfo>, AppError> {
+        if !self.named.is_empty() {
+            return Ok(self
+                .named
+                .iter()
+                .map(|name| BucketInfo {
+                    name: name.clone(),
+                    created: None,
+                })
+                .collect());
+        }
         let mut found = Vec::new();
         let mut token = None;
         loop {
@@ -116,7 +154,15 @@ impl ObjectReader for MinioConnection {
     }
 
     async fn bucket_flags(&self, bucket: &str) -> BucketFlags {
+        let public_address = self
+            .public_addresses
+            .iter()
+            .find(|p| p.bucket == bucket)
+            .map(|p| p.address.clone());
         let versioning = async {
+            if !self.profile.versioning {
+                return Versioning::Off;
+            }
             match self
                 .client
                 .get_bucket_versioning()
@@ -132,17 +178,29 @@ impl ObjectReader for MinioConnection {
                 Err(_) => Versioning::Unknown,
             }
         };
-        let (policy, versioning, lock) =
-            tokio::join!(self.policy(bucket), versioning, self.lock(bucket));
-        let (access, listable) = match policy {
-            Ok(p) => classify_policy(bucket, p.as_deref()),
-            Err(_) => (BucketAccess::Unknown, false),
+        let lock = async {
+            match self.profile.lock {
+                true => self.lock(bucket).await,
+                false => None,
+            }
+        };
+        let (policy, versioning, lock, place) =
+            tokio::join!(self.policy(bucket), versioning, lock, self.place(bucket));
+        let (access, listable) = match (self.profile.access, policy) {
+            (AccessModel::External, _) if public_address.is_some() => {
+                (BucketAccess::PublicRead, false)
+            }
+            (AccessModel::External, _) => (BucketAccess::Private, false),
+            (AccessModel::Policy, Ok(p)) => classify_policy(bucket, p.as_deref()),
+            (AccessModel::Policy, Err(_)) => (BucketAccess::Unknown, false),
         };
         BucketFlags {
             access,
             listable,
             versioning,
             lock,
+            place,
+            public_address,
         }
     }
 
@@ -185,6 +243,7 @@ impl ObjectReader for MinioConnection {
     }
 
     async fn versions(&self, q: &ListQuery) -> Result<VersionPage, AppError> {
+        self.needs(self.profile.versioning, "earlier versions")?;
         let from: Option<VersionToken> = q
             .token
             .as_deref()
@@ -270,15 +329,29 @@ impl ObjectReader for MinioConnection {
             .bucket(bucket)
             .key(key)
             .set_version_id(version.map(str::to_string));
-        let tags = self
-            .client
-            .get_object_tagging()
-            .bucket(bucket)
-            .key(key)
-            .set_version_id(version.map(str::to_string));
-        let (h, tags) = tokio::join!(head.send(), tags.send());
+        let tags = async {
+            if !self.profile.tags {
+                return Some(BTreeMap::new());
+            }
+            let out = self
+                .client
+                .get_object_tagging()
+                .bucket(bucket)
+                .key(key)
+                .set_version_id(version.map(str::to_string))
+                .send()
+                .await
+                .ok()?;
+            let pairs = out.tag_set().iter();
+            Some(
+                pairs
+                    .map(|t| (t.key().to_string(), t.value().to_string()))
+                    .collect(),
+            )
+        };
+        let (h, tags) = tokio::join!(head.send(), tags);
         let h = h.map_err(|e| map("read this object", e))?;
-        let tags_known = tags.is_ok();
+        let tags_known = tags.is_some();
         let mut metadata: BTreeMap<String, String> = h
             .metadata()
             .into_iter()
@@ -309,14 +382,7 @@ impl ObjectReader for MinioConnection {
                 .map_or("STANDARD", |c| c.as_str())
                 .to_string(),
             metadata,
-            tags: tags
-                .map(|t| {
-                    t.tag_set()
-                        .iter()
-                        .map(|t| (t.key().to_string(), t.value().to_string()))
-                        .collect()
-                })
-                .unwrap_or_default(),
+            tags: tags.unwrap_or_default(),
             tags_known,
             lock_mode: h.object_lock_mode().map(|m| m.as_str().to_lowercase()),
             lock_until: h.object_lock_retain_until_date().map(|d| millis(Some(d))),
@@ -416,6 +482,9 @@ impl ObjectReader for MinioConnection {
     }
 
     async fn policy(&self, bucket: &str) -> Result<Option<String>, AppError> {
+        if self.profile.access != AccessModel::Policy {
+            return Ok(None);
+        }
         Ok(or_unset(
             "read this bucket's policy",
             &["NoSuchBucketPolicy", "NotImplemented"],
@@ -434,6 +503,15 @@ impl ObjectReader for MinioConnection {
                 let filter = r.filter();
                 let days = |n: Option<i32>| n.filter(|n| *n > 0).map(|n| n as u32);
                 let expiration = r.expiration();
+                // One plain move to a class ByteTable knows can be shown.
+                let moved = match r.transitions() {
+                    [t] => t
+                        .storage_class()
+                        .map(|c| c.as_str().to_string())
+                        .filter(|c| self.profile.classes.contains(c))
+                        .zip(days(t.days())),
+                    _ => None,
+                };
                 #[allow(deprecated)]
                 let old_prefix = r.prefix();
                 LifecycleRule {
@@ -453,7 +531,7 @@ impl ObjectReader for MinioConnection {
                         r.abort_incomplete_multipart_upload()
                             .and_then(|a| a.days_after_initiation()),
                     ),
-                    other: !r.transitions().is_empty()
+                    other: (moved.is_none() && !r.transitions().is_empty())
                         || !r.noncurrent_version_transitions().is_empty()
                         || expiration.is_some_and(|e| {
                             e.date().is_some() || e.expired_object_delete_marker() == Some(true)
@@ -464,6 +542,8 @@ impl ObjectReader for MinioConnection {
                                 || f.object_size_less_than().is_some()
                                 || f.and().is_some()
                         }),
+                    move_days: moved.as_ref().map(|(_, days)| *days),
+                    move_to: moved.map(|(class, _)| class),
                 }
             })
             .collect())
@@ -529,6 +609,9 @@ impl ObjectReader for MinioConnection {
     }
 
     async fn bucket_tags(&self, bucket: &str) -> Result<BTreeMap<String, String>, AppError> {
+        if !self.profile.bucket_tags {
+            return Ok(BTreeMap::new());
+        }
         Ok(or_unset(
             "read this bucket's tags",
             &["NoSuchTagSet", "NoSuchTagSetError", "NotImplemented"],
@@ -558,10 +641,13 @@ impl ObjectReader for MinioConnection {
     }
 
     async fn server_usage(&self) -> Option<ServerUsage> {
-        self.admin.usage().await
+        self.admin.as_ref()?.usage().await
     }
 
     async fn quota(&self, bucket: &str) -> Quota {
-        self.admin.quota(bucket).await
+        match &self.admin {
+            Some(admin) => admin.quota(bucket).await,
+            None => Quota::Unavailable,
+        }
     }
 }

@@ -143,7 +143,8 @@ impl OpenConnection {
         Self::Registry(Arc::new(connection))
     }
 
-    /// Wrap an object-storage connection (the `engines::minio` adapter).
+    /// Wrap an object-storage connection (the `engines::minio` adapter, which
+    /// `engines::r2` opens too).
     pub fn object_store(connection: impl object_store::ObjectStoreConnection + 'static) -> Self {
         Self::Object(Arc::new(connection))
     }
@@ -297,7 +298,7 @@ pub enum ConnectionKind {
     /// engine the user recognises, as for the two arms above.
     #[serde(rename = "consul")]
     Registry,
-    /// An object-storage connection → the MinIO workspace. The wire token is
+    /// An object-storage connection (MinIO, Cloudflare R2) → the MinIO workspace. The wire token is
     /// the engine the user recognises, as for the arms above.
     #[serde(rename = "minio")]
     Object,

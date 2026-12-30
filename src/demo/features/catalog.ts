@@ -5,7 +5,7 @@
 // Pure data: no browser or app imports, so the Vite config can load it.
 //
 // The items are the v1 landing page's "Big list of features", word for word
-// (157 in 12 sections: v1's 161 minus "MongoDB connection-string parsing",
+// (158 in 12 sections: v1's 162 minus "MongoDB connection-string parsing",
 // which "Paste a connection URL…" already covers; v1's open-a-file pair and
 // its quick-search / command-palette pair and its two Debug items each merged
 // into one); keep the two
@@ -42,7 +42,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         demo: "newConnectionTls",
       },
       { text: "Connect through SSH tunnels (password or private key)", demo: "newConnectionSsh" },
-      { text: "Twelve engines supported, side by side", demo: "newConnection" },
+      { text: "Thirteen engines supported, side by side", demo: "newConnection" },
       {
         text: "Open a SQLite, CSV or TSV file straight from disk — a CSV or TSV opens as its own workspace, profiled, quality-checked and queryable with SQL",
         demo: "openFile",
@@ -514,6 +514,9 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       },
       {
         text: "MinIO bucket settings: public or private, versioning, clean-up rules and size limits",
+      },
+      {
+        text: "Cloudflare R2 in the same object browser: public addresses, storage classes and location hints",
       },
       { text: "Single-table-design and collection schema maps for DynamoDB and MongoDB" },
     ],

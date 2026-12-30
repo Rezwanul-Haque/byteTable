@@ -471,6 +471,21 @@ pub async fn minio_set_metadata(
 }
 
 #[tauri::command]
+pub async fn minio_set_class(
+    conns: Conns<'_>,
+    state: Slice<'_>,
+    handle_id: ConnectionHandleId,
+    bucket: String,
+    key: String,
+    class: String,
+) -> Result<(), AppError> {
+    let conn = writable(&conns, &handle_id, "change storage classes").await?;
+    app::set_class(&conn, &bucket, &key, &class).await?;
+    state.totals.wrote(&handle_id.0, &bucket);
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn minio_set_tags(
     conns: Conns<'_>,
     handle_id: ConnectionHandleId,
@@ -485,6 +500,7 @@ pub async fn minio_set_tags(
 // ---------------------------------------------------------------- buckets
 
 /// Returns why the size limit could not be set, when only that failed.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn minio_create_bucket(
     conns: Conns<'_>,
@@ -493,12 +509,14 @@ pub async fn minio_create_bucket(
     versioning: bool,
     lock: bool,
     limit: Option<u64>,
+    place: Option<String>,
 ) -> Result<Option<String>, AppError> {
     let conn = writable(&conns, &handle_id, "create buckets").await?;
     let bucket = NewBucket {
         name,
         versioning,
         lock,
+        place,
     };
     app::create_bucket(&conn, bucket, limit).await
 }
@@ -553,6 +571,7 @@ pub async fn minio_set_versioning(
     app::set_versioning(&conn, &bucket, on).await
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn minio_add_rule(
     conns: Conns<'_>,
@@ -561,9 +580,10 @@ pub async fn minio_add_rule(
     kind: RuleKind,
     days: u32,
     prefix: String,
+    class: Option<String>,
 ) -> Result<(), AppError> {
     let conn = writable(&conns, &handle_id, "change clean-up rules").await?;
-    app::add_rule(&conn, &bucket, kind, days, &prefix).await
+    app::add_rule(&conn, &bucket, kind, days, &prefix, class.as_deref()).await
 }
 
 #[tauri::command]

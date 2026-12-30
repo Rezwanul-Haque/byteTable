@@ -31,7 +31,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// connection.
 const ATTEMPTS: u32 = 4;
 
-pub(super) struct Built {
+pub(in crate::engines) struct Built {
     pub client: Client,
     pub presigner: Client,
     /// For the calls the S3 SDK has no word for, through the tunnel too.
@@ -41,6 +41,48 @@ pub(super) struct Built {
     pub region: String,
     pub credentials: Credentials,
     pub port: u16,
+}
+
+/// Where a client goes and whom it signs as.
+pub(in crate::engines) struct Target {
+    pub scheme: &'static str,
+    pub host: String,
+    pub port: u16,
+    pub region: String,
+    pub access_key: String,
+    pub path_style: bool,
+    /// A PEM file.
+    pub ca_cert: Option<String>,
+}
+
+impl Target {
+    pub fn minio(params: &ConnectionParams) -> Result<Self, AppError> {
+        let ConnectionParams::Minio {
+            protocol,
+            host,
+            port,
+            region,
+            access_key,
+            path_style,
+            ca_cert,
+            ..
+        } = params
+        else {
+            return Err(AppError::Invalid(format!(
+                "the MinIO connector received {} parameters",
+                params.engine().display_name()
+            )));
+        };
+        Ok(Self {
+            scheme: protocol.as_scheme(),
+            host: host.clone(),
+            port: *port,
+            region: region.clone().unwrap_or_else(|| "us-east-1".to_string()),
+            access_key: access_key.clone(),
+            path_style: *path_style,
+            ca_cert: ca_cert.clone(),
+        })
+    }
 }
 
 /// Every name resolves to the tunnel's local end.
@@ -53,31 +95,27 @@ impl ResolveDns for ToTunnel {
     }
 }
 
-pub(super) fn build(
-    params: &ConnectionParams,
+pub(in crate::engines) fn build(
+    target: &Target,
     secret_key: &str,
     tunnel_port: Option<u16>,
 ) -> Result<Built, AppError> {
-    let ConnectionParams::Minio {
-        protocol,
+    let Target {
+        scheme,
         host,
         port,
         region,
         access_key,
         path_style,
         ca_cert,
-        ..
-    } = params
-    else {
-        return Err(AppError::Invalid(format!(
-            "the MinIO connector received {} parameters",
-            params.engine().display_name()
-        )));
+    } = target;
+    // A link others open does not carry the port every browser assumes.
+    let endpoint = match (*scheme, *port) {
+        ("https", 443) | ("http", 80) => format!("{scheme}://{host}"),
+        _ => format!("{scheme}://{host}:{port}"),
     };
-    let scheme = protocol.as_scheme();
-    let endpoint = format!("{scheme}://{host}:{port}");
     let dial = format!("{scheme}://{host}:{}", tunnel_port.unwrap_or(*port));
-    let region = region.clone().unwrap_or_else(|| "us-east-1".to_string());
+    let region = region.clone();
     let credentials = Credentials::new(access_key, secret_key, None, None, "bytetable");
 
     let ca = match ca_cert.as_deref().filter(|p| !p.trim().is_empty()) {
@@ -169,18 +207,16 @@ fn read_ca(path: &str) -> Result<Ca, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::engine::Protocol;
 
-    fn params(ca: Option<String>) -> ConnectionParams {
-        ConnectionParams::Minio {
-            protocol: Protocol::Https,
+    fn target(ca_cert: Option<String>) -> Target {
+        Target {
+            scheme: "https",
             host: "files.example.test".into(),
             port: 9000,
-            region: None,
+            region: "us-east-1".into(),
             access_key: "key".into(),
             path_style: true,
-            ca_cert: ca,
-            ssh: None,
+            ca_cert,
         }
     }
 
@@ -197,16 +233,16 @@ mod tests {
         ] {
             let path = dir.path().join(name);
             std::fs::write(&path, body).unwrap();
-            let r = build(&params(Some(path.display().to_string())), "s", None);
+            let r = build(&target(Some(path.display().to_string())), "s", None);
             assert!(matches!(r, Err(AppError::Invalid(_))), "{name}");
         }
-        assert!(build(&params(Some("/no/such/file".into())), "s", None).is_err());
+        assert!(build(&target(Some("/no/such/file".into())), "s", None).is_err());
     }
 
     #[tokio::test]
     async fn a_tunnel_changes_what_is_dialled_and_not_the_links() {
         use aws_sdk_s3::presigning::PresigningConfig;
-        let b = build(&params(None), "s", Some(40123)).unwrap();
+        let b = build(&target(None), "s", Some(40123)).unwrap();
         assert_eq!(b.dial, "https://files.example.test:40123");
         let link = b
             .presigner

@@ -340,6 +340,7 @@ const CONN_OF: Record<string, string> = {
   [HANDLE.mongo]: CONN_ID.mongo,
   [HANDLE.consul]: CONN_ID.consul,
   [HANDLE.minio]: CONN_ID.minio,
+  [HANDLE.r2]: CONN_ID.r2,
 };
 
 /** The saved connection behind a handle, and whether it is production —
@@ -357,7 +358,7 @@ function languageOf(handleId: string): Lang {
   if (handleId === HANDLE.redis) return "redis";
   if (handleId === HANDLE.mongo) return "mongo";
   if (handleId === HANDLE.consul) return "consul";
-  if (handleId === HANDLE.minio) return "minio";
+  if (handleId === HANDLE.minio || handleId === HANDLE.r2) return "minio";
   return "sql";
 }
 
@@ -378,6 +379,7 @@ function dialectOf(handleId: string): string {
   if (handleId === HANDLE.mongo) return "MongoDB 7.0.14";
   if (handleId === HANDLE.consul) return "Consul 1.20.6";
   if (handleId === HANDLE.minio) return "MinIO 2026-08-04";
+  if (handleId === HANDLE.r2) return "Cloudflare R2";
   return "SQL";
 }
 
@@ -429,7 +431,7 @@ export function keyPattern(key: string): string {
 
 /** Buckets with their settings, and folders by file type (`object_tables`). A
  *  file's own name is never in it. */
-function minioSnapshot(): SchemaSnapshot {
+function minioSnapshot(handleId: string): SchemaSnapshot {
   const snap = (name: string, note: string): TableSnap => ({
     name,
     comment: null,
@@ -437,7 +439,7 @@ function minioSnapshot(): SchemaSnapshot {
     indexes: [],
     note,
   });
-  const buckets = minioHandlers.minio_list_buckets!({}) as Bucket[];
+  const buckets = minioHandlers.minio_list_buckets!({ handleId }) as Bucket[];
   const seen = new Map<string, { n: number; size: number }>();
   const tables = buckets.map((b) => {
     const objects = minioObjects(b.name);
@@ -460,7 +462,7 @@ function minioSnapshot(): SchemaSnapshot {
     const mb = (size / 1_048_576).toFixed(1);
     tables.push(snap(name, `${n} file${n === 1 ? "" : "s"}, ${mb} MB in the sample`));
   }
-  return { name: "MinIO", tables };
+  return { name: handleId === HANDLE.r2 ? "Cloudflare R2" : "MinIO", tables };
 }
 
 /** Consul's structure (`consul_tables`): key paths as patterns, services by name. */
@@ -550,7 +552,7 @@ function snapshot(handleId: string, schema: string): SchemaSnapshot {
   const lang = languageOf(handleId);
   if (lang === "redis") return redisSnapshot(schema);
   if (lang === "consul") return consulSnapshot(schema);
-  if (lang === "minio") return minioSnapshot();
+  if (lang === "minio") return minioSnapshot(handleId);
   if (lang === "mongo") return mongoSnapshot(handleId, schema);
   return sqlSnapshot(handleId, schema);
 }

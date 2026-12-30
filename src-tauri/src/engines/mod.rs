@@ -42,7 +42,9 @@
 //! `http.rs` (the reqwest transport) + `terms.rs` (the sampled term dictionary
 //! behind the empty-state diagnosis), and `consul` (registry), which keeps
 //! `http.rs` and needs no `terms.rs`, and `minio` (object_store), whose
-//! `client.rs` builds the S3 client and `admin.rs` signs the few MinIO-only calls. Their live suites stay in the crate-root `tests/` directory
+//! `client.rs` builds the S3 client and `admin.rs` signs the few MinIO-only calls.
+//! `r2` is a connector alone: it opens the `minio` adapter on Cloudflare's
+//! endpoint with R2's own profile. Their live suites stay in the crate-root `tests/` directory
 //! (public-API integration), gated behind `BYTETABLE_TEST_*_URL`.
 
 pub mod cassandra;
@@ -54,6 +56,7 @@ pub mod mongo;
 pub mod mssql;
 pub mod mysql;
 pub mod postgres;
+pub mod r2;
 pub mod redis;
 pub mod sqlite;
 pub mod ssh;

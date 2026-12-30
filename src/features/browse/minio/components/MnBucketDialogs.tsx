@@ -6,6 +6,7 @@ import { fmtDate, fmtNumber } from "../../../../shared/i18n";
 import { useT } from "../../../../shared/i18n/useT";
 import { Btn } from "../../../../shared/ui/Btn";
 import { Icon } from "../../../../shared/ui/Icon";
+import { Select } from "../../../../shared/ui/Select";
 import { useToast } from "../../../../shared/ui/toastContext";
 import {
   minioBucketSettings,
@@ -16,7 +17,7 @@ import {
   type Bucket,
   type BucketStat,
 } from "../api";
-import { inFuture, useMn } from "../context";
+import { inFuture, placeName, useMn } from "../context";
 import { bucketProblem, fmtBytes, parseGb } from "../objects";
 import { MnModal, MnMsg, MnNote, MnSwitch } from "./MnBits";
 
@@ -28,12 +29,14 @@ export function MnNewBucket({
   onDone: (name: string, limitFailed: string | null) => void;
 }) {
   const t = useT();
-  const { handleId, buckets, failed, hasLimits } = useMn();
+  const { handleId, store, buckets, failed, hasLimits } = useMn();
   const input = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [versioning, setVersioning] = useState(false);
   const [lock, setLock] = useState(false);
   const [limitText, setLimitText] = useState("");
+  /** "" leaves it to the store. */
+  const [place, setPlace] = useState("");
   const [busy, setBusy] = useState(false);
   const n = name.trim();
   const problem = bucketProblem(
@@ -47,7 +50,16 @@ export function MnNewBucket({
     if (!ok) return;
     setBusy(true);
     try {
-      onDone(n, await minioCreateBucket(handleId, { name: n, versioning, lock, limit }));
+      onDone(
+        n,
+        await minioCreateBucket(handleId, {
+          name: n,
+          versioning,
+          lock,
+          limit,
+          place: place || null,
+        }),
+      );
     } catch (e) {
       failed(n, e, false);
       setBusy(false);
@@ -73,25 +85,52 @@ export function MnNewBucket({
         />
       </label>
       {problem ? <MnMsg bad>{t(problem)}</MnMsg> : null}
-      <div className="mn-opt">
-        <div>
-          <b>{t("minio.new.versions")}</b>
-          <span>{t("minio.new.versionsBody")}</span>
+      {store.places.length ? (
+        <div className="ckv-field">
+          <span>
+            {t("minio.place.title")} <em>{t("minio.place.hint")}</em>
+          </span>
+          <Select
+            className="mn-place"
+            value={place}
+            options={["", ...store.places].map((p) => ({ value: p, label: placeName(t, p) }))}
+            onChange={setPlace}
+            mono={false}
+            aria-label={t("minio.place.title")}
+          />
         </div>
-        <MnSwitch
-          on={versioning || lock}
-          onChange={setVersioning}
-          label={t("minio.new.versions")}
-          disabled={lock}
-        />
-      </div>
-      <div className="mn-opt">
-        <div>
-          <b>{t("minio.new.lock")}</b>
-          <span>{t("minio.new.lockBody")}</span>
+      ) : null}
+      {store.versioning ? (
+        <div className="mn-opt">
+          <div>
+            <b>{t("minio.new.versions")}</b>
+            <span>{t("minio.new.versionsBody")}</span>
+          </div>
+          <MnSwitch
+            on={versioning || lock}
+            onChange={setVersioning}
+            label={t("minio.new.versions")}
+            disabled={lock}
+          />
         </div>
-        <MnSwitch on={lock} onChange={setLock} label={t("minio.new.lock")} />
-      </div>
+      ) : (
+        <MnNote
+          tone="warn"
+          icon="history_toggle_off"
+          title={t("minio.new.noVersions", { name: store.name })}
+        >
+          {t("minio.new.noVersionsBody")}
+        </MnNote>
+      )}
+      {store.lock ? (
+        <div className="mn-opt">
+          <div>
+            <b>{t("minio.new.lock")}</b>
+            <span>{t("minio.new.lockBody")}</span>
+          </div>
+          <MnSwitch on={lock} onChange={setLock} label={t("minio.new.lock")} />
+        </div>
+      ) : null}
       {hasLimits ? (
         <label className="ckv-field">
           <span>
@@ -106,7 +145,9 @@ export function MnNewBucket({
           />
         </label>
       ) : null}
-      <p className="cs-modal-p">{t("minio.new.private")}</p>
+      <p className="cs-modal-p">
+        {t(store.access === "external" ? "objstore.r2.newPrivate" : "minio.new.private")}
+      </p>
       <div className="modal-actions">
         <Btn variant="text" onClick={onClose}>
           {t("common.cancel")}

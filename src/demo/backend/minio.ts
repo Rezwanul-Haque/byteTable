@@ -1,7 +1,8 @@
 // In-memory MinIO backend for the /v2 demo.
 //
 // Serves the `minio_*` commands from `src/features/browse/minio/api.ts` over
-// five small buckets. It follows S3's own rules where the workspace leans on
+// five small MinIO buckets and three Cloudflare R2 ones; bucket names are
+// unique across both, so only a listing asks which connection it is for. It follows S3's own rules where the workspace leans on
 // them: a listing folds keys at the next slash and matches the start of a name,
 // a delete in a versioned bucket adds a marker, a paused bucket replaces its
 // `null` version, and only removing a version frees space.
@@ -46,9 +47,12 @@ interface Stored extends ObjectVersion {
   metadata: Record<string, string>;
   tags: Record<string, string>;
   etag: string;
+  storageClass: string;
 }
 
 interface Store {
+  /** The connection it belongs to. */
+  handle: string;
   info: Bucket;
   /** Newest first, per key. */
   keys: Map<string, Stored[]>;
@@ -98,6 +102,7 @@ function version(key: string, size: number, at: number, extra: Partial<Stored> =
     metadata: {},
     tags: {},
     etag: hex(32),
+    storageClass: "STANDARD",
     ...extra,
   };
 }
@@ -106,6 +111,7 @@ const text = (body: string, extra: Partial<Stored> = {}): Partial<Stored> => ({ 
 
 function bucket(name: string, ageDays: number, extra: Partial<Bucket> = {}): Store {
   return {
+    handle: HANDLE.minio,
     info: {
       name,
       created: Date.now() - ageDays * DAY,
@@ -113,6 +119,8 @@ function bucket(name: string, ageDays: number, extra: Partial<Bucket> = {}): Sto
       listable: false,
       versioning: "off",
       lock: null,
+      place: null,
+      publicAddress: null,
       ...extra,
     },
     keys: new Map(),
@@ -123,19 +131,27 @@ function bucket(name: string, ageDays: number, extra: Partial<Bucket> = {}): Sto
   };
 }
 
-const rule = (kind: RuleKind, days: number, prefix: string): LifecycleRule => ({
+const rule = (
+  kind: RuleKind,
+  days: number,
+  prefix: string,
+  moveTo: string | null = null,
+): LifecycleRule => ({
   id: "rule-" + hex(8),
   prefix,
   enabled: true,
   expireDays: kind === "objects" ? days : null,
   noncurrentDays: kind === "versions" ? days : null,
-  abortDays: null,
+  abortDays: kind === "uploads" ? days : null,
+  moveTo: kind === "class" ? moveTo : null,
+  moveDays: kind === "class" ? days : null,
   other: false,
 });
 
 let buckets = new Map<string, Store>();
 let transfers: Transfer[] = [];
-let watcher: ((list: Transfer[]) => void) | null = null;
+/** One per open connection, by handle. */
+let watchers: Record<string, (list: Transfer[]) => void> = {};
 let ticking: ReturnType<typeof setInterval> | undefined;
 
 function seed(): Map<string, Store> {
@@ -283,7 +299,52 @@ function seed(): Map<string, Store> {
     },
     { key: "video/launch-raw.mov", id: hex(16), started: now - 3 * DAY, parts: 28, size: 448 * MB },
   ];
-  return new Map([backups, exports, logs, media, tmp].map((b) => [b.info.name, b] as const));
+
+  const r2 = (name: string, ageDays: number, place: string, publicAddress: string | null) => ({
+    ...bucket(name, ageDays, {
+      place,
+      publicAddress,
+      access: publicAddress ? "public-read" : "private",
+    }),
+    handle: HANDLE.r2,
+  });
+  const cdn = r2("byteshop-cdn", 240, "WEUR", "cdn.byteshop.dev");
+  add(cdn, "brand/logo.svg", 312, 5200);
+  add(cdn, "banners/hero.mp4", 18.4 * MB, 310, { type: "video/mp4" });
+  for (const [i, kb] of [284, 301, 96, 742, 255, 268].entries()) {
+    add(cdn, "products/p-" + (1001 + i) + "-front.jpg", kb * KB, 52 - i * 8, {
+      metadata: { "cache-control": "public, max-age=86400" },
+    });
+  }
+  const avatars = r2("byteshop-uploads", 120, "ENAM", "pub-5c1f0e9a7b3d4e21.r2.dev");
+  avatars.rules = [rule("objects", 3, "tmp/"), rule("uploads", 7, "")];
+  avatars.uploads = [
+    {
+      key: "avatars/import-batch.zip",
+      id: hex(16),
+      started: now - 30 * HOUR,
+      parts: 9,
+      size: 144 * MB,
+    },
+  ];
+  add(avatars, "avatars/u-17.webp", 44 * KB, 30);
+  add(avatars, "avatars/u-22.webp", 39 * KB, 52);
+  add(avatars, "returns/RMA-2041-photo.jpg", 1.8 * MB, 70);
+  add(avatars, "tmp/resize-9f2c.bin", 6 * MB, 2);
+  const offsite = r2("byteshop-offsite", 90, "EEUR", null);
+  offsite.rules = [rule("class", 30, "", "STANDARD_IA"), rule("objects", 14, "redis/")];
+  const cold = { storageClass: "STANDARD_IA" };
+  add(offsite, "postgres/2026-09-10/byteshop_prod.sql.gz", 431 * MB, 9);
+  add(offsite, "postgres/2026-09-09/byteshop_prod.sql.gz", 428 * MB, 33);
+  add(offsite, "postgres/2026-08-10/byteshop_prod.sql.gz", 402 * MB, 24 * 31, cold);
+  add(offsite, "postgres/2026-07-10/byteshop_prod.sql.gz", 388 * MB, 24 * 62, cold);
+  add(offsite, "redis/dump-2026-09-10.rdb", 86 * MB, 8);
+
+  return new Map(
+    [backups, exports, logs, media, tmp, cdn, offsite, avatars].map(
+      (b) => [b.info.name, b] as const,
+    ),
+  );
 }
 
 export function resetMinio(): void {
@@ -291,7 +352,7 @@ export function resetMinio(): void {
   transfers = [];
   clearInterval(ticking);
   ticking = undefined;
-  watcher?.([]);
+  tell();
 }
 buckets = seed();
 
@@ -301,6 +362,48 @@ export function minioOpenResult(wantReadOnly: boolean): OpenResult {
     engineInfo: { engine: "minio", serverVersion: "MinIO 2026-08-04" },
     kind: "minio",
     schemas: [],
+    store: {
+      name: "MinIO",
+      shortName: "MinIO",
+      versioning: true,
+      lock: true,
+      tags: true,
+      bucketTags: true,
+      quota: true,
+      access: "policy",
+      classes: ["STANDARD"],
+      places: [],
+      abortRule: false,
+      scansUsage: true,
+      pathStyle: true,
+      dashboard: null,
+    },
+    readOnly: wantReadOnly,
+  };
+}
+
+export function r2OpenResult(wantReadOnly: boolean): OpenResult {
+  return {
+    handleId: HANDLE.r2,
+    engineInfo: { engine: "r2", serverVersion: "S3 API" },
+    kind: "minio",
+    schemas: [],
+    store: {
+      name: "Cloudflare R2",
+      shortName: "R2",
+      versioning: false,
+      lock: false,
+      tags: false,
+      bucketTags: false,
+      quota: false,
+      access: "external",
+      classes: ["STANDARD", "STANDARD_IA"],
+      places: ["WNAM", "ENAM", "WEUR", "EEUR", "APAC", "OC"],
+      abortRule: true,
+      scansUsage: false,
+      pathStyle: true,
+      dashboard: "https://dash.cloudflare.com/7d0c3e5a9b1f42c8a6e4d2b0f9c7a531/r2/default/buckets/",
+    },
     readOnly: wantReadOnly,
   };
 }
@@ -309,6 +412,11 @@ export function minioOpenResult(wantReadOnly: boolean): OpenResult {
 
 const of = (name: unknown): Store =>
   buckets.get(String(name)) ?? fail("notFound", "Not found: This bucket no longer exists.");
+/** One connection's buckets, by name. */
+const mine = (handleId: unknown): Store[] =>
+  [...buckets.values()]
+    .filter((b) => b.handle === (handleId ?? HANDLE.minio))
+    .sort((x, y) => x.info.name.localeCompare(y.info.name));
 const gone = (): never => fail("notFound", "Not found: This object no longer exists.");
 const isFolder = (v: Stored) => v.key.endsWith("/") && v.size === 0;
 
@@ -355,7 +463,7 @@ const entry = (v: Stored, deleted: boolean, versions: number, size = v.size): S3
   size,
   modified: v.modified,
   etag: v.etag,
-  storageClass: "STANDARD",
+  storageClass: v.storageClass,
   deleted,
   versions,
 });
@@ -436,7 +544,12 @@ function send<T>(channel: unknown, message: T): void {
 
 // ---------------------------------------------------------------- transfers
 
-const tell = () => watcher?.(transfers.map((x) => ({ ...x })));
+function tell(): void {
+  for (const [handle, watch] of Object.entries(watchers)) {
+    watch(transfers.filter((x) => handleOf(x) === handle).map((x) => ({ ...x })));
+  }
+}
+const handleOf = (x: Transfer) => buckets.get(x.bucket)?.handle ?? HANDLE.minio;
 
 /** Move every active transfer along, a few a second, as the real one reports. */
 function tick(): void {
@@ -489,19 +602,22 @@ function setTransfer(id: unknown, state: Transfer["state"]): void {
 
 export const minioHandlers: HandlerTable = {
   minio_stop: () => undefined,
-  minio_list_buckets: () => [...buckets.values()].map((b) => ({ ...b.info })),
-  minio_bucket_names: () => [...buckets.keys()].sort(),
-  minio_server_usage: (): ServerUsage => ({
-    drives: 4,
-    capacity: 40 * KB * MB,
-    used: 11 * KB * MB,
-    buckets: Object.fromEntries(
-      [...buckets.values()].map((b) => {
-        const s = stat(b);
-        return [b.info.name, { size: s.size + s.hidden, objects: s.objects }];
-      }),
-    ),
-  }),
+  minio_list_buckets: (a) => mine(a.handleId).map((b) => ({ ...b.info })),
+  minio_bucket_names: (a) => mine(a.handleId).map((b) => b.info.name),
+  minio_server_usage: (a): ServerUsage | null =>
+    a.handleId === HANDLE.r2
+      ? null
+      : {
+          drives: 4,
+          capacity: 40 * KB * MB,
+          used: 11 * KB * MB,
+          buckets: Object.fromEntries(
+            mine(a.handleId).map((b) => {
+              const s = stat(b);
+              return [b.info.name, { size: s.size + s.hidden, objects: s.objects }];
+            }),
+          ),
+        },
   minio_list: (a) => list(a),
   minio_head: (a): ObjectHead => {
     const b = of(a.bucket);
@@ -515,7 +631,7 @@ export const minioHandlers: HandlerTable = {
       modified: v.modified,
       etag: v.etag,
       contentType: v.type,
-      storageClass: "STANDARD",
+      storageClass: v.storageClass,
       metadata: { ...v.metadata },
       tags: { ...v.tags },
       tagsKnown: true,
@@ -608,7 +724,9 @@ export const minioHandlers: HandlerTable = {
     };
   },
   minio_presign: (a) =>
-    "https://files.byteshop.local:9000/" +
+    (of(a.bucket).handle === HANDLE.r2
+      ? "https://7d0c3e5a9b1f42c8a6e4d2b0f9c7a531.r2.cloudflarestorage.com/"
+      : "https://files.byteshop.local:9000/") +
     s3uri(String(a.bucket), String(a.key)).slice(5).split("/").map(encodeURIComponent).join("/") +
     "?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=" +
     a.seconds +
@@ -616,7 +734,7 @@ export const minioHandlers: HandlerTable = {
     hex(64),
   minio_bucket_settings: (a): BucketSettings => {
     const b = of(a.bucket);
-    const { access, listable, versioning, lock } = b.info;
+    const { access, listable, versioning, lock, place, publicAddress } = b.info;
     const policy = {
       Version: "2012-10-17",
       Statement: [
@@ -629,14 +747,14 @@ export const minioHandlers: HandlerTable = {
       ],
     };
     return {
-      flags: { access, listable, versioning, lock },
+      flags: { access, listable, versioning, lock, place, publicAddress },
       policy: {
-        value: access === "public-read" ? JSON.stringify(policy, null, 2) : null,
+        value: access === "public-read" && !publicAddress ? JSON.stringify(policy, null, 2) : null,
         error: null,
       },
       rules: { value: b.rules.map((r) => ({ ...r })), error: null },
       tags: { value: { ...b.tags }, error: null },
-      quota: { kind: "known", limit: b.limit },
+      quota: b.handle === HANDLE.r2 ? { kind: "unavailable" } : { kind: "known", limit: b.limit },
     };
   },
 
@@ -679,6 +797,11 @@ export const minioHandlers: HandlerTable = {
     const v = current(b, a.key) ?? gone();
     push(b, { ...v, metadata: { ...a.metadata }, modified: Date.now() });
   },
+  minio_set_class: (a) => {
+    const b = of(a.bucket);
+    const v = current(b, a.key) ?? gone();
+    push(b, { ...v, storageClass: String(a.class), modified: Date.now() });
+  },
   minio_set_tags: (a) => {
     const v = current(of(a.bucket), a.key) ?? gone();
     v.tags = { ...a.tags };
@@ -690,7 +813,9 @@ export const minioHandlers: HandlerTable = {
     const b = bucket(name, 0, {
       versioning: a.versioning || a.lock ? "on" : "off",
       lock: a.lock ? { mode: "", days: 0 } : null,
+      place: a.place ?? null,
     });
+    b.handle = a.handleId ?? HANDLE.minio;
     b.limit = a.limit ?? null;
     buckets = new Map([...buckets, [name, b] as const].sort(([x], [y]) => x.localeCompare(y)));
     return null;
@@ -714,7 +839,10 @@ export const minioHandlers: HandlerTable = {
   },
   minio_add_rule: (a) => {
     const b = of(a.bucket);
-    b.rules = [...b.rules, rule(a.kind as RuleKind, Number(a.days), String(a.prefix))];
+    b.rules = [
+      ...b.rules,
+      rule(a.kind as RuleKind, Number(a.days), String(a.prefix), a.class ?? null),
+    ];
   },
   minio_remove_rule: (a) => {
     const b = of(a.bucket);
@@ -756,7 +884,7 @@ export const minioHandlers: HandlerTable = {
       })),
     ),
   minio_transfers_watch: (a) => {
-    watcher = (list) => send(a.onChange, list);
+    watchers = { ...watchers, [a.handleId]: (list) => send(a.onChange, list) };
     tell();
     // Resolves only when the workspace closes, which the demo never waits for.
     return new Promise<void>(() => {});
@@ -764,12 +892,14 @@ export const minioHandlers: HandlerTable = {
   minio_transfer_pause: (a) => setTransfer(a.id, "paused"),
   minio_transfer_resume: (a) => setTransfer(a.id, "active"),
   minio_transfer_cancel: (a) => setTransfer(a.id, "cancelled"),
-  minio_transfers_clear: () => {
-    transfers = transfers.filter((x) => x.state !== "done" && x.state !== "cancelled");
+  minio_transfers_clear: (a) => {
+    transfers = transfers.filter(
+      (x) => handleOf(x) !== a.handleId || (x.state !== "done" && x.state !== "cancelled"),
+    );
     tell();
   },
-  minio_transfers_stop: () => {
-    transfers = [];
+  minio_transfers_stop: (a) => {
+    transfers = transfers.filter((x) => handleOf(x) !== a.handleId);
     tell();
   },
 };

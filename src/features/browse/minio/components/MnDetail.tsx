@@ -26,6 +26,7 @@ import { ago, inFuture, useMn, when } from "../context";
 import { useObject } from "../hooks/useObject";
 import {
   AUTO_IMAGE,
+  classLabel,
   csvRows,
   dirOf,
   fmtBytes,
@@ -275,7 +276,7 @@ export function MnDetail({
 }) {
   const t = useT();
   const toast = useToast();
-  const { handleId, blocked: blockedIn, touch, failed, copy } = useMn();
+  const { handleId, store, blocked: blockedIn, touch, failed, copy } = useMn();
   const view = useObject(bucket.name, objectKey, bucket.versioning !== "off");
   const blocked = blockedIn(bucket.name);
   const name = leaf(objectKey);
@@ -319,6 +320,22 @@ export function MnDetail({
             },
             ...(head
               ? [
+                  ...(store.classes.length > 1
+                    ? [
+                        {
+                          icon: "layers",
+                          label: t("minio.class.change"),
+                          run: () =>
+                            onAsk({
+                              kind: "class",
+                              key: objectKey,
+                              size: head.size,
+                              storageClass: head.storageClass,
+                            }),
+                          disabled: blocked,
+                        },
+                      ]
+                    : []),
                   {
                     icon: "drive_file_rename_outline",
                     label: t("minio.obj.rename"),
@@ -426,7 +443,16 @@ export function MnDetail({
               <dt>ETag</dt>
               <dd className="mono">{head.etag}</dd>
               <dt>{t("minio.fact.class")}</dt>
-              <dd>{head.storageClass}</dd>
+              <dd>
+                {store.classes.length > 1 && classLabel(head.storageClass) ? (
+                  <>
+                    {t(classLabel(head.storageClass)!)}{" "}
+                    {head.storageClass === store.classes[0] ? null : <i>{head.storageClass}</i>}
+                  </>
+                ) : (
+                  head.storageClass
+                )}
+              </dd>
               {locked ? (
                 <>
                   <dt>{t("minio.fact.locked")}</dt>
@@ -462,31 +488,33 @@ export function MnDetail({
             />
           </div>
 
-          <div className="mn-sec">
-            <div className="mn-sec-h">
-              {t("minio.tags.title")}
-              <span>
-                {head.tagsKnown
-                  ? t("minio.tags.count", { n: Object.keys(head.tags).length, max: MAX_TAGS })
-                  : t("minio.tags.unknown")}
-              </span>
+          {store.tags ? (
+            <div className="mn-sec">
+              <div className="mn-sec-h">
+                {t("minio.tags.title")}
+                <span>
+                  {head.tagsKnown
+                    ? t("minio.tags.count", { n: Object.keys(head.tags).length, max: MAX_TAGS })
+                    : t("minio.tags.unknown")}
+                </span>
+              </div>
+              {head.tagsKnown ? (
+                <MnPairs
+                  chips
+                  max={MAX_TAGS}
+                  pairs={head.tags}
+                  disabled={blocked}
+                  namePlaceholder={t("minio.tags.tag")}
+                  nameLabel={t("minio.tags.nameLabel")}
+                  valueLabel={t("minio.tags.valueLabel")}
+                  addLabel={t("minio.tags.add")}
+                  onChange={(next) =>
+                    write(minioSetTags(handleId, bucket.name, objectKey, next), null)
+                  }
+                />
+              ) : null}
             </div>
-            {head.tagsKnown ? (
-              <MnPairs
-                chips
-                max={MAX_TAGS}
-                pairs={head.tags}
-                disabled={blocked}
-                namePlaceholder={t("minio.tags.tag")}
-                nameLabel={t("minio.tags.nameLabel")}
-                valueLabel={t("minio.tags.valueLabel")}
-                addLabel={t("minio.tags.add")}
-                onChange={(next) =>
-                  write(minioSetTags(handleId, bucket.name, objectKey, next), null)
-                }
-              />
-            ) : null}
-          </div>
+          ) : null}
         </>
       ) : null}
 

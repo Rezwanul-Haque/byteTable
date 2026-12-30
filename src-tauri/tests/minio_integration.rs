@@ -71,6 +71,7 @@ async fn bucket(conn: &Conn, versioning: bool, lock: bool) -> String {
         name: name.clone(),
         versioning,
         lock,
+        place: None,
     })
     .await
     .expect("create bucket");
@@ -399,15 +400,15 @@ async fn bucket_settings_round_trip() {
     app::set_public(&conn, &b, false, true).await.unwrap();
     assert_eq!(conn.bucket_flags(&b).await.access, BucketAccess::Private);
 
-    app::add_rule(&conn, &b, RuleKind::Objects, 7, "tmp/")
+    app::add_rule(&conn, &b, RuleKind::Objects, 7, "tmp/", None)
         .await
         .unwrap();
-    app::add_rule(&conn, &b, RuleKind::Versions, 30, "")
+    app::add_rule(&conn, &b, RuleKind::Versions, 30, "", None)
         .await
         .unwrap();
     // MinIO has no rule for unfinished uploads. It must say so, and must not
     // disturb the rules that are there.
-    let refused = app::add_rule(&conn, &b, RuleKind::Uploads, 3, "").await;
+    let refused = app::add_rule(&conn, &b, RuleKind::Uploads, 3, "", None).await;
     assert!(refused.unwrap_err().to_string().contains("by itself"));
     let rules = conn.lifecycle(&b).await.unwrap();
     assert_eq!(rules.len(), 2);

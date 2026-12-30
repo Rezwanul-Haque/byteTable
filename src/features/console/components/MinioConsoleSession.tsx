@@ -58,8 +58,9 @@ export function MinioConsoleSession({
 }) {
   const t = useT();
   const { handleId, id: wsId } = workspace;
+  const storeName = workspace.store?.name ?? "MinIO";
   const [lines, setLines] = useState<Line[]>(() => [
-    { cls: "term-info", text: t("minio.con.banner", { name: workspace.name }) },
+    { cls: "term-info", text: t("minio.con.banner", { store: storeName, name: workspace.name }) },
     { cls: "term-meta", text: t("minio.con.hint") },
   ]);
   const [input, setInput] = useState("");
@@ -192,6 +193,9 @@ export function MinioConsoleSession({
         ];
       }
       case "versions": {
+        if (workspace.store?.versioning === false) {
+          return [meta(t("minio.vers.never", { name: storeName }))];
+        }
         const all = await minioVersions(handleId, c.bucket, c.key);
         if (!all.length) return [meta(t("minio.con.nothing"))];
         return all.map((v) => ({
@@ -290,7 +294,7 @@ export function MinioConsoleSession({
           <input
             ref={inputRef}
             className="rcli-input"
-            aria-label={t("minio.con.input")}
+            aria-label={t("minio.con.input", { name: storeName })}
             value={input}
             spellCheck={false}
             autoFocus

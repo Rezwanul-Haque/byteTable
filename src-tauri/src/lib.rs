@@ -17,6 +17,7 @@ use engines::mongo::MongoConnector;
 use engines::mssql::MssqlConnector;
 use engines::mysql::MysqlConnector;
 use engines::postgres::PostgresConnector;
+use engines::r2::R2Connector;
 use engines::redis::RedisConnector;
 use engines::sqlite::SqliteConnector;
 use engines::typesense::TypesenseConnector;
@@ -481,6 +482,8 @@ pub fn run() {
             // connector returns an `OpenConnection::Object`, kept apart from
             // every other family by the manager's `get_object_store` seam.
             registry.register(Engine::Minio, Arc::new(MinioConnector));
+            // Cloudflare R2: the same adapter, on Cloudflare's endpoint.
+            registry.register(Engine::R2, Arc::new(R2Connector));
             app.manage(ConnectionsState::new(
                 Arc::clone(&repository),
                 registry,
@@ -903,6 +906,7 @@ pub fn run() {
             features::object_store::commands::minio_make_current,
             features::object_store::commands::minio_remove_version,
             features::object_store::commands::minio_set_metadata,
+            features::object_store::commands::minio_set_class,
             features::object_store::commands::minio_set_tags,
             features::object_store::commands::minio_create_bucket,
             features::object_store::commands::minio_empty_bucket,

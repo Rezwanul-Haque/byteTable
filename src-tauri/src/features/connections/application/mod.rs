@@ -338,7 +338,7 @@ impl ConnectionManager {
             | Some(OpenConnection::Mongo(_))
             | Some(OpenConnection::WideColumn(_))
             | Some(OpenConnection::Search(_))
-            | Some(OpenConnection::Registry(_)) => Err(kind_mismatch("MinIO")),
+            | Some(OpenConnection::Registry(_)) => Err(kind_mismatch("object-storage")),
             None => Err(not_open(handle)),
         }
     }
@@ -747,6 +747,11 @@ fn connect_target(params: &ConnectionParams) -> String {
         ConnectionParams::Dynamodb {
             region, endpoint, ..
         } => endpoint.clone().unwrap_or_else(|| region.clone()),
+        ConnectionParams::R2 {
+            account_id,
+            jurisdiction,
+            ..
+        } => format!("https://{}", jurisdiction.r2_host(account_id)),
     }
 }
 
@@ -831,6 +836,10 @@ pub struct OpenedConnection {
     /// Initial keyspace payload for a key-value connection; `None` for SQL.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub keyspace: Option<KeyspaceOverview>,
+    /// What an object store can do, so its workspace draws only that. `None`
+    /// for every other family.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub store: Option<crate::shared::object_store::StoreProfile>,
     /// Whether this session is a **read-only workspace**: every mutating
     /// command on `handle_id` will be refused. Always sent (never skipped) so
     /// the renderer reads the mode off the open result rather than inferring it
@@ -947,7 +956,8 @@ pub async fn open_connection<R: ConnectionRepository + ?Sized, S: SecretStore + 
             // reads its datacenters and key names on mount; the open result
             // only carries the `kind` the renderer routes on.
             OpenConnection::Registry(_) => (Vec::new(), None),
-            // MinIO: buckets, not schemas. The workspace lists them on mount.
+            // Object storage: buckets, not schemas. The workspace lists them on
+            // mount; what the store can do travels with the result below.
             OpenConnection::Object(_) => (Vec::new(), None),
         };
         Ok((connection, schemas, keyspace))
@@ -956,6 +966,10 @@ pub async fn open_connection<R: ConnectionRepository + ?Sized, S: SecretStore + 
 
     let engine_info = connection.engine_info();
     let kind = connection.kind();
+    let store = match &connection {
+        OpenConnection::Object(c) => Some(c.profile().clone()),
+        _ => None,
+    };
     let handle_id = manager.insert_with_mode(connection, read_only).await;
     if let Some(id) = saved_id {
         manager.set_origin(&handle_id, id).await;
@@ -966,6 +980,7 @@ pub async fn open_connection<R: ConnectionRepository + ?Sized, S: SecretStore + 
         kind,
         schemas,
         keyspace,
+        store,
         read_only,
     })
 }

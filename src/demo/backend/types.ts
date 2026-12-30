@@ -24,6 +24,7 @@ export const HANDLE = {
   mongo: "demo-mongo",
   consul: "demo-consul",
   minio: "demo-minio",
+  r2: "demo-r2",
 } as const;
 
 /** Saved-connection ids (what `connection_open({ id })` receives). */
@@ -34,6 +35,7 @@ export const CONN_ID = {
   mongo: "demo-catalog",
   consul: "demo-mesh",
   minio: "demo-files",
+  r2: "demo-cdn",
 } as const;
 
 export class DemoError extends Error implements AppErrorPayload {

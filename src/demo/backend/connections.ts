@@ -4,7 +4,7 @@
 
 import type { OpenResult, SavedConnection } from "../../features/connections/api";
 import { consulOpenResult, resetConsul } from "./consul";
-import { minioOpenResult, resetMinio } from "./minio";
+import { minioOpenResult, r2OpenResult, resetMinio } from "./minio";
 import { mongoOpenResult, resetMongo } from "./mongo";
 import { openMysql, resetMysql } from "./mysql";
 import { redisOpenResult, resetRedis } from "./redis";
@@ -99,6 +99,24 @@ export const DEMO_CONNECTIONS: SavedConnection[] = [
     project: "ByteShop",
     createdAt: CREATED,
   },
+  {
+    id: CONN_ID.r2,
+    name: "CDN",
+    engine: "r2",
+    params: {
+      engine: "r2",
+      accountId: "7d0c3e5a9b1f42c8a6e4d2b0f9c7a531",
+      jurisdiction: "default",
+      accessKey: "byteshop",
+      publicAddresses: [
+        { bucket: "byteshop-cdn", address: "cdn.byteshop.dev" },
+        { bucket: "byteshop-uploads", address: "pub-5c1f0e9a7b3d4e21.r2.dev" },
+      ],
+    },
+    env: "production",
+    project: "ByteShop",
+    createdAt: CREATED,
+  },
 ];
 
 /** Session read-only flags, keyed by handle id (the backend's "teeth"). */
@@ -145,6 +163,9 @@ async function open(id: string | undefined, wantReadOnly: boolean): Promise<Open
     case CONN_ID.minio:
       readOnly.set(HANDLE.minio, wantReadOnly);
       return minioOpenResult(wantReadOnly);
+    case CONN_ID.r2:
+      readOnly.set(HANDLE.r2, wantReadOnly);
+      return r2OpenResult(wantReadOnly);
     default:
       return desktopOnly("Opening your own databases");
   }

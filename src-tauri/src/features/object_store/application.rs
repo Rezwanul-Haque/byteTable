@@ -12,8 +12,8 @@ use super::domain::{group_of, Group};
 use crate::shared::error::AppError;
 use crate::shared::object_store::{
     public_read_policy, BucketAccess, BucketFlags, BucketInfo, DeleteFailure, LifecycleRule,
-    ListQuery, NewBucket, ObjectEntry, ObjectRef, ObjectStoreConnection, Quota, UnfinishedUpload,
-    Versioning,
+    ListQuery, NewBucket, ObjectEntry, ObjectRef, ObjectStoreConnection, ObjectVersion, Quota,
+    UnfinishedUpload, Versioning,
 };
 
 pub type Conn = Arc<dyn ObjectStoreConnection>;
@@ -832,6 +832,7 @@ pub async fn empty_bucket(
     run: Run<'_, u64>,
 ) -> Result<Deleted, AppError> {
     let flags = conn.bucket_flags(bucket).await;
+    let keeps_versions = conn.profile().versioning;
     let all = ListQuery {
         bucket: bucket.to_string(),
         ..ListQuery::default()
@@ -862,18 +863,24 @@ pub async fn empty_bucket(
     let mut out = Deleted::default();
     let mut query = all;
     loop {
-        let page = conn.versions(&query).await?;
-        let refs: Vec<ObjectRef> = page
-            .versions
-            .into_iter()
-            .map(|v| ObjectRef {
+        let (refs, next): (Vec<ObjectRef>, _) = if keeps_versions {
+            let page = conn.versions(&query).await?;
+            let of = |v: ObjectVersion| ObjectRef {
                 key: v.key,
                 version: Some(v.id),
-            })
-            .collect();
+            };
+            (page.versions.into_iter().map(of).collect(), page.next)
+        } else {
+            let page = conn.list(&query).await?;
+            let of = |o: ObjectEntry| ObjectRef {
+                key: o.key,
+                version: None,
+            };
+            (page.objects.into_iter().map(of).collect(), page.next)
+        };
         out.add(refs.len(), conn.delete_many(bucket, &refs).await?);
         (run.report)(out.count);
-        query.token = page.next;
+        query.token = next;
         if query.token.is_none() || run.stopped() {
             break;
         }
@@ -1020,6 +1027,25 @@ pub enum RuleKind {
     Objects,
     Versions,
     Uploads,
+    /// Move objects to another storage class.
+    Class,
+}
+
+/// A class this store does not have is refused here, in a sentence.
+fn known_class(conn: &Conn, class: &str) -> Result<(), AppError> {
+    let profile = conn.profile();
+    if profile.classes.iter().any(|c| c == class) {
+        return Ok(());
+    }
+    Err(AppError::Invalid(format!(
+        "{} has no storage class {class}",
+        profile.name
+    )))
+}
+
+pub async fn set_class(conn: &Conn, bucket: &str, key: &str, class: &str) -> Result<(), AppError> {
+    known_class(conn, class)?;
+    conn.set_class(bucket, key, class).await
 }
 
 pub async fn add_rule(
@@ -1028,9 +1054,18 @@ pub async fn add_rule(
     kind: RuleKind,
     days: u32,
     prefix: &str,
+    class: Option<&str>,
 ) -> Result<(), AppError> {
     if days == 0 {
         return Err(AppError::Invalid("a rule needs at least one day".into()));
+    }
+    let class = class.filter(|_| kind == RuleKind::Class);
+    match class {
+        Some(c) => known_class(conn, c)?,
+        None if kind == RuleKind::Class => {
+            return Err(AppError::Invalid("choose a storage class".into()));
+        }
+        None => {}
     }
     let when = |k| (kind == k).then_some(days);
     let rule = LifecycleRule {
@@ -1040,6 +1075,8 @@ pub async fn add_rule(
         expire_days: when(RuleKind::Objects),
         noncurrent_days: when(RuleKind::Versions),
         abort_days: when(RuleKind::Uploads),
+        move_to: class.map(str::to_string),
+        move_days: when(RuleKind::Class),
         other: false,
     };
     if kind != RuleKind::Uploads {
@@ -1074,6 +1111,15 @@ pub async fn create_bucket(
     bucket: NewBucket,
     limit: Option<u64>,
 ) -> Result<Option<String>, AppError> {
+    if let Some(place) = &bucket.place {
+        let profile = conn.profile();
+        if !profile.places.contains(place) {
+            return Err(AppError::Invalid(format!(
+                "{} has no location {place}",
+                profile.name
+            )));
+        }
+    }
     conn.create_bucket(&bucket).await?;
     match limit {
         Some(_) => Ok(conn

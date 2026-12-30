@@ -18,7 +18,7 @@ export function MinioUsageTab({
   onOpenSettings: (bucket: string) => void;
 }) {
   const t = useT();
-  const { buckets } = useMn();
+  const { buckets, store } = useMn();
   const stats = useAllStats(buckets.map((b) => b.name));
   const rows = buckets
     .map(({ name }) => {
@@ -57,6 +57,7 @@ export function MinioUsageTab({
             <span role="status">
               {t("minio.count.buckets", { count: buckets.length })}
               {usage ? " · " + t("minio.usage.drives", { count: usage.drives }) : ""}
+              {store.scansUsage ? "" : " · " + store.name}
               {counting ? " · " + t("minio.counting") : ""}
             </span>
           </div>
@@ -92,10 +93,12 @@ export function MinioUsageTab({
                 <i className="cur" />
                 {t("minio.usage.current")}
               </span>
-              <span>
-                <i className="old" />
-                {t("minio.earlier")}
-              </span>
+              {store.versioning ? (
+                <span>
+                  <i className="old" />
+                  {t("minio.earlier")}
+                </span>
+              ) : null}
               <span>
                 <i className="up" />
                 {t("minio.unfinished")}
@@ -141,7 +144,9 @@ export function MinioUsageTab({
               </button>
             </div>
           ))}
-          <p className="mn-card-note">{t("minio.usage.note")}</p>
+          <p className="mn-card-note">
+            {t(store.scansUsage ? "minio.usage.note" : "objstore.r2.usageNote")}
+          </p>
         </section>
       </div>
     </div>

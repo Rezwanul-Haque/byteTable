@@ -15,6 +15,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { EngineInfo, SchemaInfo, TableInfo } from "../../shared/api/engine";
 import { t } from "../../shared/i18n";
 import type { Engine, Env } from "../../shared/types";
+import { r2ShortHost } from "./r2";
 
 // Encrypted connection-bundle export / import (M40). Its own module because
 // it is a separate backend slice; re-exported here so the slice keeps ONE
@@ -242,7 +243,27 @@ export type ConnectionParams =
       pathStyle: boolean;
       caCert?: string;
       ssh?: SshConfig;
+    }
+  | {
+      // Cloudflare R2. The endpoint is built from the account ID and the
+      // jurisdiction. The secret access key lives in the OS keychain.
+      engine: "r2";
+      accountId: string;
+      jurisdiction: Jurisdiction;
+      accessKey: string;
+      /** Named here when the token may not list buckets. */
+      buckets?: string[];
+      /** Where a bucket can be read without a key. The S3 API cannot tell, so
+       *  it is only what the user entered. */
+      publicAddresses?: PublicAddress[];
     };
+
+/** Mirrors Rust's `Jurisdiction`: each has its own endpoint. */
+export type Jurisdiction = "default" | "eu" | "us" | "fedramp";
+export interface PublicAddress {
+  bucket: string;
+  address: string;
+}
 
 /**
  * The URL scheme a Typesense node is reached over (M30) — mirrors Rust's
@@ -341,6 +362,35 @@ export interface KeyspaceOverview {
 }
 
 /**
+ * What an object store can do — mirrors Rust's `StoreProfile`. The object
+ * browser reads this and never tests for a provider by name.
+ */
+export interface StoreProfile {
+  name: string;
+  /** Where there is room for one word. */
+  shortName: string;
+  /** Without this every overwrite and delete is final. */
+  versioning: boolean;
+  lock: boolean;
+  tags: boolean;
+  bucketTags: boolean;
+  quota: boolean;
+  /** `external`: public access is set at the provider, not through a policy. */
+  access: "policy" | "external";
+  /** The ordinary one first. */
+  classes: string[];
+  /** Where a new bucket can be put; empty when there is no choice. */
+  places: string[];
+  /** It takes a clean-up rule for unfinished uploads. */
+  abortRule: boolean;
+  /** The server measures its buckets; without this, sizes come from listing. */
+  scansUsage: boolean;
+  pathStyle: boolean;
+  /** The provider's page about its buckets, ending in a slash. */
+  dashboard: string | null;
+}
+
+/**
  * What `connection_open` returns — mirrors Rust's `OpenedConnection`: the
  * opaque handle id every follow-up command takes, plus what opening learned.
  *
@@ -360,6 +410,8 @@ export interface OpenResult {
   kind: ConnectionKind;
   schemas: SchemaInfo[];
   keyspace?: KeyspaceOverview;
+  /** What an object store can do; only for `kind === "minio"`. */
+  store?: StoreProfile;
   /**
    * Whether this session is a read-only workspace — the backend's answer, not
    * the saved entry's field, because the backend's is the one with teeth (it
@@ -581,6 +633,8 @@ export function connectionDetail(params: ConnectionParams): string {
   if (params.engine === "minio") {
     return params.protocol + "://" + params.host + ":" + params.port;
   }
+  // R2: 32 characters of account ID would push out everything else.
+  if (params.engine === "r2") return r2ShortHost(params.accountId, params.jurisdiction);
   // database is optional now; omit the " · db" suffix when absent.
   return params.database
     ? params.host + ":" + params.port + " · " + params.database
@@ -599,7 +653,8 @@ export function connectionIsTunneled(params: ConnectionParams): boolean {
     params.engine === "sqlite" ||
     params.engine === "dynamodb" ||
     params.engine === "mongodb" ||
-    params.engine === "cassandra"
+    params.engine === "cassandra" ||
+    params.engine === "r2"
   )
     return false;
   return params.ssh !== undefined;
@@ -615,7 +670,8 @@ export function tunnelTitle(params: ConnectionParams): string {
     params.engine === "sqlite" ||
     params.engine === "dynamodb" ||
     params.engine === "mongodb" ||
-    params.engine === "cassandra"
+    params.engine === "cassandra" ||
+    params.engine === "r2"
   )
     return "";
   if (params.ssh === undefined) return "";
@@ -651,8 +707,8 @@ export function connectionUser(params: ConnectionParams): string | null {
   ) {
     return null;
   }
-  // The access key is who a MinIO connection signs in as.
-  if (params.engine === "minio") return params.accessKey || null;
+  // The access key is who a MinIO or R2 connection signs in as.
+  if (params.engine === "minio" || params.engine === "r2") return params.accessKey || null;
   const user = params.user?.trim();
   return user ? user : null;
 }

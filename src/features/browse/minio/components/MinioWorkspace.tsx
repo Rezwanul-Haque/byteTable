@@ -19,6 +19,7 @@ import { useTabMenu } from "../../../../shared/hooks/useTabMenu";
 import { useT } from "../../../../shared/i18n/useT";
 import { Btn } from "../../../../shared/ui/Btn";
 import { BuiltByCredit } from "../../../../shared/ui/BuiltByCredit";
+import { engineLabel } from "../../../../shared/ui/engineMeta";
 import { ENV_COLOR } from "../../../../shared/ui/envColors";
 import { Icon } from "../../../../shared/ui/Icon";
 import { ReadOnlyTag } from "../../../../shared/ui/ReadOnlyTag";
@@ -87,8 +88,10 @@ export function MinioWorkspace({ workspace }: { workspace: Workspace }) {
   const closeWorkspace = useWorkspacesStore((s) => s.closeWorkspace);
   const openPanel = usePanelStore((s) => s.openPanel);
   const togglePanel = usePanelStore((s) => s.togglePanel);
-  const termLabel = shellLabel("minio");
+  const termLabel = shellLabel(workspace.saved.engine);
   const { id: wsId, handleId } = workspace;
+  // Every object-store connection comes with one.
+  const store = workspace.store!;
   const env = workspace.saved.env;
   const envColor = ENV_COLOR[env];
   const detail = connectionDetail(workspace.saved.params);
@@ -180,8 +183,8 @@ export function MinioWorkspace({ workspace }: { workspace: Workspace }) {
       workspaceId: wsId,
       handleId,
       production: env === "production",
-      isMinio: workspace.info.serverVersion.startsWith("MinIO"),
-      hasLimits: usage !== null,
+      store,
+      hasLimits: store.quota && usage !== null,
       buckets: buckets ?? [],
       blocked: (bucket) => (workspace.readOnly ? t("minio.readOnly") : (st.denied[bucket] ?? null)),
       failed: (bucket, e, mark = true) => {
@@ -204,7 +207,7 @@ export function MinioWorkspace({ workspace }: { workspace: Workspace }) {
       wsId,
       handleId,
       env,
-      workspace.info.serverVersion,
+      store,
       workspace.readOnly,
       usage,
       buckets,
@@ -341,7 +344,7 @@ export function MinioWorkspace({ workspace }: { workspace: Workspace }) {
       {
         id: "console",
         icon: "terminal",
-        label: t("minio.con.title"),
+        label: t("minio.con.title", { name: store.name }),
         hint: "Ctrl+`",
         run: () => openPanel(wsId, termLabel),
       },
@@ -358,7 +361,7 @@ export function MinioWorkspace({ workspace }: { workspace: Workspace }) {
 
   return (
     <MnContext.Provider value={ctx}>
-      <div className="workspace" data-screen-label={"MinIO workspace: " + workspace.name}>
+      <div className="workspace" data-screen-label={store.name + " workspace: " + workspace.name}>
         <MinioSidebar
           workspace={workspace}
           detail={detail}
@@ -385,7 +388,7 @@ export function MinioWorkspace({ workspace }: { workspace: Workspace }) {
         />
         <SidebarResizer />
         <div className="main-col mn-main">
-          <div className="tabbar" data-screen-label="MinIO tab bar">
+          <div className="tabbar" data-screen-label={store.name + " tab bar"}>
             <div className="tabbar-tabs" role="tablist">
               {st.tabs.map((tab) => {
                 const on = tab.id === active.id;
@@ -439,8 +442,8 @@ export function MinioWorkspace({ workspace }: { workspace: Workspace }) {
                 type="button"
                 className="tabbar-tool tabbar-tool-icon"
                 onClick={() => togglePanel(wsId, termLabel)}
-                title={t("minio.con.toolTitle")}
-                aria-label={t("minio.con.toolTitle")}
+                title={t("minio.con.toolTitle", { name: store.name })}
+                aria-label={t("minio.con.toolTitle", { name: store.name })}
               >
                 <Icon name="terminal" size={15} />
               </button>
@@ -470,7 +473,7 @@ export function MinioWorkspace({ workspace }: { workspace: Workspace }) {
           <div className="tab-content">
             {/* The assistant writes commands for the console below; it reads
                 buckets, folders and file types, never a file's name or contents. */}
-            <AiWorkspaceHost workspace={workspace} scope="MinIO" />
+            <AiWorkspaceHost workspace={workspace} scope={engineLabel(workspace.saved.engine)} />
             {error && !buckets ? (
               <div className="cs-denied" role="alert">
                 <Icon name="error" size={26} style={{ color: "var(--danger)" }} />
@@ -518,7 +521,13 @@ export function MinioWorkspace({ workspace }: { workspace: Workspace }) {
                       <div className="ckv-empty">
                         <Icon name="inventory_2" size={28} />
                         <b>{t("minio.side.none")}</b>
-                        <span>{t("minio.empty.noBuckets")}</span>
+                        <span>
+                          {t(
+                            store.access === "external"
+                              ? "objstore.r2.noBuckets"
+                              : "minio.empty.noBuckets",
+                          )}
+                        </span>
                         {workspace.readOnly ? null : (
                           <Btn variant="filled" icon="add" onClick={() => setNewBucket(true)}>
                             {t("minio.new.title")}
@@ -548,7 +557,7 @@ export function MinioWorkspace({ workspace }: { workspace: Workspace }) {
           <TerminalPanel workspace={workspace} />
         </div>
 
-        <div className="statusbar" data-screen-label="MinIO status bar">
+        <div className="statusbar" data-screen-label={store.name + " status bar"}>
           <span className="ws-chip" style={{ background: workspace.color }} />
           <span className="status-strong">{workspace.name}</span>
           <span
@@ -588,7 +597,14 @@ export function MinioWorkspace({ workspace }: { workspace: Workspace }) {
               {t("minio.status.public", { n: fmtNumber(publicCount) })}
             </span>
           ) : null}
-          <span className="status-dim">{workspace.info.serverVersion}</span>
+          <span className="status-dim">
+            {/* A server that says its version is named by it; the rest are an API. */}
+            {/\d{4}/.test(workspace.info.serverVersion)
+              ? workspace.info.serverVersion
+              : workspace.info.serverVersion +
+                " · " +
+                t(store.pathStyle ? "minio.status.pathStyle" : "minio.status.hostStyle")}
+          </span>
           <AiStatusChip conn={{ id: workspace.saved.id, env, name: workspace.saved.name }} />
           <ResourceMeter />
           <BuiltByCredit className="status-dim" />

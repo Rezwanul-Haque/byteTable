@@ -60,6 +60,8 @@ export function shellLabel(engine: Engine): string {
     // MinIO's console is ByteTable's own, a few read-only commands.
     case "minio":
       return "minio";
+    case "r2":
+      return "r2";
     case "postgres":
     default:
       return "psql";

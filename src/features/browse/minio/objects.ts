@@ -55,6 +55,16 @@ export const KIND_LABEL: Record<Kind, StringKey> = {
   other: "minio.kind.other",
 };
 
+/** Storage classes with a name of their own. Others show as the server has them. */
+const CLASS_LABEL: Record<string, StringKey> = {
+  STANDARD: "minio.class.standard",
+  STANDARD_IA: "minio.class.standardIa",
+};
+/** What a list shows beside a file that is not in the ordinary class. */
+const CLASS_MARK: Record<string, string> = { STANDARD_IA: "IA" };
+export const classLabel = (c: string): StringKey | null => CLASS_LABEL[c] ?? null;
+export const classMark = (c: string): string | null => CLASS_MARK[c] ?? null;
+
 /** The colour groups, in the order the legend lists them. */
 export const GROUPS: readonly Group[] = [
   "image",
@@ -129,6 +139,10 @@ export const leaf = (key: string): string => key.replace(/\/$/, "").split("/").p
 export const dirOf = (key: string): string =>
   key.slice(0, key.lastIndexOf("/", key.length - 2) + 1);
 export const s3uri = (bucket: string, key: string): string => "s3://" + bucket + "/" + key;
+
+/** The address anyone can download an object from. */
+export const publicUrl = (host: string, key: string): string =>
+  "https://" + host + "/" + key.split("/").map(encodeURIComponent).join("/");
 
 /** "" → [""], "a/b/" → ["", "a/", "a/b/"]. */
 export function levelsOf(folder: string): string[] {

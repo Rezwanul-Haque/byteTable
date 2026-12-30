@@ -403,6 +403,17 @@
   align-items: center;
 }
 
+/* R2: a bucket and the address anyone can read it at. */
+.r2-public {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.r2-public + .r2-public {
+  margin-top: 6px;
+}
+
 .test-result {
   flex: 1;
   display: flex;

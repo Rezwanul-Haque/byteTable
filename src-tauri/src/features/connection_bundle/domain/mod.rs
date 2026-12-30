@@ -437,6 +437,11 @@ pub fn detail_line(params: &ConnectionParams) -> String {
             port,
             ..
         } => format!("{}://{host}:{port}", protocol.as_scheme()),
+        P::R2 {
+            account_id,
+            jurisdiction,
+            ..
+        } => format!("https://{}", jurisdiction.r2_host(account_id)),
         P::Mysql {
             host,
             port,
@@ -490,7 +495,9 @@ pub fn endpoint_fingerprint(params: &ConnectionParams) -> String {
         ConnectionParams::Typesense { .. } | ConnectionParams::Consul { .. } => None,
         // The access key is who signs in: two keys on one server are two
         // connections.
-        ConnectionParams::Minio { access_key, .. } => Some(access_key.as_str()),
+        ConnectionParams::Minio { access_key, .. } | ConnectionParams::R2 { access_key, .. } => {
+            Some(access_key.as_str())
+        }
     };
     let ssh = match params.ssh() {
         Some(cfg) => format!(

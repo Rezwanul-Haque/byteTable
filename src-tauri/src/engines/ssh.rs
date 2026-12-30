@@ -74,12 +74,14 @@ pub async fn open_tunnel_if_needed(
         | ConnectionParams::Minio { host, port, .. }
         | ConnectionParams::Redis { host, port, .. } => (host.as_str(), *port),
         // SQLite (local file), DynamoDB (HTTPS to AWS), MongoDB (no bastion in
-        // M18), and Cassandra (no bastion in M19) never tunnel; `params.ssh()`
+        // M18), Cassandra (no bastion in M19) and R2 (HTTPS to Cloudflare) never
+        // tunnel; `params.ssh()`
         // already returned None above.
         ConnectionParams::Sqlite { .. }
         | ConnectionParams::Dynamodb { .. }
         | ConnectionParams::Mongodb { .. }
-        | ConnectionParams::Cassandra { .. } => return Ok(None),
+        | ConnectionParams::Cassandra { .. }
+        | ConnectionParams::R2 { .. } => return Ok(None),
     };
     let ssh_secret = secret.and_then(ConnectSecret::ssh);
     let tunnel = SshTunnel::open(ssh, target_host, target_port, ssh_secret).await?;

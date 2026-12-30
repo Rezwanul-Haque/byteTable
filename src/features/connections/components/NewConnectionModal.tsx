@@ -40,6 +40,8 @@ import { useToast } from "../../../shared/ui/toastContext";
 import {
   connectionTest,
   type ConnectionParams,
+  type Jurisdiction,
+  type PublicAddress,
   type SavedConnection,
   type SshAuth,
   type Protocol,
@@ -47,6 +49,7 @@ import {
   type TlsMode,
 } from "../api";
 import { pickCertificateFile, pickPrivateKeyFile, pickSqliteFile } from "../dialog";
+import { bareHost, isR2Account, JURISDICTIONS, r2Endpoint, readR2Account } from "../r2";
 import { useConnectionsStore } from "../state";
 import type { ImportedConnection } from "../urlImport";
 import { ImportUrlSheet } from "./ImportUrlSheet";
@@ -68,6 +71,7 @@ const ENGINES: { engine: Engine; label: string }[] = [
   { engine: "typesense", label: "Typesense" },
   { engine: "consul", label: "Consul" },
   { engine: "minio", label: "MinIO" },
+  { engine: "r2", label: "R2" },
 ];
 
 /** AWS regions offered in the DynamoDB connect form (prototype `AWS_REGIONS`). */
@@ -191,7 +195,7 @@ interface FormState {
   protocol: Protocol;
   /** Typesense peers (comma-separated `host:port`) for the node table. */
   tsNodes: string;
-  /** MinIO: the identifier half of the key pair. The secret half is `password`. */
+  /** MinIO and R2: the identifier half of the key pair. The secret half is `password`. */
   accessKey: string;
   /** MinIO: the region requests are signed for. */
   s3Region: string;
@@ -199,6 +203,13 @@ interface FormState {
   pathStyle: boolean;
   /** Consul and MinIO over https: a PEM file with the CA that signed the server's certificate. */
   caCert: string;
+  /** R2: 32 characters; with the jurisdiction it makes the endpoint. */
+  r2Account: string;
+  r2Jurisdiction: Jurisdiction;
+  /** R2: comma-separated, for a token that may not list buckets. */
+  r2Buckets: string;
+  /** R2: at least one row, so there is always one to fill in. */
+  r2Public: PublicAddress[];
   // Transient secrets — sent to the backend, never part of saved params.
   password: string;
   // A password or API key that came in on an imported URL (M34). It is kept
@@ -259,6 +270,10 @@ const INITIAL: FormState = {
   s3Region: "",
   pathStyle: true,
   caCert: "",
+  r2Account: "",
+  r2Jurisdiction: "default",
+  r2Buckets: "",
+  r2Public: [{ bucket: "", address: "" }],
   password: "",
   importedSecret: "",
   useSsh: false,
@@ -399,6 +414,17 @@ function formStateFromConnection(c: SavedConnection): FormState {
       datacenter: p.localDatacenter ?? "",
       user: p.user ?? "",
       tls: p.tlsMode,
+    };
+  }
+  // R2: the secret is NOT prefilled; a blank field keeps the stored one.
+  if (p.engine === "r2") {
+    return {
+      ...base,
+      accessKey: p.accessKey,
+      r2Account: p.accountId,
+      r2Jurisdiction: p.jurisdiction,
+      r2Buckets: (p.buckets ?? []).join(", "),
+      r2Public: p.publicAddresses?.length ? p.publicAddresses : INITIAL.r2Public,
     };
   }
   const sshFields = p.ssh
@@ -638,6 +664,10 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
     s3Region,
     pathStyle,
     caCert,
+    r2Account,
+    r2Jurisdiction,
+    r2Buckets,
+    r2Public,
     password,
     importedSecret,
     useSsh,
@@ -772,6 +802,11 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
   // MinIO: Protocol, Host, Port, Region, the key pair and how buckets are
   // addressed. The SSH tunnel tab is shared.
   const isMinio = engine === "minio";
+  // Cloudflare R2: its own form. The endpoint is built from the account ID and
+  // the jurisdiction, so there is no host or port, and no tunnel.
+  const isR2 = engine === "r2";
+  const setPublic = (i: number, patch: Partial<PublicAddress>) =>
+    field({ r2Public: r2Public.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
 
   const pickEngine = (next: Engine) => dispatch({ type: "engine", engine: next });
 
@@ -888,6 +923,29 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
           ...(datacenter.trim() ? { localDatacenter: datacenter.trim() } : {}),
           ...(user.trim() ? { user: user.trim() } : {}),
           tlsMode: tls,
+        },
+      };
+    }
+    // R2: the secret access key travels via `secrets()`, never in params.
+    if (engine === "r2") {
+      if (!isR2Account(r2Account)) {
+        return { error: "Account ID is 32 letters and digits, from the R2 overview page" };
+      }
+      if (!accessKey.trim()) return { error: "Access key ID is required" };
+      const buckets = r2Buckets.split(/[\s,]+/).filter(Boolean);
+      const rows = r2Public.map((p) => ({ bucket: p.bucket.trim(), address: bareHost(p.address) }));
+      if (rows.some((p) => !p.bucket !== !p.address)) {
+        return { error: "A public address needs both the bucket and the address" };
+      }
+      const publicAddresses = rows.filter((p) => p.bucket);
+      return {
+        params: {
+          engine: "r2",
+          accountId: r2Account,
+          jurisdiction: r2Jurisdiction,
+          accessKey: accessKey.trim(),
+          ...(buckets.length ? { buckets } : {}),
+          ...(publicAddresses.length ? { publicAddresses } : {}),
         },
       };
     }
@@ -1255,7 +1313,7 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
           ) : null}
         </div>
 
-        {!isFileBased && !isDynamo && !isMongo && !isCassandra ? (
+        {!isFileBased && !isDynamo && !isMongo && !isCassandra && !isR2 ? (
           <div
             className="modal-tabs"
             role="tablist"
@@ -1601,6 +1659,143 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
                 placeholder="••••••••"
               />
             </label>
+          </div>
+        ) : isR2 ? (
+          <div className="form-grid">
+            <div className="span-2 form-note">
+              <Icon name="inventory_2" size={14} />
+              <span>
+                Cloudflare R2 speaks the S3 API. You need the <strong>account ID</strong> and an{" "}
+                <strong>R2 API token</strong>, made in Cloudflare under R2 → Manage API tokens. The
+                token page shows an access key ID and a secret once.
+              </span>
+            </div>
+            <label className="span-2">
+              Account ID
+              <input
+                value={r2Account}
+                onChange={(e) => {
+                  const { accountId, jurisdiction } = readR2Account(e.target.value);
+                  field({
+                    r2Account: accountId,
+                    ...(jurisdiction ? { r2Jurisdiction: jurisdiction } : {}),
+                  });
+                }}
+                placeholder="32 characters, from the R2 overview page"
+                spellCheck={false}
+              />
+            </label>
+            <label>
+              Access key ID
+              <input
+                value={accessKey}
+                onChange={(e) => field({ accessKey: e.target.value })}
+                placeholder="from the API token"
+                spellCheck={false}
+                autoComplete="off"
+              />
+            </label>
+            {/* Sent transiently and kept in the OS keychain on Save. In edit mode
+                it stays empty, which keeps the stored one. */}
+            <label>
+              Secret access key
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => field({ password: e.target.value })}
+                placeholder="••••••••••••••••"
+                autoComplete="off"
+              />
+            </label>
+            <div className="form-field span-2">
+              <span className="form-field-label lbl-row" id={protocolLabelId}>
+                Jurisdiction
+                <InfoHint text="Buckets made in a jurisdiction are reached at their own endpoint and are not visible from the default one. Choose the one your buckets were created in." />
+              </span>
+              <div className="seg proto-seg" role="radiogroup" aria-labelledby={protocolLabelId}>
+                {JURISDICTIONS.map((j) => (
+                  <button
+                    key={j.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={r2Jurisdiction === j.id}
+                    className={"seg-btn" + (r2Jurisdiction === j.id ? " active" : "")}
+                    onClick={() => field({ r2Jurisdiction: j.id })}
+                  >
+                    {j.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="span-2">
+              Endpoint
+              <input
+                className="mono"
+                readOnly
+                value={r2Endpoint(r2Account, r2Jurisdiction)}
+                spellCheck={false}
+              />
+            </label>
+            <label className="span-2">
+              <span className="lbl-row">
+                Bucket names <span className="opt-tag">optional</span>
+                <InfoHint text="Only for a token limited to some buckets: it may not list them, so name them here, separated by commas. Leave empty to list every bucket." />
+              </span>
+              <input
+                value={r2Buckets}
+                onChange={(e) => field({ r2Buckets: e.target.value })}
+                placeholder="byteshop-uploads"
+                spellCheck={false}
+              />
+            </label>
+            <div className="form-field span-2">
+              <span className="form-field-label lbl-row">
+                Public address <span className="opt-tag">optional</span>
+                <InfoHint text="If a bucket has a custom domain or an r2.dev address, enter it so ByteTable can show it and build public links. It is set per bucket in Cloudflare; this is only a note for ByteTable." />
+              </span>
+              {r2Public.map((p, i) => (
+                <div key={i} className="r2-public">
+                  <input
+                    value={p.bucket}
+                    onChange={(e) => setPublic(i, { bucket: e.target.value })}
+                    placeholder="bucket"
+                    aria-label="Bucket with a public address"
+                    spellCheck={false}
+                  />
+                  <input
+                    value={p.address}
+                    onChange={(e) => setPublic(i, { address: e.target.value })}
+                    placeholder="cdn.example.com"
+                    aria-label="Its public address"
+                    spellCheck={false}
+                  />
+                  {i === r2Public.length - 1 ? (
+                    <IconBtn
+                      icon="add"
+                      size={16}
+                      title="Add another public address"
+                      onClick={() =>
+                        field({ r2Public: [...r2Public, { bucket: "", address: "" }] })
+                      }
+                    />
+                  ) : (
+                    <IconBtn
+                      icon="close"
+                      size={16}
+                      title="Remove this address"
+                      onClick={() => field({ r2Public: r2Public.filter((_, j) => j !== i) })}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="span-2 form-note">
+              <Icon name="lock" size={14} />
+              <span>
+                The secret is kept in your system keychain. A read-only token turns upload and
+                delete off.
+              </span>
+            </div>
           </div>
         ) : isFileBased ? (
           <div className="form-grid">

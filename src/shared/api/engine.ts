@@ -547,6 +547,7 @@ export const OBJECT_CAPS: Record<Engine, DbObjectKind[]> = {
   // Consul: no SQL objects.
   consul: [],
   minio: [],
+  r2: [],
 };
 
 /** Objects of one kind in a schema (the `list_objects` command). */

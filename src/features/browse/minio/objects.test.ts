@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   bucketProblem,
   capBlocks,
+  classLabel,
+  classMark,
   csvRows,
   deleteWord,
   dirOf,
@@ -14,6 +16,7 @@ import {
   levelsOf,
   parseGb,
   partCount,
+  publicUrl,
   splitMatch,
   treemap,
 } from "./objects";
@@ -145,4 +148,19 @@ it("capBlocks keeps the largest and folds the rest", () => {
   const { shown, rest } = capBlocks(blocks, 4);
   expect(shown.map((b) => b.size)).toEqual([9, 8, 7]);
   expect(rest).toHaveLength(7);
+});
+
+describe("what only some stores have", () => {
+  it("marks every class but the ordinary one, and invents no name", () => {
+    expect(classMark("STANDARD")).toBeNull();
+    expect(classMark("STANDARD_IA")).toBe("IA");
+    expect(classLabel("STANDARD_IA")).toBe("minio.class.standardIa");
+    expect(classLabel("SOMETHING_ELSE")).toBeNull();
+  });
+
+  it("builds a public address a browser can open", () => {
+    expect(publicUrl("cdn.example.com", "a b/c#1.jpg")).toBe(
+      "https://cdn.example.com/a%20b/c%231.jpg",
+    );
+  });
 });

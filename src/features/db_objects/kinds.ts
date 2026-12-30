@@ -55,6 +55,7 @@ export const ENGINE_OBJECTS: Record<Engine, ObjectClass[]> = {
   consul: [],
   // MinIO: buckets and objects, browsed by the MinIO workspace itself.
   minio: [],
+  r2: [],
 };
 
 /** The non-table object classes for an engine, in display order (the bottom
@@ -87,6 +88,7 @@ export const ENGINE_DIALECT: Record<Engine, string> = {
   typesense: "Typesense",
   consul: "Consul",
   minio: "MinIO",
+  r2: "Cloudflare R2",
 };
 
 /** Engine-aware `CREATE …` template for a new object (design Prompt 4). Opens

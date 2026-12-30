@@ -38,6 +38,7 @@ const ENGINE_META = {
   typesense: { label: "Typesense", short: "Ts" },
   consul: { label: "Consul", short: "Cl" },
   minio: { label: "MinIO", short: "Mi" },
+  r2: { label: "Cloudflare R2", short: "R2" },
   // Not an engine: the M35 data-file workspace.
   csv: { label: "Data file", short: "Cv" },
 } as const satisfies Record<BadgeEngine, { label: string; short: string }>;

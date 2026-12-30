@@ -27,6 +27,8 @@ const LANGUAGE: Record<Engine, Language | null> = {
   consul: "consul",
   redis: "redis",
   minio: "minio",
+  // The same object browser and the same console.
+  r2: "minio",
 };
 
 /** SQL stands in for an engine without a language: nothing opens the assistant

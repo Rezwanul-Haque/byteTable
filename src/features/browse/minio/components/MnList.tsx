@@ -12,7 +12,7 @@ import type { Bucket, S3Object } from "../api";
 import { ago, useMn } from "../context";
 import type { FolderCount } from "../hooks/useCounts";
 import type { FolderView } from "../hooks/useFolder";
-import { dirOf, fmtBytes, KIND_LABEL, kindOf, leaf } from "../objects";
+import { classLabel, classMark, dirOf, fmtBytes, KIND_LABEL, kindOf, leaf } from "../objects";
 import { MnKindIcon } from "./MnBits";
 import type { Ask } from "./MnDialogs";
 
@@ -170,6 +170,8 @@ export function MnList({
     }
     const o = row.object;
     const name = leaf(o.key);
+    const mark = classMark(o.storageClass);
+    const label = classLabel(o.storageClass);
     return {
       className: (sel === o.key ? " sel" : "") + (o.deleted ? " gone" : ""),
       body: (
@@ -201,6 +203,7 @@ export function MnList({
           </span>
           <span role="cell" className="mn-c dim">
             {o.deleted ? t("minio.list.deleted") : t(KIND_LABEL[kindOf(o.key)])}
+            {mark && !o.deleted ? <em title={label ? t(label) : o.storageClass}>{mark}</em> : null}
             {o.versions > 1 && !o.deleted ? (
               <em title={t("minio.list.versions", { count: o.versions })}>{o.versions}</em>
             ) : null}

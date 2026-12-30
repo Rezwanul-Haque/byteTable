@@ -50,6 +50,7 @@ export const ENGINE_META: Record<BadgeEngine, EngineMeta> = {
   // Consul: the HashiCorp Consul pink (prototype ui.jsx ENGINE_META).
   consul: { label: "Consul", short: "Cl", color: "#dc477d" },
   minio: { label: "MinIO", short: "Mi", color: "#c72c48" },
+  r2: { label: "Cloudflare R2", short: "R2", color: "#f6821f" },
   // Data file (M35): not a database engine — the violet badge a CSV/TSV
   // workspace wears in the rail, title bar and sidebar (prototype ui.jsx
   // ENGINE_META.csv), distinct from Cassandra's cyan and Redis's vermilion.

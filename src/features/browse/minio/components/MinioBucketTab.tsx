@@ -1,6 +1,7 @@
 // Bucket settings: one card per setting, each reading and writing the real one.
 // A card whose setting this key may not read says so in place.
 
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useState } from "react";
 
 import { appErrorMessage } from "../../../../shared/api/error";
@@ -24,18 +25,27 @@ import {
   type Bucket,
   type BucketSettings,
   type LifecycleRule,
+  type NewRule,
   type RuleKind,
 } from "../api";
-import { ago, useMn, when } from "../context";
+import { ago, placeName, useMn, when } from "../context";
 import { useBucketStat } from "../hooks/useCounts";
-import { fmtBytes, GB, parseGb } from "../objects";
+import { classLabel, fmtBytes, GB, parseGb } from "../objects";
 import { MnBucketIcon, MnMsg, MnPairs, MnSeg } from "./MnBits";
 import { MnAccess, MnBucketDanger } from "./MnBucketDialogs";
 
 type T = ReturnType<typeof useT>;
 
+function className(t: T, storageClass: string): string {
+  const label = classLabel(storageClass);
+  return label ? t(label) : storageClass;
+}
+
 function ruleText(t: T, r: LifecycleRule): string {
   const parts = [
+    r.moveTo && r.moveDays
+      ? t("minio.rule.move", { name: className(t, r.moveTo), count: r.moveDays })
+      : null,
     r.expireDays ? t("minio.rule.expire", { count: r.expireDays }) : null,
     r.noncurrentDays ? t("minio.rule.noncurrent", { count: r.noncurrentDays }) : null,
     r.abortDays ? t("minio.rule.abort", { count: r.abortDays }) : null,
@@ -52,11 +62,14 @@ function RuleForm({
 }: {
   bucket: Bucket;
   onCancel: () => void;
-  onAdd: (rule: { kind: RuleKind; days: number; prefix: string }) => Promise<void>;
+  onAdd: (rule: NewRule) => Promise<void>;
 }) {
   const t = useT();
-  const { handleId, isMinio } = useMn();
-  const [kind, setKind] = useState<RuleKind>("objects");
+  const { handleId, store } = useMn();
+  // A move is a choice per class, so its value names the class.
+  const [choice, setChoice] = useState<RuleKind | `class:${string}`>("objects");
+  const target = choice.startsWith("class:") ? choice.slice(6) : null;
+  const kind = target === null ? (choice as RuleKind) : "class";
   const [daysText, setDays] = useState("30");
   const [prefix, setPrefix] = useState("");
   const [counted, setCounted] = useState<{ of: string; n: number } | null>(null);
@@ -81,22 +94,25 @@ function RuleForm({
       void minioStop(runId);
     };
   }, [warns, handleId, bucket.name, start, days, of]);
-  const options: { value: RuleKind; label: string }[] = [
+  const options: { value: typeof choice; label: string }[] = [
     { value: "objects", label: t("minio.rule.kindObjects") },
+    ...store.classes.slice(1).map((c) => ({
+      value: `class:${c}` as const,
+      label: t("minio.rule.kindClass", { name: className(t, c) }),
+    })),
     ...(bucket.versioning === "off"
       ? []
       : [{ value: "versions" as const, label: t("minio.rule.kindVersions") }]),
-    // MinIO has no such rule: it clears them by itself.
-    ...(isMinio ? [] : [{ value: "uploads" as const, label: t("minio.rule.kindUploads") }]),
+    ...(store.abortRule ? [{ value: "uploads" as const, label: t("minio.rule.kindUploads") }] : []),
   ];
   return (
     <div className="mn-ruleform">
       <div className="mn-rf-kind">
         <span>{t("minio.rule.what")}</span>
         <Select
-          value={kind}
+          value={choice}
           options={options}
-          onChange={setKind}
+          onChange={setChoice}
           mono={false}
           aria-label={t("minio.rule.what")}
         />
@@ -129,7 +145,12 @@ function RuleForm({
         disabled={days < 1 || busy}
         onClick={() => {
           setBusy(true);
-          void onAdd({ kind, days, prefix: start }).finally(() => setBusy(false));
+          void onAdd({
+            kind,
+            days,
+            prefix: start,
+            ...(target ? { class: target } : {}),
+          }).finally(() => setBusy(false));
         }}
       >
         {t("minio.rule.addIt")}
@@ -139,7 +160,7 @@ function RuleForm({
           {older === null ? t("minio.counting") : t("minio.rule.older", { count: older })}
         </MnMsg>
       ) : null}
-      {isMinio ? <MnMsg>{t("minio.rule.minioUploads")}</MnMsg> : null}
+      {store.abortRule ? null : <MnMsg>{t("minio.rule.minioUploads")}</MnMsg>}
     </div>
   );
 }
@@ -155,7 +176,16 @@ export function MinioBucketTab({
 }) {
   const t = useT();
   const toast = useToast();
-  const { handleId, buckets, blocked: blockedIn, failed, touch, revOf, reloadBuckets } = useMn();
+  const {
+    handleId,
+    store,
+    buckets,
+    blocked: blockedIn,
+    failed,
+    touch,
+    revOf,
+    reloadBuckets,
+  } = useMn();
   const bucket = buckets.find((b) => b.name === name);
   const blocked = blockedIn(name);
   const rev = revOf(name);
@@ -210,7 +240,7 @@ export function MinioBucketTab({
   };
 
   const flags = settings?.flags ?? bucket;
-  const { access, listable, versioning, lock } = flags;
+  const { access, listable, versioning, lock, place, publicAddress } = flags;
   const uploads = stat?.uploads ?? [];
   const uploadBytes = uploads.reduce((a, u) => a + u.size, 0);
   const total = stat ? stat.size + stat.hidden + uploadBytes : 0;
@@ -223,14 +253,21 @@ export function MinioBucketTab({
   const policy = settings?.policy.value ?? null;
 
   return (
-    <div className="cs-pane mn" data-screen-label={"MinIO bucket settings"}>
+    <div className="cs-pane mn" data-screen-label={store.name + " bucket settings"}>
       <div className="mn-set">
         <header className="mn-set-h">
           <MnBucketIcon access={access} size={22} />
           <div>
             <h2>{name}</h2>
-            {bucket.created ? (
-              <span>{t("minio.set.created", { date: fmtDate(bucket.created) })}</span>
+            {bucket.created || place ? (
+              <span>
+                {[
+                  ...(bucket.created
+                    ? [t("minio.set.created", { date: fmtDate(bucket.created) })]
+                    : []),
+                  ...(place ? [t("minio.place.in", { place: placeName(t, place) })] : []),
+                ].join(" · ")}
+              </span>
             ) : null}
           </div>
           <div style={{ flex: 1 }} />
@@ -250,121 +287,176 @@ export function MinioBucketTab({
             <b>{stat ? fmtBytes(stat.size) : "…"}</b>
             <span>{t("minio.stat.current")}</span>
           </div>
-          <div>
-            <b>{stat ? fmtBytes(stat.hidden) : "…"}</b>
-            <span>{t("minio.stat.earlier")}</span>
-          </div>
+          {store.versioning ? (
+            <div>
+              <b>{stat ? fmtBytes(stat.hidden) : "…"}</b>
+              <span>{t("minio.stat.earlier")}</span>
+            </div>
+          ) : null}
           <div className={uploads.length ? "warn" : ""}>
             <b>{stat ? fmtBytes(uploadBytes) : "…"}</b>
             <span>{t("minio.stat.uploads")}</span>
           </div>
         </div>
 
-        <section className="mn-card">
-          <div className="mn-card-h">
-            <div>
-              <h3>{t("minio.acc.title")}</h3>
-              <p>
-                {t(`minio.acc.${access}`)}
-                {listable ? " " + t("minio.acc.listable") : ""}
-              </p>
+        {store.access === "external" ? (
+          <section className="mn-card">
+            <div className="mn-card-h">
+              <div>
+                <h3>{t("minio.acc.title")}</h3>
+                <p>{t(publicAddress ? "objstore.r2.accPublic" : "objstore.r2.accPrivate")}</p>
+              </div>
+              {store.dashboard ? (
+                <Btn
+                  small
+                  variant="tonal"
+                  icon="open_in_new"
+                  onClick={() =>
+                    void openUrl(store.dashboard + encodeURIComponent(name) + "/settings").catch(
+                      () => toast(t("objstore.r2.openFailed"), "err"),
+                    )
+                  }
+                >
+                  {t("objstore.r2.open")}
+                </Btn>
+              ) : null}
             </div>
-            <MnSeg
-              label={t("minio.acc.title")}
-              value={access}
-              options={[
-                {
-                  value: "private",
-                  label: t("minio.acc.privateBtn"),
-                  disabled: off || access === "unknown",
-                },
-                {
-                  value: "public-read",
-                  label: t("minio.acc.publicBtn"),
-                  disabled: off || access === "unknown",
-                },
-                ...(access === "public-write"
-                  ? [{ value: "public-write" as const, label: t("minio.access.public-write") }]
-                  : []),
-                ...(access === "custom"
-                  ? [{ value: "custom" as const, label: t("minio.acc.customBtn") }]
-                  : []),
-              ]}
-              onPick={() => setAsk("access")}
-            />
-          </div>
-          {policy ? (
-            <details className="mn-policy">
-              <summary>
-                {t(access === "custom" ? "minio.acc.ownPolicy" : "minio.acc.policy")}
-              </summary>
-              {/* `highlightJSON` escapes the text before it adds its spans. */}
-              <pre tabIndex={0} dangerouslySetInnerHTML={{ __html: highlightJSON(policy) }} />
-            </details>
-          ) : null}
-          {settings?.policy.error ? <MnMsg icon="lock">{settings.policy.error}</MnMsg> : null}
-        </section>
+            {publicAddress ? (
+              <div className="mn-rule">
+                <Icon name="public" size={15} />
+                <span>
+                  <code>https://{publicAddress}</code>
+                </span>
+                <em>
+                  {t(
+                    publicAddress.endsWith(".r2.dev")
+                      ? "objstore.r2.devAddress"
+                      : "objstore.r2.customDomain",
+                  )}
+                </em>
+              </div>
+            ) : null}
+            <p className="mn-card-note">{t("objstore.r2.accNote")}</p>
+          </section>
+        ) : (
+          <section className="mn-card">
+            <div className="mn-card-h">
+              <div>
+                <h3>{t("minio.acc.title")}</h3>
+                <p>
+                  {t(`minio.acc.${access}`)}
+                  {listable ? " " + t("minio.acc.listable") : ""}
+                </p>
+              </div>
+              <MnSeg
+                label={t("minio.acc.title")}
+                value={access}
+                options={[
+                  {
+                    value: "private",
+                    label: t("minio.acc.privateBtn"),
+                    disabled: off || access === "unknown",
+                  },
+                  {
+                    value: "public-read",
+                    label: t("minio.acc.publicBtn"),
+                    disabled: off || access === "unknown",
+                  },
+                  ...(access === "public-write"
+                    ? [{ value: "public-write" as const, label: t("minio.access.public-write") }]
+                    : []),
+                  ...(access === "custom"
+                    ? [{ value: "custom" as const, label: t("minio.acc.customBtn") }]
+                    : []),
+                ]}
+                onPick={() => setAsk("access")}
+              />
+            </div>
+            {policy ? (
+              <details className="mn-policy">
+                <summary>
+                  {t(access === "custom" ? "minio.acc.ownPolicy" : "minio.acc.policy")}
+                </summary>
+                {/* `highlightJSON` escapes the text before it adds its spans. */}
+                <pre tabIndex={0} dangerouslySetInnerHTML={{ __html: highlightJSON(policy) }} />
+              </details>
+            ) : null}
+            {settings?.policy.error ? <MnMsg icon="lock">{settings.policy.error}</MnMsg> : null}
+          </section>
+        )}
 
-        <section className="mn-card">
-          <div className="mn-card-h">
-            <div>
-              <h3>{t("minio.earlier")}</h3>
-              <p>{t(`minio.vers.${versioning}`)}</p>
+        {store.versioning ? (
+          <section className="mn-card">
+            <div className="mn-card-h">
+              <div>
+                <h3>{t("minio.earlier")}</h3>
+                <p>{t(`minio.vers.${versioning}`)}</p>
+              </div>
+              <MnSeg
+                label={t("minio.earlier")}
+                value={versioning}
+                options={[
+                  versioning === "off"
+                    ? { value: "off" as const, label: t("minio.vers.offBtn") }
+                    : {
+                        value: "paused" as const,
+                        label: t("minio.vers.pausedBtn"),
+                        disabled: off || !!lock || versioning === "unknown",
+                      },
+                  {
+                    value: "on" as const,
+                    label: t("minio.vers.onBtn"),
+                    disabled: off || versioning === "unknown",
+                  },
+                ]}
+                onPick={(v) =>
+                  void save(
+                    () => minioSetVersioning(handleId, name, v === "on"),
+                    t(v === "on" ? "minio.vers.nowOn" : "minio.vers.nowPaused", { bucket: name }),
+                  )
+                }
+              />
             </div>
-            <MnSeg
-              label={t("minio.earlier")}
-              value={versioning}
-              options={[
-                versioning === "off"
-                  ? { value: "off" as const, label: t("minio.vers.offBtn") }
-                  : {
-                      value: "paused" as const,
-                      label: t("minio.vers.pausedBtn"),
-                      disabled: off || !!lock || versioning === "unknown",
-                    },
-                {
-                  value: "on" as const,
-                  label: t("minio.vers.onBtn"),
-                  disabled: off || versioning === "unknown",
-                },
-              ]}
-              onPick={(v) =>
-                void save(
-                  () => minioSetVersioning(handleId, name, v === "on"),
-                  t(v === "on" ? "minio.vers.nowOn" : "minio.vers.nowPaused", { bucket: name }),
-                )
-              }
-            />
-          </div>
-          <p className="mn-card-note">
-            {t(
-              lock
-                ? "minio.vers.noteLock"
-                : versioning === "off"
-                  ? "minio.vers.noteOff"
-                  : "minio.vers.noteOn",
-            )}
-          </p>
-          {lock ? (
-            <div className="mn-lockrow">
-              <Icon name="lock" size={15} />
-              <span>
-                <b>
-                  {lock.days
-                    ? t("minio.lock.rule", { mode: lock.mode, count: lock.days })
-                    : t("minio.lock.noRule")}
-                </b>{" "}
-                {t(lock.days ? "minio.lock.body" : "minio.lock.noRuleBody")}
-              </span>
+            <p className="mn-card-note">
+              {t(
+                lock
+                  ? "minio.vers.noteLock"
+                  : versioning === "off"
+                    ? "minio.vers.noteOff"
+                    : "minio.vers.noteOn",
+              )}
+            </p>
+            {lock ? (
+              <div className="mn-lockrow">
+                <Icon name="lock" size={15} />
+                <span>
+                  <b>
+                    {lock.days
+                      ? t("minio.lock.rule", { mode: lock.mode, count: lock.days })
+                      : t("minio.lock.noRule")}
+                  </b>{" "}
+                  {t(lock.days ? "minio.lock.body" : "minio.lock.noRuleBody")}
+                </span>
+              </div>
+            ) : null}
+          </section>
+        ) : (
+          <section className="mn-card">
+            <div className="mn-card-h">
+              <div>
+                <h3>{t("minio.earlier")}</h3>
+                <p>{t("minio.vers.never", { name: store.name })}</p>
+              </div>
+              <span className="mn-na">{t("minio.notAvailable")}</span>
             </div>
-          ) : null}
-        </section>
+          </section>
+        )}
 
         <section className="mn-card">
           <div className="mn-card-h">
             <div>
               <h3>{t("minio.rule.title")}</h3>
-              <p>{t("minio.rule.body")}</p>
+              <p>{t(store.classes.length > 1 ? "minio.rule.bodyMoves" : "minio.rule.body")}</p>
             </div>
             {!adding && !settings?.rules.error ? (
               <Btn
@@ -416,7 +508,7 @@ export function MinioBucketTab({
           ) : null}
         </section>
 
-        {settings?.quota.kind === "known" ? (
+        {store.quota && settings?.quota.kind === "known" ? (
           <section className="mn-card">
             <div className="mn-card-h">
               <div>
@@ -547,34 +639,38 @@ export function MinioBucketTab({
           </section>
         ) : null}
 
-        <section className="mn-card">
-          <div className="mn-card-h">
-            <div>
-              <h3>{t("minio.btags.title")}</h3>
-              <p>{t("minio.btags.body")}</p>
+        {store.bucketTags ? (
+          <section className="mn-card">
+            <div className="mn-card-h">
+              <div>
+                <h3>{t("minio.btags.title")}</h3>
+                <p>{t("minio.btags.body")}</p>
+              </div>
             </div>
-          </div>
-          {settings?.tags.error ? (
-            <MnMsg icon="lock">{settings.tags.error}</MnMsg>
-          ) : (
-            <MnPairs
-              chips
-              pairs={settings?.tags.value ?? {}}
-              disabled={blocked ?? (settings ? null : "")}
-              namePlaceholder={t("minio.tags.tag")}
-              nameLabel={t("minio.tags.nameLabel")}
-              valueLabel={t("minio.tags.valueLabel")}
-              addLabel={t("minio.tags.add")}
-              onChange={(next) => save(() => minioSetBucketTags(handleId, name, next))}
-            />
-          )}
-        </section>
+            {settings?.tags.error ? (
+              <MnMsg icon="lock">{settings.tags.error}</MnMsg>
+            ) : (
+              <MnPairs
+                chips
+                pairs={settings?.tags.value ?? {}}
+                disabled={blocked ?? (settings ? null : "")}
+                namePlaceholder={t("minio.tags.tag")}
+                nameLabel={t("minio.tags.nameLabel")}
+                valueLabel={t("minio.tags.valueLabel")}
+                addLabel={t("minio.tags.add")}
+                onChange={(next) => save(() => minioSetBucketTags(handleId, name, next))}
+              />
+            )}
+          </section>
+        ) : null}
 
         <section className="mn-card danger">
           <div className="mn-card-h">
             <div>
               <h3>{t("minio.danger.empty")}</h3>
-              <p>{t("minio.danger.emptyWhat")}</p>
+              <p>
+                {t(store.versioning ? "minio.danger.emptyWhat" : "minio.danger.emptyWhatPlain")}
+              </p>
             </div>
             <button
               type="button"

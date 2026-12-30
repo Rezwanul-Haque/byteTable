@@ -6032,7 +6032,6 @@ export const zhHans: StringTable = {
   "minio.side.noMatch": "没有与“{q}”匹配的存储桶",
   "minio.side.none": "还没有存储桶",
   "minio.side.publicSwitch": "{bucket} 为公开",
-  "minio.side.also": "其他",
   "minio.status.public": "{n} 个公开",
   "minio.status.transfers": "{count, plural, one {# 个传输} other {# 个传输}}",
   "minio.palette.bucket": "存储桶",
@@ -6434,7 +6433,6 @@ export const zhHans: StringTable = {
   // Transfers
   "minio.x.title": "传输",
   "minio.x.toolTitle": "上传和下载（⌘⇧J）",
-  "minio.x.idle": "空闲",
   "minio.x.running": "{count, plural, one {# 个进行中} other {# 个进行中}}",
   "minio.x.allDone": "全部完成",
   "minio.x.clear": "清除已完成",

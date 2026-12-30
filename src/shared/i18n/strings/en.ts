@@ -6381,7 +6381,6 @@ export const en = {
   "minio.side.noMatch": "No bucket matches “{q}”",
   "minio.side.none": "No buckets yet",
   "minio.side.publicSwitch": "{bucket} is public",
-  "minio.side.also": "Also",
   "minio.status.public": "{n} public",
   "minio.status.transfers": "{count, plural, one {# transfer} other {# transfers}}",
   "minio.palette.bucket": "Bucket",
@@ -6811,7 +6810,6 @@ export const en = {
   // Transfers
   "minio.x.title": "Transfers",
   "minio.x.toolTitle": "Uploads and downloads (⌘⇧J)",
-  "minio.x.idle": "idle",
   "minio.x.running": "{count, plural, one {# running} other {# running}}",
   "minio.x.allDone": "all finished",
   "minio.x.clear": "Clear finished",

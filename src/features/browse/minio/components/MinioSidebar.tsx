@@ -1,4 +1,5 @@
-// The MinIO sidebar: the bucket list, then Storage use and Transfers.
+// The MinIO sidebar: Storage use, Transfers and sync beside the search, then
+// the bucket list.
 
 import { useState } from "react";
 
@@ -89,7 +90,6 @@ export function MinioSidebar({
         />
       </div>
 
-      {/* `sync` beside the search, on its own, as in every other sidebar. */}
       <div className="mn-side-search">
         <div className="sidebar-search">
           <Icon name="search" size={15} style={{ color: "var(--text-faint)" }} />
@@ -101,6 +101,22 @@ export function MinioSidebar({
             spellCheck={false}
           />
         </div>
+        <IconBtn
+          icon="donut_small"
+          title={t("minio.usage.title")}
+          active={activeKind === "usage"}
+          onClick={onOpenUsage}
+        />
+        <span className="mn-side-xfer">
+          <IconBtn
+            icon="swap_vert"
+            title={
+              t("minio.x.title") + (running ? ", " + t("minio.x.running", { count: running }) : "")
+            }
+            onClick={onOpenTransfers}
+          />
+          {running ? <span aria-hidden="true">{running}</span> : null}
+        </span>
         <IconBtn
           icon="sync"
           title={t("minio.side.refresh")}
@@ -178,26 +194,6 @@ export function MinioSidebar({
         ) : null}
       </div>
 
-      <div className="sidebar-section-label ckv-also">
-        <span>{t("minio.side.also")}</span>
-      </div>
-      <div className="cs-side-nav">
-        <button
-          type="button"
-          className={"cs-nav-btn" + (activeKind === "usage" ? " active" : "")}
-          onClick={onOpenUsage}
-        >
-          <Icon name="donut_small" size={14} />
-          <span>{t("minio.usage.title")}</span>
-        </button>
-        <button type="button" className="cs-nav-btn" onClick={onOpenTransfers}>
-          <Icon name="swap_vert" size={14} />
-          <span>{t("minio.x.title")}</span>
-          <span className={"cs-nav-meta" + (running ? " bad" : "")}>
-            {running || t("minio.x.idle")}
-          </span>
-        </button>
-      </div>
       <div className="sidebar-footer">
         <Btn
           icon="terminal"

@@ -428,11 +428,33 @@ export function DataFileDataTab({
     onAddRow();
   };
 
-  // ⌘I adds a row and ⌘S saves, matching the browse grid's editing shortcuts.
-  // Both only while this tab is on screen.
+  // ⌘I adds a row, Escape cancels the newest one and ⌘S saves, matching the
+  // browse grid's editing shortcuts. All only while this tab is on screen.
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        // Escape belongs to whatever is layered above the grid first: a text
+        // field, the row drawer, a menu or a modal. Repeated presses peel off
+        // staged rows one at a time; edits to the file's own rows are left to
+        // Discard. Only on page one, where the staged rows are visible.
+        const el = e.target as HTMLElement | null;
+        if (
+          e.defaultPrevented ||
+          el?.tagName === "INPUT" ||
+          el?.tagName === "TEXTAREA" ||
+          el?.isContentEditable === true ||
+          document.querySelector('[aria-modal="true"]')
+        ) {
+          return;
+        }
+        const newest = edits.added.at(-1);
+        if (!newest || saving || offset !== 0 || inspectValues !== null) return;
+        e.preventDefault();
+        onToggleDeleted([-newest.key]); // a staged row is dropped, not marked
+        toast(t("grid.stagedDiscarded"));
+        return;
+      }
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
       const key = e.key.toLowerCase();
       if (key === "i") {
@@ -446,7 +468,17 @@ export function DataFileDataTab({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, pending, onSave, onAddRow, saving]);
+  }, [
+    active,
+    pending,
+    onSave,
+    onAddRow,
+    saving,
+    edits.added,
+    offset,
+    inspectValues,
+    onToggleDeleted,
+  ]);
   const clearFilters = () => {
     setRawRows(null);
     onPatch({

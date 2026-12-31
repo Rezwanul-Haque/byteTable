@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useSettingsStore } from "../../settings/state";
 import { useWorkspacesStore } from "../../workspaces/state";
+import { durableId } from "../../workspaces/types";
 import { aiSettingsOf, assistantDescribe, type Described } from "../api";
 import type { AiConn } from "../logic";
 
@@ -38,7 +39,10 @@ const active = (st: WorkspacesState) =>
  */
 export function useAssistant(given: AiConn | null) {
   // The active workspace's saved connection, as primitives (stable selectors).
-  const activeId = useWorkspacesStore((st) => active(st)?.saved.id ?? null);
+  const activeId = useWorkspacesStore((st) => {
+    const ws = active(st);
+    return ws ? durableId(ws) : null;
+  });
   const activeEnv = useWorkspacesStore((st) => active(st)?.saved.env ?? "");
   const activeName = useWorkspacesStore((st) => active(st)?.saved.name ?? "");
   const conn = useMemo<AiConn | null>(

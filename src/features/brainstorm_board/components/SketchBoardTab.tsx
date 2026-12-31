@@ -7,8 +7,9 @@
 // itself on mount; it remembers its view per tab (viewState), which is what
 // the SQL workspace — which unmounts inactive tabs — already relies on.
 
-import type { Workspace } from "../../workspaces/types";
+import { durableId, type Workspace } from "../../workspaces/types";
 import { boardDialectFor } from "../dialect";
+import type { BoardDoc } from "../model";
 import { BrainstormBoard } from "./BrainstormBoard";
 
 export function SketchBoardTab({
@@ -17,6 +18,8 @@ export function SketchBoardTab({
   scope,
   isActive,
   onNameChange,
+  boardName = scope || workspace.name,
+  startWith,
 }: {
   workspace: Workspace;
   tabId: string;
@@ -24,18 +27,22 @@ export function SketchBoardTab({
   scope: string;
   isActive: boolean;
   onNameChange: (name: string) => void;
+  boardName?: string;
+  /** What a board never opened before starts as (default: blank). */
+  startWith?: () => BoardDoc;
 }) {
   if (!isActive) return null;
   return (
     <BrainstormBoard
       tabId={tabId}
       schemaName={scope}
-      connectionId={workspace.saved.id}
+      connectionId={durableId(workspace)}
       connectionName={workspace.saved.name}
       handleId={workspace.handleId}
       isActive
       sketchOnly
-      boardName={scope || workspace.name}
+      boardName={boardName}
+      startWith={startWith}
       dialect={boardDialectFor(workspace.saved.engine)}
       onNameChange={onNameChange}
     />

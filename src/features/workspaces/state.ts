@@ -185,9 +185,9 @@ interface WorkspacesFeatureState {
    * was loaded for it. The caller closes the OLD handle after this returns —
    * the store never awaits IPC.
    *
-   * Also resets the workspace's tabs, because every tab is a view of the old
-   * file: hidden columns, row filters and the focused profile card all name
-   * columns that may not exist in the new one.
+   * `ui` is kept: the only tabs it holds for a data file are notebooks, which
+   * may have unsaved work and run on whichever handle is current. The views of
+   * the file itself live in the data_file slice, which resets them.
    */
   replaceWorkspaceFile: (id: string, connection: WorkspaceConnection, file: DataFileRef) => void;
   /** Clear a sub-workspace's `temp` flag so it survives its parent closing. */
@@ -724,7 +724,7 @@ export const useWorkspacesStore = create<WorkspacesFeatureState>((set, get) => (
   replaceWorkspaceFile: (id, connection, file) =>
     set((state) => ({
       workspaces: state.workspaces.map((ws) =>
-        ws.id === id ? { ...ws, ...connection, name: file.name, file, ui: {} } : ws,
+        ws.id === id ? { ...ws, ...connection, name: file.name, file } : ws,
       ),
     })),
 

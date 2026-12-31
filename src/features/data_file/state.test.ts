@@ -115,3 +115,14 @@ describe("discard and commit", () => {
     expect(batch().added.map((r) => r.key)).toEqual([2]);
   });
 });
+
+describe("placeSql", () => {
+  it("shows the SQL tab with the text, without asking for a run", () => {
+    useDataFileStore.getState().reset(WS);
+    useDataFileStore.getState().placeSql(WS, "SELECT 1");
+    const view = useDataFileStore.getState().byWorkspace[WS]!;
+    expect(view.activeId).toBe("sql");
+    expect(view.sqlText).toBe("SELECT 1");
+    expect(view.seedSql).toBeNull();
+  });
+});

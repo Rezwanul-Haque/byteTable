@@ -39,6 +39,7 @@ export function NbQuery({
   onStop,
   onConfirm,
   onOpenSql,
+  readOnlyNote,
 }: {
   cell: QueryCell;
   /** Its number among the queries: 1, 2, 3… */
@@ -59,6 +60,8 @@ export function NbQuery({
   onConfirm: () => void;
   /** Open the cell in a SQL tab. Absent on a NoSQL connection, which has none. */
   onOpenSql?: () => void;
+  /** Why a write is refused, when it is not the workspace's read-only mode. */
+  readOnlyNote?: string;
 }) {
   const t = useT();
   const r = cell.result;
@@ -96,7 +99,7 @@ export function NbQuery({
   if (c) {
     if (c.scan && keys) confirmLine = t(c.prod ? "notebook.keys.lineProd" : "notebook.keys.line");
     else if (c.scan) confirmLine = t(c.prod ? "notebook.scan.lineProd" : "notebook.scan.line");
-    else if (c.readOnly) confirmLine = t("notebook.confirm.readOnly");
+    else if (c.readOnly) confirmLine = readOnlyNote ?? t("notebook.confirm.readOnly");
     else if (c.counting) confirmLine = t("notebook.confirm.counting");
     else if (c.error) confirmLine = c.error;
     else if (c.rows == null) confirmLine = t("notebook.confirm.noCount", { verb: c.verb });

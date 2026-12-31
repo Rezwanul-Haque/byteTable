@@ -27,6 +27,7 @@ import { useWorkspacesStore } from "../../workspaces/state";
 import type { EditorSchema } from "../../workspaces/sqlCompletion";
 import type { Tab, Workspace } from "../../workspaces/types";
 import { isDataFileWorkspace } from "../../workspaces/types";
+import { useDataFileStore } from "../../data_file/state";
 import { baseName, checkDisk, keepMine, reloadFromDisk, saveNotebook } from "../files";
 import {
   blank,
@@ -62,7 +63,12 @@ export function NotebookTab({ workspace, tab }: { workspace: Workspace; tab: Not
   const patchCell = useNotebooksStore((s) => s.patchCell);
   // Finds the tab in whichever workspace hosts it — SQL or NoSQL alike.
   const setTabTitle = useWorkspacesStore((s) => s.setNotebookTabTitle);
-  const openSqlTabWith = useWorkspacesStore((s) => s.openSqlTabWith);
+  const openSqlTab = useWorkspacesStore((s) => s.openSqlTabWith);
+  // A data file's one SQL tab lives in its own store, not the SQL shell's.
+  const placeFileSql = useDataFileStore((s) => s.placeSql);
+  const isFile = isDataFileWorkspace(workspace);
+  const openSqlTabWith = (sql: string) =>
+    isFile ? placeFileSql(workspace.id, sql) : openSqlTab(sql);
   // The language this workspace's cells run in: SQL, or CQL / PartiQL.
   const lang = cellLangFor(workspace.info.engine) ?? "sql";
   const isSql = lang === "sql";
@@ -99,10 +105,11 @@ export function NotebookTab({ workspace, tab }: { workspace: Workspace; tab: Not
   const ctx: RunContext = {
     handleId: workspace.handleId,
     schema: tab.schema,
-    readOnly: workspace.readOnly,
+    // A write would land in the file's scratch copy and never reach the file.
+    readOnly: workspace.readOnly || isFile,
     prod: normalizeEnv(workspace.saved.env) === "production",
     // No change history on a NoSQL connection, nor a data file's scratch db.
-    connectionId: isDataFileWorkspace(workspace) || !isSql ? null : workspace.saved.id,
+    connectionId: isFile || !isSql ? null : workspace.saved.id,
     lang,
     partiqlKeys,
   };
@@ -542,6 +549,7 @@ export function NotebookTab({ workspace, tab }: { workspace: Workspace; tab: Not
                         onRunInsert={() => insertBelow(c.id)}
                         onStop={() => stopCell(tab.id, c.id)}
                         onConfirm={() => void confirmWrite(tab.id, c.id, ctx)}
+                        readOnlyNote={isFile ? t("dfile.readOnlyError") : undefined}
                         onOpenSql={isSql ? () => openSqlTabWith(c.sql) : undefined}
                       />
                     )}

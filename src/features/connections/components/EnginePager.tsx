@@ -17,7 +17,7 @@ import { useT } from "../../../shared/i18n/useT";
 import { engineLabel } from "../../../shared/ui/engineMeta";
 import { EngineMark } from "../../../shared/ui/EngineMark";
 import { Icon } from "../../../shared/ui/Icon";
-import type { Engine } from "../../../shared/types";
+import type { BadgeEngine } from "../../../shared/types";
 import { ENGINE_FAMILY, familiesOn, pageOf, pagesOf } from "../enginePages";
 import "./EnginePager.css";
 
@@ -31,13 +31,16 @@ export function EnginePager({
   engine,
   onPick,
 }: {
-  engines: readonly { engine: Engine; label: string }[];
-  engine: Engine;
-  onPick: (engine: Engine) => void;
+  /** `csv` is not a connection but a file to open: its tile is an action. */
+  engines: readonly { engine: BadgeEngine; label: string }[];
+  engine: BadgeEngine;
+  onPick: (engine: BadgeEngine) => void;
 }) {
   const t = useT();
   const track = useRef<HTMLDivElement | null>(null);
   const label = useMemo(() => new Map(engines.map((e) => [e.engine, e.label])), [engines]);
+  const nameOf = (e: BadgeEngine) =>
+    e === "csv" ? "CSV · " + t("dfile.openDataFile") : engineLabel(e);
   // The form's own order, split into pages.
   const pages = useMemo(() => pagesOf(engines.map((e) => e.engine)), [engines]);
   const home = pageOf(pages, engine);
@@ -174,13 +177,14 @@ export function EnginePager({
               <button
                 key={e}
                 type="button"
-                aria-pressed={engine === e}
+                aria-pressed={e === "csv" ? undefined : engine === e}
+                aria-haspopup={e === "csv" ? "dialog" : undefined}
                 className={"engine-choice" + (engine === e ? " active" : "")}
                 // Tiles on a page that isn't showing are skipped by Tab.
                 tabIndex={i === page ? 0 : -1}
                 // A tile has room for one short word; the full name is here.
-                title={engineLabel(e)}
-                aria-label={engineLabel(e)}
+                title={nameOf(e)}
+                aria-label={nameOf(e)}
                 onClick={() => onPick(e)}
               >
                 {/* The largest the mark is used anywhere — this is where the

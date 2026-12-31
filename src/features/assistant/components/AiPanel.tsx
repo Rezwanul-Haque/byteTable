@@ -151,6 +151,8 @@ interface AiPanelProps {
   /** A second place an answer can go, offered beside the first when it
    *  `applies` — MongoDB's "Build in Aggregation tab" for an aggregate. */
   altAction?: AiAltAction;
+  /** Leave out "suggest an index" (a data file has none to create). */
+  noIndexes?: boolean;
 }
 
 export interface AiAltAction {
@@ -178,6 +180,7 @@ export function AiPanel({
   useLabel,
   usedLabel,
   altAction,
+  noIndexes = false,
 }: AiPanelProps) {
   const t = useT();
   const toast = useToast();
@@ -316,7 +319,9 @@ export function AiPanel({
   // What this workspace speaks: SQL keeps the prototype's surfaces; the other
   // languages get the same drawer in their own words.
   const lang = languageOf(engine);
-  const actions = ACTIONS.filter((a) => actionsFor(lang).includes(a.id));
+  const actions = ACTIONS.filter(
+    (a) => actionsFor(lang).includes(a.id) && !(noIndexes && a.id === "index"),
+  );
   const noun: "tables" | "collections" | "keys" | "folders" =
     lang === "mongo" || lang === "typesense" || lang === "elasticsearch"
       ? "collections"

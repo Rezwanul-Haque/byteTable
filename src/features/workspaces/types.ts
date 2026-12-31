@@ -644,6 +644,20 @@ export function isDataFileWorkspace(
   return workspace.file !== undefined;
 }
 
+/** What the {@link durableId} of a file that is on no disk path starts with. */
+export const UNSAVED_FILE_ID = "file-open:";
+
+/**
+ * What per-connection state (a board, recent notebooks, the assistant's switch)
+ * is keyed by: the saved connection's id. A data file has no saved connection
+ * — its registry id is empty, so every file would share one key — and goes by
+ * its path instead; pasted text and samples only by the open workspace.
+ */
+export function durableId(ws: Pick<Workspace, "id" | "saved" | "file">): string {
+  if (!isDataFileWorkspace(ws)) return ws.saved.id;
+  return ws.file.path ? "file:" + ws.file.path : UNSAVED_FILE_ID + ws.id;
+}
+
 /**
  * What to badge a workspace as. A data-file workspace shows `csv` rather than
  * the SQLite database its rows happen to be loaded into — the user opened a

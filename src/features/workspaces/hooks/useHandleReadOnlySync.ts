@@ -31,6 +31,7 @@ import { useT } from "../../../shared/i18n/useT";
 import { useToast } from "../../../shared/ui/toastContext";
 import { connectionSetReadOnly } from "../../connections/api";
 import { useWorkspacesStore } from "../state";
+import { isDataFileWorkspace } from "../types";
 
 export function useHandleReadOnlySync(): void {
   const workspaces = useWorkspacesStore((state) => state.workspaces);
@@ -40,7 +41,9 @@ export function useHandleReadOnlySync(): void {
   const t = useT();
 
   const handleId = active?.handleId ?? null;
-  const readOnly = active?.readOnly ?? false;
+  // A data file's handle is always read-only: it holds a scratch copy, where a
+  // write (from a notebook cell, say) would succeed and never reach the file.
+  const readOnly = active !== null && (active.readOnly || isDataFileWorkspace(active));
 
   // What the backend was last told, per handle. Skipping a no-op push keeps
   // workspace switching free of IPC when two workspaces agree — which is the

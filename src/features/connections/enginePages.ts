@@ -3,7 +3,7 @@
 // height however many engines ByteTable supports. Each engine's kind of store
 // (ENGINE_FAMILY, which the compiler asks for) names what a page holds.
 
-import type { Engine } from "../../shared/types";
+import type { BadgeEngine } from "../../shared/types";
 
 /** Kinds of store, in the order a page's label lists them. */
 export const ENGINE_FAMILIES = [
@@ -17,7 +17,7 @@ export const ENGINE_FAMILIES = [
 export type EngineFamily = (typeof ENGINE_FAMILIES)[number];
 
 /** Each engine's kind of store, for the page label. */
-export const ENGINE_FAMILY: Record<Engine, EngineFamily> = {
+export const ENGINE_FAMILY: Record<BadgeEngine, EngineFamily> = {
   postgres: "relational",
   mysql: "relational",
   mssql: "relational",
@@ -33,6 +33,7 @@ export const ENGINE_FAMILY: Record<Engine, EngineFamily> = {
   minio: "files",
   s3: "files",
   r2: "files",
+  csv: "files",
 };
 
 /** Tiles on one page: two rows of five. */

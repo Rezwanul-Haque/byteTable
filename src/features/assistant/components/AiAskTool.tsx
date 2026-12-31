@@ -4,7 +4,7 @@
 
 import { useT } from "../../../shared/i18n/useT";
 import { Icon } from "../../../shared/ui/Icon";
-import type { Workspace } from "../../workspaces/types";
+import { durableId, type Workspace } from "../../workspaces/types";
 import { useAssistant } from "../hooks/useAssistant";
 import { openAiSettings } from "../openSettings";
 import { hostKey, useAssistantStore } from "../state";
@@ -14,7 +14,7 @@ export function AiAskTool({ workspace, className }: { workspace: Workspace; clas
   const t = useT();
   const key = hostKey(workspace.id);
   const { state } = useAssistant({
-    id: workspace.saved.id,
+    id: durableId(workspace),
     env: workspace.saved.env,
     name: workspace.saved.name,
   });

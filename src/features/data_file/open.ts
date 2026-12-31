@@ -13,9 +13,10 @@ import { useT } from "../../shared/i18n/useT";
 import { useToast } from "../../shared/ui/toastContext";
 import type { SavedConnection } from "../connections/api";
 import { useWorkspacesStore } from "../workspaces/state";
-import type { DataFileRef, WorkspaceConnection } from "../workspaces/types";
+import { durableId, type DataFileRef, type WorkspaceConnection } from "../workspaces/types";
 import { adhocSchema, analyze, parse, tableName } from "./core";
 import type { EditBatch } from "./csvWrite";
+import { carryIdentity, idAt, sweepUnsavedFiles } from "./identity";
 import { saveDataFile } from "./save";
 import { closeScratchDatabase, loadDataFile } from "./sqlSession";
 import { useDataFileStore } from "./state";
@@ -74,6 +75,7 @@ export function useOpenDataFile(): (file: DataFileRef) => Promise<string | null>
     async (file) => {
       try {
         openFileWorkspace(await connectFile(file), file);
+        sweepUnsavedFiles();
         return file.name;
       } catch (error) {
         toast(appErrorMessage(error, t("dfile.openFail", { name: file.name })), "err");
@@ -186,6 +188,8 @@ export function useSaveDataFile(): (
 
       try {
         const connection = await connectFile(saved);
+        const ws = useWorkspacesStore.getState().workspaces.find((w) => w.id === workspaceId);
+        if (ws) carryIdentity(durableId(ws), idAt(ws, target.path));
         replaceWorkspaceFile(workspaceId, connection, saved);
         if (previousHandleId !== connection.handleId) closeScratchDatabase(previousHandleId);
       } catch (error) {

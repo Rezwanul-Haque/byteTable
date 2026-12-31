@@ -27,7 +27,8 @@ interface DataFileSidebarProps {
   workspaceName: string;
   workspaceColor: string;
   doc: DataFileDoc;
-  activeKind: DataFileTabKind;
+  /** Null while a notebook is on screen. */
+  activeKind: DataFileTabKind | null;
   hidden: Set<string>;
   onOpen: (kind: DataFileTabKind) => void;
   onToggleColumn: (name: string) => void;
@@ -118,6 +119,12 @@ export function DataFileSidebar({
             onClick={() => onOpen(v.kind)}
           />
         ))}
+        <IconBtn
+          icon={DATA_FILE_TABS.board.icon}
+          title={t("ws.sb.brainstormBoard")}
+          active={activeKind === "board"}
+          onClick={() => onOpen("board")}
+        />
         <IconBtn icon="folder_open" title={t("dfile.openAnother")} onClick={onReopen} />
       </div>
 

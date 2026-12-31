@@ -141,6 +141,18 @@
   color: var(--text-faint);
 }
 
+/* Over the SQL tab and notebooks while edits are staged. */
+.csvv-stale {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--warn);
+  flex: none;
+}
+
 /* ---------- data tab toolbar ---------- */
 .csvv-search {
   display: flex;

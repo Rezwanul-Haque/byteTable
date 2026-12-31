@@ -30,6 +30,9 @@ interface DataFileSqlTabProps {
   seedSql?: string | null;
   /** Clear the seed once it has been loaded, so it applies exactly once. */
   onSeedConsumed?: () => void;
+  /** The editor's text, owned by the workspace; null is the starter query. */
+  text: string | null;
+  onText: (sql: string) => void;
 }
 
 export function DataFileSqlTab({
@@ -38,12 +41,14 @@ export function DataFileSqlTab({
   active,
   seedSql,
   onSeedConsumed,
+  text: ownText,
+  onText: setSql,
 }: DataFileSqlTabProps) {
   const t = useT();
   const samples = sampleQueries(doc.schema, doc.analysis.cols);
   const starter = samples[0]!.sql;
 
-  const [sql, setSql] = useState(starter);
+  const sql = ownText ?? starter;
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -71,11 +76,10 @@ export function DataFileSqlTab({
     [handleId, t],
   );
 
-  // Run the starter query once, on mount. The workspace keys this tab by the
-  // scratch database's handle, so re-opening on another file remounts it —
-  // which is also what resets the buffer, without a state-clearing effect.
+  // Run the starter query once, on mount — but not text that is already there:
+  // the user's, or an answer the assistant placed, waits for Run.
   useEffect(() => {
-    run(starter);
+    if (ownText === null && !seedSql) run(starter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -1261,6 +1261,9 @@ export const en = {
   "dfile.tabProfile": "Column profile",
   "dfile.tabQuality": "Data quality",
   "dfile.tabSql": "SQL",
+  "dfile.tabBoard": "Brainstorm board",
+  "dfile.staleNote":
+    "Queries read the file as last saved. Your unsaved changes are not included yet.",
   "dfile.viewQuerySql": "Query with SQL",
   "dfile.clean": "clean",
   "dfile.saved": "Saved “{name}”",

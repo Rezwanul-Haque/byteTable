@@ -72,8 +72,14 @@ function reviveDoc(raw: unknown, schema: string): BoardDoc | null {
 }
 
 /** The stored board for one (connection, schema), else a blank one.
- *  `defaultName` names a board that has none (default: the schema). */
-export function loadBoard(connectionId: string, schema: string, defaultName = schema): BoardDoc {
+ *  `defaultName` names a board that has none (default: the schema), and
+ *  `initial` is what a never-opened board starts as, when not blank. */
+export function loadBoard(
+  connectionId: string,
+  schema: string,
+  defaultName = schema,
+  initial: () => BoardDoc = () => emptyBoard(defaultName),
+): BoardDoc {
   try {
     const raw = localStorage.getItem(boardKey(connectionId, schema));
     if (raw) {
@@ -83,7 +89,7 @@ export function loadBoard(connectionId: string, schema: string, defaultName = sc
   } catch {
     // Unavailable (private mode) or unparseable storage: start blank.
   }
-  return emptyBoard(defaultName);
+  return initial();
 }
 
 /** Persist the board. Returns false when storage refused it (quota, private

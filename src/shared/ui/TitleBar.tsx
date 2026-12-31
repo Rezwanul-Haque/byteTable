@@ -23,7 +23,7 @@ import { useSettingsStore } from "../../features/settings/state";
 import { selectShowConnect, useWorkspacesStore } from "../../features/workspaces/state";
 import { recordsChanges } from "../../features/change_history/recording";
 import { PRIV_SOURCES } from "../../features/privileges/api";
-import { isDataFileWorkspace, workspaceBadge } from "../../features/workspaces/types";
+import { durableId, isDataFileWorkspace, workspaceBadge } from "../../features/workspaces/types";
 import { connectionDetail } from "../../features/connections/api";
 import { normalizeEnv } from "../types";
 import { EngineMark } from "./EngineMark";
@@ -96,7 +96,7 @@ export function TitleBar({ ctx }: { ctx: TitleBarCtx }) {
 
   // This workspace's recent notebooks (M47 B5), re-read when the list changes
   // and checked against the disk so a moved file reads as greyed out.
-  const recentConn = ws?.saved.id ?? null;
+  const recentConn = ws ? durableId(ws) : null;
   const [recent, setRecent] = useState<{
     conn: string;
     list: MenuCtx["recentNotebooks"];
@@ -127,7 +127,7 @@ export function TitleBar({ ctx }: { ctx: TitleBarCtx }) {
     };
   }, [recentConn]);
   const isSqlShell = ws?.kind === "sql" && !isFile;
-  const canHostNotebooks = isSqlShell || (ws !== null && !isFile && hostsNotebooks(ws));
+  const canHostNotebooks = ws !== null && hostsNotebooks(ws);
   const menuCtx: MenuCtx = {
     hasWs: ws !== null,
     isSql: isSqlShell,

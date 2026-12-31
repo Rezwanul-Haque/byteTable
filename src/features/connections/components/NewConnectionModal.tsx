@@ -28,7 +28,7 @@ import { useEffect, useId, useReducer, useRef, useState, type KeyboardEvent } fr
 import { isAppErrorPayload } from "../../../shared/api/error";
 import { expandTilde, tildify, useHomeDir } from "../../../shared/homeDir";
 import { useT } from "../../../shared/i18n/useT";
-import type { Engine, Env } from "../../../shared/types";
+import type { BadgeEngine, Engine, Env } from "../../../shared/types";
 import { Btn } from "../../../shared/ui/Btn";
 import { Icon } from "../../../shared/ui/Icon";
 import { IconBtn } from "../../../shared/ui/IconBtn";
@@ -56,10 +56,12 @@ import type { ImportedConnection } from "../urlImport";
 import { ImportUrlSheet } from "./ImportUrlSheet";
 import "./NewConnectionModal.css";
 import { EnginePager } from "./EnginePager";
+import { OpenDataFileSheet } from "../../data_file/components/OpenDataFileSheet";
+import { useOpenDataFile } from "../../data_file/open";
 
 // The engines the picker offers, in the order it shows them, with their tile
 // labels. The picker splits this list into pages of ten (`enginePages.ts`).
-const ENGINES: { engine: Engine; label: string }[] = [
+const ENGINES: { engine: BadgeEngine; label: string }[] = [
   { engine: "sqlite", label: "SQLite" },
   { engine: "mysql", label: "MySQL" },
   { engine: "postgres", label: "PostgreSQL" },
@@ -75,7 +77,10 @@ const ENGINES: { engine: Engine; label: string }[] = [
   { engine: "s3", label: "Amazon S3" },
   { engine: "r2", label: "R2" },
   { engine: "elasticsearch", label: "Elasticsearch" },
+  { engine: "csv", label: "CSV" },
 ];
+/** A saved connection can change engine, but not become a file. */
+const EDIT_ENGINES = ENGINES.filter((e) => e.engine !== "csv");
 
 /** AWS regions offered in the DynamoDB and S3 forms. */
 const AWS_REGIONS = [
@@ -878,7 +883,14 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
   const setPublic = (i: number, patch: Partial<PublicAddress>) =>
     field({ r2Public: r2Public.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
 
-  const pickEngine = (next: Engine) => dispatch({ type: "engine", engine: next });
+  // A CSV has nothing to fill in here: its tile opens the data-file sheet over
+  // the form, and cancelling that comes back to the form as it was.
+  const [dataFileOpen, setDataFileOpen] = useState(false);
+  const openDataFile = useOpenDataFile();
+  const pickEngine = (next: BadgeEngine) => {
+    if (next === "csv") setDataFileOpen(true);
+    else dispatch({ type: "engine", engine: next });
+  };
 
   /**
    * Build the SSH config for the params (no secrets — those travel separately),
@@ -1378,7 +1390,11 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
         <div className="ee-block">
           {/* Two rows of tiles, in pages: the form keeps its height however
               many engines there are. */}
-          <EnginePager engines={ENGINES} engine={engine} onPick={pickEngine} />
+          <EnginePager
+            engines={edit ? EDIT_ENGINES : ENGINES}
+            engine={engine}
+            onPick={pickEngine}
+          />
         </div>
 
         <div className="ee-block">
@@ -2854,6 +2870,19 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
           closes the import dialog first). A sibling, not a child, so it is not
           inside the connect panel's scroll container. */}
       {impOpen ? <ImportUrlSheet onClose={() => setImpOpen(false)} onApply={applyImport} /> : null}
+      {dataFileOpen ? (
+        <OpenDataFileSheet
+          onClose={() => setDataFileOpen(false)}
+          onOpen={(picked) => {
+            setDataFileOpen(false);
+            void openDataFile(picked).then((opened) => {
+              if (!opened) return; // already toasted; the form is still here
+              toast(t("shell.fileOpen.openedEditable", { name: opened }), "ok");
+              onClose();
+            });
+          }}
+        />
+      ) : null}
     </>
   );
 }

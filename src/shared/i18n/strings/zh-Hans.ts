@@ -1211,6 +1211,8 @@ export const zhHans: StringTable = {
   "dfile.tabProfile": "列分析",
   "dfile.tabQuality": "数据质量",
   "dfile.tabSql": "SQL",
+  "dfile.tabBoard": "头脑风暴画板",
+  "dfile.staleNote": "查询读取的是上次保存的文件，尚未包含未保存的更改。",
   "dfile.viewQuerySql": "用 SQL 查询",
   "dfile.clean": "正常",
   "dfile.saved": "已保存“{name}”",

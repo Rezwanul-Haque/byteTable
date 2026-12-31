@@ -26,13 +26,23 @@ import { useT } from "../../../shared/i18n/useT";
 import type { StringKey } from "../../../shared/i18n";
 import { ResourceMeter } from "../../app_metrics/components/ResourceMeter";
 import { useWorkspacesStore } from "../../workspaces/state";
-import type { DataFileRef, Workspace } from "../../workspaces/types";
+import { useHostedTabs } from "../../workspaces/hooks/useHostedTabs";
+import { durableId, type DataFileRef, type Workspace } from "../../workspaces/types";
+import { AiAskTool } from "../../assistant/components/AiAskTool";
+import { AiStatusChip } from "../../assistant/components/AiStatusChip";
+import { useAssistantStore } from "../../assistant/state";
+import { SketchBoardTab } from "../../brainstorm_board/components/SketchBoardTab";
+import { guardWorkspaceClose } from "../../notebooks/state";
+import { fileBoard } from "../board";
 import { delimLabel, fmtBytes } from "../core";
 import { isEmptyBatch } from "../csvWrite";
 import { useDataFileDoc } from "../doc";
+import { BOARD_SCOPE } from "../identity";
 import { pickCopyPath } from "../save";
+import { sampleQueries } from "../sqlSession";
 import { useReplaceDataFile, useSaveDataFile, type SaveTarget } from "../open";
 import { DATA_FILE_TABS, initialViewState, useDataFileStore, type DataFileTabKind } from "../state";
+import { DataFileAiHost } from "./DataFileAiHost";
 import { DataFileDataTab } from "./DataFileDataTab";
 import { DataFileIssuesTab } from "./DataFileIssuesTab";
 import { DataFileProfileTab } from "./DataFileProfileTab";
@@ -68,6 +78,7 @@ export function DataFileWorkspace({
   const t = useT();
 
   const view = useDataFileStore((s) => s.byWorkspace[workspace.id]);
+  const activeId = useDataFileStore((s) => s.byWorkspace[workspace.id]?.activeId ?? "data");
   const patch = useDataFileStore((s) => s.patch);
   const openTab = useDataFileStore((s) => s.openTab);
   const closeTabAction = useDataFileStore((s) => s.closeTab);
@@ -83,9 +94,7 @@ export function DataFileWorkspace({
 
   const {
     tabs,
-    activeId,
     mode,
-    hidden,
     focusCol,
     rowFilter,
     filter,
@@ -94,25 +103,46 @@ export function DataFileWorkspace({
     sort,
     pendingSort,
     seedSql,
+    sqlText,
     edits,
   } = view ?? initialViewState();
-  const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
+  const hidden = useDataFileStore((s) => s.byWorkspace[workspace.id]?.hidden);
+  const hiddenSet = useMemo(() => new Set(hidden ?? []), [hidden]);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const doc = useDataFileDoc(file);
 
   const closeTab = (kind: string) => closeTabAction(workspace.id, kind as DataFileTabKind);
+  // Notebooks, hosted in the workspace's `ui.tabs` and shown after the views.
+  const hosted = useHostedTabs({
+    workspace,
+    schema: "main",
+    activeId,
+    setActiveId: (id) => patch(workspace.id, { activeId: id }),
+    onClosed: () => {
+      const own = useDataFileStore.getState().byWorkspace[workspace.id]?.tabs ?? [];
+      patch(workspace.id, { activeId: own[own.length - 1]?.id ?? "data" });
+    },
+  });
+  const isView = (id: string) => tabs.some((tb) => tb.id === id);
   const tabMenu = useTabMenu({
-    ids: tabs.map((t) => t.id),
-    close: (ids) => ids.forEach(closeTab),
-    // The Data tab is the workspace; the strip can never be emptied to nothing.
-    canClose: () => tabs.length > 1,
+    ids: [...tabs.map((tb) => tb.id), ...hosted.tabs.map((tb) => tb.id)],
+    close: (ids) => {
+      ids.filter(isView).forEach(closeTab);
+      const notebooks = ids.filter((id) => !isView(id));
+      if (notebooks.length) hosted.close(notebooks);
+    },
+    // The Data tab is the workspace; the views can never be emptied to nothing.
+    canClose: (id) => !isView(id) || tabs.length > 1,
   });
 
   const reopen = (next: DataFileRef) => {
     setSheetOpen(false);
     void replaceFile(workspace.id, workspace.handleId, next).then((name) => {
-      if (name) toast(t("ws.sql.opened", { name }), "ok");
+      if (!name) return;
+      // Another file: the assistant must not carry on about the last one.
+      useAssistantStore.getState().newSession(workspace.id);
+      toast(t("ws.sql.opened", { name }), "ok");
     });
   };
 
@@ -151,7 +181,10 @@ export function DataFileWorkspace({
   const [confirm, setConfirm] = useState<null | { verb: StringKey; run: () => void }>(null);
   const guard = (verb: StringKey, run: () => void) => (dirty ? setConfirm({ verb, run }) : run());
 
-  const activeTab = tabs.find((tb) => tb.id === activeId) ?? tabs[0]!;
+  // Null while a notebook is the tab on screen.
+  const activeTab = hosted.isActive ? null : (tabs.find((tb) => tb.id === activeId) ?? tabs[0]!);
+  // The scratch copy the queries read is the file as last saved.
+  const stale = dirty && (hosted.isActive || activeTab?.kind === "sql");
 
   return (
     <div className="workspace" data-screen-label={"Data file workspace: " + doc.name}>
@@ -159,13 +192,27 @@ export function DataFileWorkspace({
         workspaceName={workspace.name}
         workspaceColor={workspace.color}
         doc={doc}
-        activeKind={activeTab.kind}
+        activeKind={activeTab?.kind ?? null}
         hidden={hiddenSet}
         onOpen={(kind) => openTab(workspace.id, kind)}
         onToggleColumn={(name) => toggleColumn(workspace.id, name)}
         onFocusColumn={(name) => focusColumnAction(workspace.id, name)}
-        onReopen={() => guard("dfile.verbReopen", () => setSheetOpen(true))}
-        onCloseWorkspace={() => guard("dfile.verbCloseWs", () => closeWorkspace(workspace.id))}
+        onReopen={() =>
+          guard("dfile.verbReopen", () => {
+            discardEdits(workspace.id);
+            setSheetOpen(true);
+          })
+        }
+        onCloseWorkspace={() =>
+          guard("dfile.verbCloseWs", () =>
+            // The edits go only once the close goes ahead: an unsaved notebook
+            // asks next, and cancelling there must leave them staged.
+            guardWorkspaceClose(workspace.id, () => {
+              discardEdits(workspace.id);
+              closeWorkspace(workspace.id);
+            }),
+          )
+        }
       />
       <SidebarResizer />
 
@@ -206,8 +253,41 @@ export function DataFileWorkspace({
                 ) : null}
               </div>
             ))}
+            {hosted.tabs.map((nb) => (
+              <div
+                key={nb.id}
+                className={"tab" + (nb.id === activeId ? " active" : "")}
+                onClick={() => patch(workspace.id, { activeId: nb.id })}
+                onMouseDown={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    hosted.close(nb.id);
+                  }
+                }}
+                onContextMenu={(e) => tabMenu.onContextMenu(e, nb.id)}
+                title={hosted.labelOf(nb)}
+              >
+                <Icon
+                  name={hosted.iconOf(nb)}
+                  size={14}
+                  style={{ color: nb.id === activeId ? "var(--accent)" : "var(--text-faint)" }}
+                />
+                <span className="tab-title">{hosted.labelOf(nb)}</span>
+                <button
+                  type="button"
+                  className="tab-close"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    hosted.close(nb.id);
+                  }}
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </div>
+            ))}
           </div>
           <div className="tabbar-tools">
+            <AiAskTool workspace={workspace} className="tabbar-tool" />
             <button
               type="button"
               className="tabbar-tool"
@@ -217,11 +297,32 @@ export function DataFileWorkspace({
               <Icon name="code" size={15} />
               <span>SQL</span>
             </button>
+            <button
+              type="button"
+              className="tabbar-tool tabbar-tool-icon"
+              title={t("notebook.newTitle")}
+              aria-label={t("notebook.newTitle")}
+              onClick={hosted.newNotebook}
+            >
+              <Icon name="menu_book" size={14} />
+            </button>
           </div>
           {tabMenu.element}
+          {hosted.modal}
         </div>
 
+        {stale ? (
+          <div className="csvv-stale" role="status">
+            <Icon name="info" size={13} /> {t("dfile.staleNote")}
+          </div>
+        ) : null}
         <div className="tab-content">
+          <DataFileAiHost
+            workspace={workspace}
+            sql={sqlText ?? sampleQueries(doc.schema, doc.analysis.cols)[0]!.sql}
+            onSqlTab={activeTab?.kind === "sql"}
+          />
+          {hosted.content}
           {/* Every open tab stays mounted so its own state (search text, page,
               query buffer) survives a switch — `display: contents` keeps the
               inactive ones out of the layout entirely. */}
@@ -268,10 +369,22 @@ export function DataFileWorkspace({
                   }
                   onFocusColumn={(name) => focusColumnAction(workspace.id, name)}
                 />
+              ) : tb.kind === "board" ? (
+                <SketchBoardTab
+                  // Its board is loaded once, so another file needs another one.
+                  key={durableId(workspace)}
+                  workspace={workspace}
+                  tabId={workspace.id + ":board"}
+                  scope={BOARD_SCOPE}
+                  boardName={doc.table}
+                  isActive={tb.id === activeId}
+                  onNameChange={() => {}}
+                  startWith={() => fileBoard(doc.schema)}
+                />
               ) : (
                 // Keyed by the handle: re-opening the workspace on another
-                // file loads a new scratch database, and the tab's buffer and
-                // result belong to the old one.
+                // file loads a new scratch database, and the result on screen
+                // belongs to the old one.
                 <DataFileSqlTab
                   key={workspace.handleId}
                   doc={doc}
@@ -279,6 +392,8 @@ export function DataFileWorkspace({
                   active={tb.id === activeId}
                   seedSql={seedSql}
                   onSeedConsumed={() => consumeSeedSql(workspace.id)}
+                  text={sqlText}
+                  onText={(sql) => patch(workspace.id, { sqlText: sql })}
                 />
               )}
             </div>
@@ -319,6 +434,9 @@ export function DataFileWorkspace({
           {t("dfile.parsedIn", { size: fmtBytes(doc.size), ms: doc.parsed.ms })}
         </span>
         <span className="status-dim">{t("dfile.localFile")}</span>
+        <AiStatusChip
+          conn={{ id: durableId(workspace), env: workspace.saved.env, name: workspace.saved.name }}
+        />
         <ResourceMeter />
         <BuiltByCredit className="status-dim" />
       </div>
@@ -342,7 +460,6 @@ export function DataFileWorkspace({
               onClick={() => {
                 const run = confirm.run;
                 setConfirm(null);
-                discardEdits(workspace.id);
                 run();
               }}
             >

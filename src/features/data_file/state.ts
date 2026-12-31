@@ -14,8 +14,8 @@ import type { SortSpec } from "../../shared/api/engine";
 import type { TabFilterState } from "../workspaces/types";
 import { emptyBatch, type EditBatch } from "./csvWrite";
 
-/** The four views, each of which opens at most one tab. */
-export type DataFileTabKind = "data" | "profile" | "issues" | "sql";
+/** The views, each of which opens at most one tab. */
+export type DataFileTabKind = "data" | "profile" | "issues" | "sql" | "board";
 
 /** One open tab. Deduplicated by kind, so the id is the kind. */
 export interface DataFileTab {
@@ -31,6 +31,7 @@ export const DATA_FILE_TABS: Record<DataFileTabKind, { icon: string; title: Stri
   profile: { icon: "insights", title: "dfile.tabProfile" },
   issues: { icon: "rule", title: "dfile.tabQuality" },
   sql: { icon: "code", title: "dfile.tabSql" },
+  board: { icon: "draw", title: "dfile.tabBoard" },
 };
 
 /** The Data tab's row filter: a named subset of row indexes to show. */
@@ -45,7 +46,8 @@ export type DataFileMode = "data" | "structure";
 
 export interface DataFileViewState {
   tabs: DataFileTab[];
-  activeId: DataFileTabKind;
+  /** One of `tabs`, or a hosted notebook's id (those live in `ui.tabs`). */
+  activeId: string;
   /** The Data tab's Data | Structure switch, as on an engine's table tab. */
   mode: DataFileMode;
   /** Columns hidden from the Data grid (still profiled — that is the point). */
@@ -73,6 +75,8 @@ export interface DataFileViewState {
 
   /** A query the SQL tab should load next (the panel's "open in SQL tab"). */
   seedSql: string | null;
+  /** The SQL tab's text; null until it is first changed (the starter query). */
+  sqlText: string | null;
 
   // --- staged editing ----------------------------------------------------
   /**
@@ -100,6 +104,7 @@ export function initialViewState(): DataFileViewState {
     sort: null,
     pendingSort: null,
     seedSql: null,
+    sqlText: null,
     edits: emptyBatch(),
     nextRowKey: 1,
   };
@@ -120,6 +125,8 @@ interface Store {
   showRows: (workspaceId: string, filter: RowFilter | null) => void;
   /** Open the SQL tab loaded with `sql` — the filter panel's "open in SQL". */
   openSqlWith: (workspaceId: string, sql: string) => void;
+  /** Put `sql` in the SQL tab and show it, without running it. */
+  placeSql: (workspaceId: string, sql: string) => void;
   /** Clear the pending seed once the SQL tab has taken it. */
   consumeSeedSql: (workspaceId: string) => void;
 
@@ -149,7 +156,7 @@ interface Store {
   reset: (workspaceId: string) => void;
 }
 
-export const useDataFileStore = create<Store>((set) => ({
+export const useDataFileStore = create<Store>((set, get) => ({
   byWorkspace: {},
 
   patch: (id, patch) =>
@@ -229,6 +236,11 @@ export const useDataFileStore = create<Store>((set) => ({
         },
       };
     }),
+
+  placeSql: (id, sql) => {
+    get().patch(id, { sqlText: sql });
+    get().openTab(id, "sql");
+  },
 
   openSqlWith: (id, sql) =>
     set((s) => {

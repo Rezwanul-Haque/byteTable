@@ -17,6 +17,7 @@ describe("engine picker pages", () => {
       "keyValue",
       "searchGraph",
     ]);
+    expect(familiesOn(["csv"], ENGINE_FAMILY)).toEqual(["files"]);
   });
 
   it("finds the page holding an engine", () => {

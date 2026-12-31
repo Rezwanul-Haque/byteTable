@@ -35,7 +35,7 @@ import {
 } from "../../notebooks/files";
 import { dirtyNotebookTabs, useNotebooksStore } from "../../notebooks/state";
 import { useWorkspacesStore } from "../state";
-import type { Tab, Workspace } from "../types";
+import { isDataFileWorkspace, type Tab, type Workspace } from "../types";
 
 type HostedTab = Extract<Tab, { kind: "notebook" | "history" }>;
 
@@ -115,7 +115,10 @@ export function useHostedTabs({
   };
   // View → Change History. The SQL shell answers this itself; here it is
   // answered for every workspace that hosts the tab.
-  useBtCmd("history", () => useWorkspacesStore.getState().openHistoryTab());
+  // (A data file records no changes, so there it does nothing.)
+  useBtCmd("history", () => {
+    if (!isDataFileWorkspace(workspace)) useWorkspacesStore.getState().openHistoryTab();
+  });
   useBtCmd("new-notebook", create);
   useBtCmd("open-notebook", () => openFile(() => openNotebookDialog(workspace, schema)));
   useEffect(() => {

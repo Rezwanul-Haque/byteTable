@@ -46,6 +46,7 @@ import {
   LAYER_BY_ID,
   ZOOM_MAX,
   ZOOM_MIN,
+  type BoardDoc,
   type BoardObject,
   type BoardSelection,
   type BoardSizes,
@@ -111,6 +112,8 @@ export interface BrainstormBoardProps {
   /** Name for a new (or cleared) board; default the schema. For a host whose
    *  scope is empty (a whole NoSQL connection) the schema names nothing. */
   boardName?: string;
+  /** What a board never opened before starts as (default: blank). */
+  startWith?: () => BoardDoc;
   /** Whose types the Schema layer speaks (default SQL): the worked example
    *  "Load example" fills the board with, the columns a promoted sketch gets,
    *  and the column type picker. See dialect.ts. */
@@ -129,6 +132,7 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
     onOpenInSql,
     sketchOnly = false,
     boardName = schemaName,
+    startWith,
     dialect = "sql",
   } = props;
   const toast = useToast();
@@ -176,7 +180,7 @@ export function BrainstormBoard(props: BrainstormBoardProps) {
   // Read once, so the comparison source can be seeded from the stored board in
   // the same render the document is — adopting it in an effect afterwards would
   // diff against the wrong schema for a frame.
-  const [storedDoc] = useState(() => loadBoard(connectionId, schemaName, boardName));
+  const [storedDoc] = useState(() => loadBoard(connectionId, schemaName, boardName, startWith));
   // `liveSource` is the one piece of board state that is NOT in the document's
   // history — flipping the comparison is a view choice, not an edit. It is still
   // persisted with the document (see useBoardDoc).

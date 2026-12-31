@@ -8,7 +8,12 @@ import { useCassTabsStore } from "../browse/cassandra/workspaceTabs";
 import { useMongoTabsStore } from "../browse/mongo/workspaceTabs";
 import { useRedisBrowseStore } from "../browse/redis/state";
 import { useWorkspacesStore } from "../workspaces/state";
-import { selectedSchema, type Workspace } from "../workspaces/types";
+import {
+  durableId,
+  isDataFileWorkspace,
+  selectedSchema,
+  type Workspace,
+} from "../workspaces/types";
 import {
   openDialog,
   readNotebookFile,
@@ -83,7 +88,7 @@ export async function openNotebookPath(
   });
   if (tabId) {
     useNotebooksStore.getState().patch(tabId, () => ({ disk }));
-    addRecent(ws.saved.id, path, nb.title);
+    addRecent(durableId(ws), path, nb.title);
   }
   return tabId;
 }
@@ -129,7 +134,7 @@ export async function saveNotebook(
   }));
   useWorkspacesStore.getState().setNotebookTabTitle(tabId, title);
   const ws = useWorkspacesStore.getState().workspaces.find((w) => w.id === doc.workspaceId);
-  if (ws) addRecent(ws.saved.id, path, title);
+  if (ws) addRecent(durableId(ws), path, title);
   return "saved";
 }
 
@@ -225,6 +230,18 @@ function addRecent(connectionId: string, path: string, title: string): void {
   }
 }
 
+/** Drop the recent lists of connections that `gone` says no longer exist. */
+export function forgetRecent(gone: (connectionId: string) => boolean): void {
+  try {
+    const all = readRecent();
+    const kept = Object.entries(all).filter(([id]) => !gone(id));
+    if (kept.length === Object.keys(all).length) return;
+    localStorage.setItem(RECENT_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // Blocked storage: there is nothing to forget.
+  }
+}
+
 /** Fired when a recent list changes, so the menus can refresh. */
 export const RECENT_EVENT = "bytetable:notebooks-recent";
 
@@ -244,6 +261,7 @@ export function hostsNotebooks(ws: Workspace): boolean {
  *  keyspace or MongoDB database the sidebar is on, the Redis db index, or none
  *  (DynamoDB and Typesense have no such level). */
 export function notebookSchemaFor(ws: Workspace): string {
+  if (isDataFileWorkspace(ws)) return "main";
   switch (cellLangFor(ws.info.engine)) {
     case "cql": {
       const params = ws.saved.params;

@@ -427,7 +427,8 @@ body:not(.bt-no-rowhover) .dg-tr:hover .dg-rownum {
 /* M11 — inline edit (double-click → borderless in-cell input). */
 .cell-input {
   width: 100%;
-  background: var(--bg0);
+  /* The cell paints the fill; a translucent --bg0 here would stack on it. */
+  background: none;
   border: none;
   outline: none;
   font-family: var(--mono);

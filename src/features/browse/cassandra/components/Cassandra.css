@@ -267,7 +267,7 @@
 .cass-cell-input {
   width: 100%;
   box-sizing: border-box;
-  background: var(--bg0);
+  background: none;
   border: none;
   outline: none;
   font-family: var(--mono);

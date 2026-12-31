@@ -558,6 +558,13 @@
   background: none;
   border-radius: 0;
 }
+/* Nor is a grid cell's inline editor: the CELL is the field (its own fill and
+   accent ring), so the well showed as a second, rounded box inside it. */
+[data-material="liquid"] .cell-input,
+[data-material="liquid"] .cass-cell-input {
+  background: none;
+  border-radius: 0;
+}
 [data-material="liquid"] .sidebar-search,
 [data-material="liquid"] .cs-search,
 [data-material="liquid"] .connect-search,

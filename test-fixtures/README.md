@@ -13,7 +13,7 @@ By hand, if you want only some of it:
 
 ```sh
 cd test-fixtures
-docker compose up -d        # Postgres + MySQL + SQL Server + Redis + DynamoDB + MongoDB + Cassandra + ClickHouse + Typesense + Consul + MinIO + S3 (Postgres/MySQL/MongoDB/ClickHouse auto-seed on first init)
+docker compose up -d        # Postgres + MySQL + SQL Server + Redis + DynamoDB + MongoDB + Cassandra + ClickHouse + Typesense + Consul + MinIO + S3 + Elasticsearch (Postgres/MySQL/MongoDB/ClickHouse auto-seed on first init)
 ./seed/seed-redis.sh        # seed Redis (no auto-init dir for Redis)
 ./seed/seed-dynamo.sh       # seed DynamoDB (creates tables + items)
 ./seed/seed-cassandra.sh    # seed Cassandra (waits for the node, ~30–60s)
@@ -21,6 +21,7 @@ docker compose up -d        # Postgres + MySQL + SQL Server + Redis + DynamoDB +
 ./seed/seed-consul.sh       # seed Consul (keys, services, intentions, a lock)
 ./seed/seed-minio.sh        # seed MinIO (five buckets, versions, unfinished uploads, a read-only key)
 ./seed/seed-s3.sh           # seed the S3 stand-in (four buckets in three regions, Glacier classes)
+./seed/seed-elasticsearch.sh  # seed Elasticsearch (indices, a data stream, two API keys)
 ./seed/seed-mssql.sh        # seed SQL Server (waits for it, ~30–60s)
 docker compose down -v      # stop + wipe volumes (next `up` re-seeds)
 
@@ -289,6 +290,23 @@ configured collection, because a scoped key's allowed collections cannot be read
 > and `/curation_sets`; the adapter detects the version and speaks either dialect, so bump
 > the image to test the other path.
 
+### Elasticsearch
+
+New connection → **Elasticsearch**: protocol **http**, host `localhost`, port **59200**, sign in
+with user `elastic` and password `bytetable`, or with one of the two API keys
+`./seed/seed-elasticsearch.sh` prints. The reader key may only read `orders`: counts are blank and
+each change it tries is turned off with the privilege it needs.
+
+To try https with a private CA, start a second node with the image's own defaults and point the
+form's CA certificate at the file:
+
+```sh
+docker run -d --name bt-es-tls -p 59243:9200 -e discovery.type=single-node \
+  -e ELASTIC_PASSWORD=bytetable -e ES_JAVA_OPTS="-Xms512m -Xmx512m" \
+  docker.elastic.co/elasticsearch/elasticsearch:8.15.1
+docker cp bt-es-tls:/usr/share/elasticsearch/config/certs/http_ca.crt .
+```
+
 ### SQLite
 
 Use **"Open SQLite file…"** → `test-fixtures/byteshop.db` (committed in this folder).
@@ -304,6 +322,7 @@ Use **"Open SQLite file…"** → `test-fixtures/byteshop.db` (committed in this
 - **Consul**: the **ByteShop datacenter** `dc1` — key-value folders `byteshop/` (per-service `config/` and `feature/` keys, a 36-line JSON `notifications/config` with a near-copy `config_canary` to compare it with, a YAML `web/config/proxy` and an HCL `web/config/limits`, a secret under `payments/secret/`, and an empty `drafts/` folder kept by a marker key), `platform/` and `service/` (where `service/checkout/leader` is held as a lock by a session). Three services (`web` passing, `checkout` warning, `notifications` critical), three intentions including a wildcard deny, and one session.
 - **MinIO**: five buckets, one per case — `byteshop-media` (public; pictures, SVG, text), `byteshop-backups` (object lock and versioning, earlier versions of `postgres/latest.json`, and a deleted object to bring back), `byteshop-exports` (CSV and JSON previews, a clean-up rule on `orders/`), `byteshop-logs` (deep folders, near its size limit) and `tmp-uploads` (empty, with two unfinished uploads).
 - **Amazon S3**: four buckets in three regions — `byteshop-assets-prod` (versioned, Infrequent Access, a rule that moves), `byteshop-static-site` (no Block public access, public), `byteshop-archive` (object lock and every Glacier class, one object restored) and `byteshop-data-lake` (Intelligent-Tiering, an unfinished upload).
+- **Elasticsearch**: `orders` (96 documents with a nested `items` list), `products-v3` behind the aliases `products` and `search-all`, `products-v2` (closed), `audit` (asks for 3 replicas on one node, so the cluster is yellow) and the data stream `logs-byteshop-api` with three backing indices, the newest covering the last 24 hours.
 - **Typesense** (M30): the **ByteShop search cluster**, running as a real 3-node raft cluster with search analytics enabled — `products` (28 docs, faceted on `brand`/`categories`/`price`/`rating`/`in_stock`), `articles` (12 docs with a `body` snippet field, so highlighting and the title/snippet split are exercised) and `users` (16 docs). Plus everything the harder states need: a multi-way **synonym** set (`keyboard`/`keeb`/`kbd`, so the x-ray can label a `synonym` match), a **curation rule** with both a pin and a hide (so the `curated` badge and the `N hidden` chip both appear), a `catalog` **alias**, and a **search-only API key**. The `Kestrel` brand is deliberate: searching `Kstrl` is the milestone's empty-state acceptance case (2 edits, 5 characters — reachable only with `relax min_len` on).
 - **Cassandra** (M19): the **query-first wide-column** ByteShop model across two keyspaces — `byteshop` (`users_by_id` + a 2i on `email`, `orders_by_user` + the `orders_by_status` materialized view, `order_items_by_order`, `products_by_category`) and `analytics` (`events_by_user`, `sessions_by_day`, TimeWindowCompaction). Denormalized `*_by_*` tables with consistent `uuid`/`timeuuid` keys (so the schema map's shared-key edges line up) and CQL types throughout (`uuid`/`timeuuid`/`decimal`/`timestamp`/`date`/`inet`/`set`/`map`). `byteshop` uses `NetworkTopologyStrategy {dc1:1}`, `analytics` `SimpleStrategy RF 1`. Exercises the keyspace dashboard (tables/indexes/views + replication + cluster ring), the query builder (partition key, clustering order, ALLOW FILTERING), hybrid inline editing + row modal, the structure view (Kind badges, indexes/MVs), the standalone CQL tab + cqlsh, the schema map, the create flows, and export/import.
 

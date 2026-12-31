@@ -318,7 +318,7 @@ export function AiPanel({
   const lang = languageOf(engine);
   const actions = ACTIONS.filter((a) => actionsFor(lang).includes(a.id));
   const noun: "tables" | "collections" | "keys" | "folders" =
-    lang === "mongo" || lang === "typesense"
+    lang === "mongo" || lang === "typesense" || lang === "elasticsearch"
       ? "collections"
       : lang === "redis" || lang === "consul"
         ? "keys"

@@ -1066,3 +1066,37 @@ fn update_result_wire_shape_is_camel_case_and_round_trips() {
     let back: UpdateResult = serde_json::from_value(json).unwrap();
     assert_eq!(back, result);
 }
+
+#[test]
+fn elasticsearch_params_default_to_https_and_an_api_key() {
+    let bare: ConnectionParams =
+        serde_json::from_value(serde_json::json!({ "engine": "elasticsearch" })).unwrap();
+    let ConnectionParams::Elasticsearch {
+        protocol,
+        host,
+        port,
+        auth,
+        ..
+    } = &bare
+    else {
+        panic!("not Elasticsearch");
+    };
+    assert_eq!(
+        (*protocol, host.as_str(), *port),
+        (Protocol::Https, "localhost", 9200)
+    );
+    assert_eq!(*auth, ElasticAuth::ApiKey);
+    assert!(bare.uses_password());
+    assert_eq!(bare.engine(), Engine::Elasticsearch);
+
+    let wire = serde_json::json!({ "engine": "elasticsearch", "protocol": "http", "host": "es",
+        "port": 9201, "auth": { "mode": "basic", "user": "elastic" }, "caCert": "/ca.crt" });
+    let full: ConnectionParams = serde_json::from_value(wire.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&full).unwrap(), wire);
+
+    let open: ConnectionParams = serde_json::from_value(
+        serde_json::json!({ "engine": "elasticsearch", "auth": { "mode": "none" } }),
+    )
+    .unwrap();
+    assert!(!open.uses_password(), "nothing to look up in the keychain");
+}

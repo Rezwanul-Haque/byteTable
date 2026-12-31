@@ -918,6 +918,10 @@ pub async fn check_entry(
     if let Ok(registry) = manager.get_registry(handle).await {
         return Ok(super::consul::check_entry(&registry, &entry).await);
     }
+    // Elasticsearch: document by document, each with its sequence number.
+    if let Ok(index) = manager.get_index_store(handle).await {
+        return Ok(super::elasticsearch::check_entry(&index, &entry).await);
+    }
     let conn = manager.get_sql(handle).await?;
     let Some(d) = Dialect::of(conn.engine_info().engine) else {
         return Ok(CheckView {
@@ -1023,6 +1027,9 @@ pub async fn apply_entry(
     }
     if let Ok(registry) = manager.get_registry(handle).await {
         return super::consul::apply_entry(&registry, store, entry, reviewed).await;
+    }
+    if let Ok(index) = manager.get_index_store(handle).await {
+        return super::elasticsearch::apply_entry(&index, store, entry, reviewed).await;
     }
     let conn = manager.get_sql(handle).await?;
     let d = Dialect::of(conn.engine_info().engine)

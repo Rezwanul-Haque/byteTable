@@ -19,7 +19,8 @@ export type Engine =
   | "consul"
   | "minio"
   | "s3"
-  | "r2";
+  | "r2"
+  | "elasticsearch";
 
 /**
  * What the UI can put a badge on: every {@link Engine}, plus `csv` — the

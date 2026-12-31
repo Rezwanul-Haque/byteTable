@@ -5,7 +5,7 @@
 // Pure data: no browser or app imports, so the Vite config can load it.
 //
 // The items are the v1 landing page's "Big list of features", word for word
-// (159 in 12 sections: v1's 163 minus "MongoDB connection-string parsing",
+// (161 in 12 sections: v1's 165 minus "MongoDB connection-string parsing",
 // which "Paste a connection URL…" already covers; v1's open-a-file pair and
 // its quick-search / command-palette pair and its two Debug items each merged
 // into one); keep the two
@@ -42,7 +42,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         demo: "newConnectionTls",
       },
       { text: "Connect through SSH tunnels (password or private key)", demo: "newConnectionSsh" },
-      { text: "Fourteen engines supported, side by side", demo: "newConnection" },
+      { text: "Fifteen engines supported, side by side", demo: "newConnection" },
       {
         text: "Open a SQLite, CSV or TSV file straight from disk — a CSV or TSV opens as its own workspace, profiled, quality-checked and queryable with SQL",
         demo: "openFile",
@@ -281,7 +281,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         demo: "aiAsk",
       },
       {
-        text: "Works on every engine: SQL, CQL for Cassandra, PartiQL for DynamoDB, MongoDB shell, Typesense and Consul HTTP, Redis commands and the MinIO console — placed on the terminal's prompt line, never run for you",
+        text: "Works on every engine: SQL, CQL for Cassandra, PartiQL for DynamoDB, MongoDB shell, Typesense, Consul and Elasticsearch HTTP, Redis commands and the MinIO console — placed on the terminal's prompt line, never run for you",
         demo: "aiEngines",
       },
       {
@@ -507,6 +507,12 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         text: "Consul services, nodes, health checks, intentions, sessions and ACL tokens, read-only",
       },
       {
+        text: "Elasticsearch: build a Query DSL filter row by row, chart matches over time and edit documents with a guard against overwriting",
+      },
+      {
+        text: "Elasticsearch: see why a cluster is yellow in plain words, and fix it with one click",
+      },
+      {
         text: "MinIO: browse buckets as columns, a list or a map sized by space, with previews, versions and share links",
       },
       {
@@ -533,7 +539,9 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { text: "Docked terminal panel, VS Code-style (``Ctrl+` ``)" },
       { text: "A real per-engine REPL: psql, mysql, sqlite3, `sqlcmd`, `clickhouse-client`" },
       { text: "redis-cli, mongosh, cqlsh and PartiQL for the non-relational engines" },
-      { text: "An HTTP console for Typesense and Consul — paste a `curl` and it runs as-is" },
+      {
+        text: "An HTTP console for Typesense, Consul and Elasticsearch — paste a `curl` and it runs as-is",
+      },
       { text: "A read-only MinIO console that finds files by name, size and age" },
       {
         text: "Live process list — see who is connected and what they're running",

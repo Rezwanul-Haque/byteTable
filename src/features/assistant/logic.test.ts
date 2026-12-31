@@ -156,6 +156,17 @@ describe("non-SQL languages", () => {
     expect(parseSqlAnswer("find logs --sort size", "minio").sql).toBe("find logs --sort size");
     expect(parseSqlAnswer("I could not find the bucket you mean.", "minio").sql).toBeNull();
     expect(isAssistantEngine("redis")).toBe(true);
+    expect(languageOf("elasticsearch")).toBe("elasticsearch");
+    const ES: SchemaTable[] = [{ name: "orders", columns: ["status"], indexes: [] }];
+    const es = (cmd: string) => validateFor("elasticsearch", cmd, ES, "elasticsearch");
+    const search = 'GET /orders/_search {"query":{"term":{"status":"pending"}}}';
+    expect(es("# assume: x\n" + search)).toMatchObject({ unknown: [], tables: 1 });
+    expect(es(search).write).toBeUndefined();
+    expect(es("GET /ord*/_count").unknown).toEqual([]);
+    expect(es("GET /nope/_count").unknown).toEqual(["nope"]);
+    expect(es("DELETE /orders").write).toBe(true);
+    expect(es("GET /orders/_search {oops").parseError).toMatch(/JSON/);
+    expect(parseSqlAnswer("```http\n" + search + "\n```", "elasticsearch").sql).toBe(search);
     expect(languageOf("consul")).toBe("consul");
     expect(isAssistantEngine("consul")).toBe(true);
     expect(

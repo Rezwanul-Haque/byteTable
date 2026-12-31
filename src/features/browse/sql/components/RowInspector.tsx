@@ -510,6 +510,13 @@ interface RowInspectorProps {
   /** Stage the changed cells (column index → new value) into the grid's buffer. */
   onStage: (changes: Map<number, CellValue>) => void;
   onDirtyChange: (dirty: boolean) => void;
+  /** Rows that cannot be edited whatever the workspace allows (a data stream's
+   *  documents). The footer says why. */
+  readOnlyNote?: string | null;
+  /** Replaces the footer hint, for an engine that saves in its own words. */
+  stageHint?: string;
+  /** The shapes the copy menu offers; all of them when absent. */
+  copyFormats?: readonly RowCopyFormat[];
 }
 
 export function RowInspector({
@@ -536,6 +543,9 @@ export function RowInspector({
   onStage,
   onDirtyChange,
   historyKey,
+  readOnlyNote,
+  stageHint,
+  copyFormats,
 }: RowInspectorProps) {
   // Masking (M49): one subscription for the drawer; fields read on render.
   useMask();
@@ -551,7 +561,7 @@ export function RowInspector({
   // Read-only workspace: the drawer stays the best way to READ a wide row, so
   // it keeps navigation, copy and refresh — only its fields stop taking input,
   // which also means the "Stage changes" footer can never appear.
-  const readOnly = useReadOnly();
+  const readOnly = useReadOnly() || !!readOnlyNote;
 
   // Reset drafts whenever the targeted row changes (nav / retarget / close).
   // Done during render (React's "adjust state on prop change" pattern, as in
@@ -748,7 +758,9 @@ export function RowInspector({
               </button>
               {copyOpen ? (
                 <div className="ri-copyrow-menu">
-                  {ROW_COPY_ITEMS.map((it) => (
+                  {ROW_COPY_ITEMS.filter(
+                    (it) => !copyFormats || copyFormats.includes(it.format),
+                  ).map((it) => (
                     <div
                       key={it.format}
                       className="ri-copyrow-item"
@@ -834,7 +846,8 @@ export function RowInspector({
               </>
             ) : (
               <span className="ri-foot-hint">
-                <Icon name="info" size={13} /> {t("ins.footHint")}
+                <Icon name={readOnlyNote ? "lock" : "info"} size={13} />{" "}
+                {readOnlyNote || stageHint || t("ins.footHint")}
               </span>
             )}
           </div>

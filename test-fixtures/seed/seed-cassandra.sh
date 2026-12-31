@@ -39,6 +39,8 @@ done
 
 if ! docker exec "$CONTAINER" cqlsh -e "DESCRIBE KEYSPACES" >/dev/null 2>&1; then
   echo "Cassandra did not become ready in time. Is the '$CONTAINER' container up?" >&2
+  docker ps -a --filter "name=^$CONTAINER$" --format '  {{.Names}}: {{.Status}}' >&2
+  echo "  'Exited (137)' means Docker ran out of memory: give it more, or stop other containers." >&2
   exit 1
 fi
 

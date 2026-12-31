@@ -112,6 +112,8 @@ const TYPES_BY_ENGINE: Record<Engine, string[]> = {
   minio: [],
   s3: [],
   r2: [],
+  // Elasticsearch has its own New index form.
+  elasticsearch: [],
 };
 
 /** The type a fresh column row defaults to per engine (the second-ish text type

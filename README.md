@@ -1,8 +1,8 @@
 # ByteTable
 
 A free, open-source, **local-first desktop database client** — a TablePlus / BeekeeperStudio
-like tool with first-class Linux, MacOS, Windows support, no pro tier, and no subscription. One window, Multiple workspace, fourteen engines:
-**SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO · Amazon S3 · Cloudflare R2**. Many more engines to come.
+like tool with first-class Linux, MacOS, Windows support, no pro tier, and no subscription. One window, Multiple workspace, fifteen engines:
+**SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Consul · MinIO · Amazon S3 · Cloudflare R2 · Elasticsearch**. Many more engines to come.
 
 <p align="center">
   <a href="https://rezwanul-haque.github.io/byteTable/v2/">
@@ -70,7 +70,9 @@ each with its own tab set and sidebar state.
 
 **Cloudflare R2** — the same object browser on R2. You give an account ID, a jurisdiction and an API token, and ByteTable builds the endpoint. What R2 does not have (earlier versions, tags, object lock, bucket policies, size limits) is not shown, and every delete says it is permanent. You can move an object between **Standard and Infrequent Access**, add clean-up rules that move or delete, choose a location for a new bucket, and copy the public address of a bucket that has one.
 
-**Shared** — a VS Code-style **docked terminal panel** (per-engine REPL: psql/mysql/sqlite3-style for SQL, `sqlcmd` for SQL Server, redis-cli for Redis, mongosh for MongoDB, `cqlsh` for Cassandra, `clickhouse-client` for ClickHouse; PartiQL for DynamoDB; an HTTP console for Typesense and for Consul; a read-only console for MinIO, Amazon S3 and Cloudflare R2; `Ctrl+\``), command palette (`⌘K`), system tray, and live theming via the Settings modal.
+**Elasticsearch** — indices, data streams and aliases in the sidebar, and a data view that works like the one for SQL tables. Filters are built row by row: **full-text search** is a condition on any field, "in the last 24h" is an operator, and the same filter opens as **Query DSL** or copies as curl. **Matches over time** draws a chart you can click to narrow the search. Edits are staged and saved together, each held to the version you read, so a document someone else changed is **refused, not overwritten**; one that does not fit its mapping stays staged with Elasticsearch's own reason. A yellow cluster says **why in plain words** and, where there is one, offers the fix. Plus the mapping with Add field, replicas, refresh, aliases, a shard map, the nodes, and a REST console that holds a request that deletes until you press Enter again. Works with Elasticsearch 7.17 and 8.x.
+
+**Shared** — a VS Code-style **docked terminal panel** (per-engine REPL: psql/mysql/sqlite3-style for SQL, `sqlcmd` for SQL Server, redis-cli for Redis, mongosh for MongoDB, `cqlsh` for Cassandra, `clickhouse-client` for ClickHouse; PartiQL for DynamoDB; an HTTP console for Typesense, for Consul and for Elasticsearch; a read-only console for MinIO, Amazon S3 and Cloudflare R2; `Ctrl+\``), command palette (`⌘K`), system tray, and live theming via the Settings modal.
 
 ## Tech stack
 
@@ -145,7 +147,7 @@ compiles the Rust core, so it takes a few minutes; subsequent runs are fast.
 A ready-to-use set of throwaway databases lives in [`test-fixtures/`](test-fixtures/):
 
 ```sh
-make db-up          # Postgres + MySQL + SQL Server + Redis + DynamoDB + MongoDB + Cassandra + ClickHouse + Typesense + Consul + MinIO + S3 (seeded) on offset ports
+make db-up          # Postgres + MySQL + SQL Server + Redis + DynamoDB + MongoDB + Cassandra + ClickHouse + Typesense + Consul + MinIO + S3 + Elasticsearch (seeded) on offset ports
 ```
 
 Then in the app's **New connection** modal (TLS: disable), use the credentials in

@@ -566,6 +566,58 @@ pub async fn history_typesense_delete(
     .await
 }
 
+/// Elasticsearch: save documents and record what each replaced.
+#[tauri::command]
+pub async fn history_elasticsearch_save(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    docs: Vec<crate::features::index_store::application::DocSave>,
+    source: Source,
+    limits: Limits,
+) -> Result<super::elasticsearch::Saved, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "write documents")
+        .await?;
+    super::elasticsearch::record_save(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        docs,
+        source,
+        limits,
+    )
+    .await
+}
+
+/// Elasticsearch: delete documents and record them as one entry.
+#[tauri::command]
+pub async fn history_elasticsearch_delete(
+    state: State<'_, ConnectionsState>,
+    history: State<'_, HistoryState>,
+    handle_id: ConnectionHandleId,
+    connection_id: String,
+    docs: Vec<crate::shared::index_store::DocRef>,
+    limits: Limits,
+) -> Result<super::elasticsearch::Deleted, AppError> {
+    state
+        .manager()
+        .ensure_writable(&handle_id, "delete documents")
+        .await?;
+    super::elasticsearch::record_delete(
+        state.manager(),
+        &history.store,
+        &handle_id,
+        &connection_id,
+        docs,
+        limits,
+    )
+    .await
+}
+
 /// Consul: run one key-value action and record what it changed.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]

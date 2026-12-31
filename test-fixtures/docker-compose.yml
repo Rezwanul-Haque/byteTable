@@ -12,6 +12,7 @@
 #   ./seed/seed-mssql.sh          # seed SQL Server (after it is ready)
 #   ./seed/seed-typesense.sh      # seed Typesense (collections + docs + curation)
 #   ./seed/seed-consul.sh         # seed Consul (keys, services, intentions, a lock)
+#   ./seed/seed-elasticsearch.sh  # seed Elasticsearch (indices, a data stream, two API keys)
 #   docker compose down -v        # stop + wipe (so a later `up` re-seeds)
 #
 # Credentials are in README.md. The Postgres + MySQL + Mongo seed files auto-run
@@ -135,8 +136,9 @@ services:
       CASSANDRA_RPC_ADDRESS: 0.0.0.0
       CASSANDRA_BROADCAST_RPC_ADDRESS: 127.0.0.1
       # Cap the heap so the container is friendly on a dev laptop.
-      MAX_HEAP_SIZE: 512M
-      HEAP_NEWSIZE: 128M
+      # The seed is tiny, and Docker's VM is shared with every other database.
+      MAX_HEAP_SIZE: 320M
+      HEAP_NEWSIZE: 80M
     # Cassandra 5 ships materialized views disabled (materialized_views_enabled:
     # false). Flip it on in cassandra.yaml before the normal startup so the seed's
     # orders_by_status MV (and the create-MV flow) works. The wrapper still execs
@@ -312,6 +314,34 @@ services:
     ports:
       - "55100:5000"
 
+  # Elasticsearch — one node with sign-in on and TLS off, so a password or an
+  # API key is all a connection needs. On 59200, clear of the standard 9200. To
+  # try TLS, start the image without `http.ssl.enabled` and copy http_ca.crt out
+  # of it (see README.md).
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.1
+    container_name: bt-elasticsearch
+    environment:
+      discovery.type: single-node
+      cluster.name: byteshop-search
+      ELASTIC_PASSWORD: bytetable
+      xpack.security.http.ssl.enabled: "false"
+      # Docker's VM is often 4 GB and everything here shares it. With its
+      # defaults this node takes close to 1 GB, and the kernel then kills it or
+      # Cassandra. Nothing in the seed needs machine learning or GeoIP.
+      xpack.ml.enabled: "false"
+      ingest.geoip.downloader.enabled: "false"
+      ES_JAVA_OPTS: -Xms256m -Xmx256m
+    ports:
+      - "59200:9200"
+    volumes:
+      - bt-elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -u elastic:bytetable localhost:9200/_cluster/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
 # Raft peering needs stable addresses, so the Typesense nodes get their own
 # subnet with fixed IPs rather than whatever the default bridge hands out.
 networks:
@@ -333,3 +363,4 @@ volumes:
   bt-typesense-2-data:
   bt-typesense-3-data:
   bt-minio-data:
+  bt-elasticsearch-data:

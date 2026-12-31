@@ -1,5 +1,5 @@
-// DynamoDB, MongoDB, Cassandra, Redis, Typesense and Consul writes through the change
-// history (when recording).
+// DynamoDB, MongoDB, Cassandra, Redis, Typesense, Consul and Elasticsearch writes
+// through the change history (when recording).
 //
 // The same contract as `recordIfOn` for SQL: each helper writes through the
 // recorder when the handle's workspace records, refreshes the history views,
@@ -21,6 +21,8 @@ import {
   historyCassandraInsert,
   historyCassandraUpdate,
   historyConsulEdit,
+  historyElasticsearchDelete,
+  historyElasticsearchSave,
   historyNote,
   historyRedisEdit,
   historyTypesenseDelete,
@@ -28,9 +30,11 @@ import {
   type CassRowMap,
   type CassRowUpdate,
   type ConsulEdit,
+  type ElasticSaved,
   type KvEdit,
   type Source,
 } from "./api";
+import type { DeleteOutcome, DocRef, DocSave } from "../browse/elasticsearch/api";
 import { currentLimits, recordingOn, workspaceForHandle } from "./recording";
 import { useHistoryStore } from "./state";
 
@@ -238,4 +242,30 @@ export async function tsDeleteIfOn(
   return done(
     await historyTypesenseDelete(handleId, conn, collection, ids, source, currentLimits()),
   );
+}
+
+/** Elasticsearch: save documents (the save bar, the JSON editor). Each one's
+ *  outcome comes back: a refused document does not hold back the rest. */
+export async function esSaveIfOn(
+  handleId: string,
+  docs: DocSave[],
+  source: Source,
+): Promise<ElasticSaved | null> {
+  const conn = await recording(handleId);
+  if (!conn) return null;
+  const out = await historyElasticsearchSave(handleId, conn, docs, source, currentLimits());
+  done(out.entry);
+  return out;
+}
+
+/** Elasticsearch: delete documents ("delete selected"), as one entry. */
+export async function esDeleteIfOn(
+  handleId: string,
+  docs: DocRef[],
+): Promise<{ outcomes: DeleteOutcome[]; entry: string | null } | null> {
+  const conn = await recording(handleId);
+  if (!conn) return null;
+  const out = await historyElasticsearchDelete(handleId, conn, docs, currentLimits());
+  done(out.entry);
+  return out;
 }

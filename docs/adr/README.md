@@ -70,3 +70,4 @@ New ADRs: copy [`template.md`](template.md), take the next number, and add a row
 | [0060](0060-minio-engine.md) | MinIO engine: object-store port family over the S3 API, transfers in Rust, undo left to versioning | Engines | 2026-12-26 |
 | [0061](0061-cloudflare-r2-engine.md) | Cloudflare R2 engine: the MinIO adapter and workspace, narrowed by a store profile | Engines | 2026-12-30 |
 | [0062](0062-amazon-s3-engine.md) | Amazon S3 engine: one client per region, archives that say so, and Block public access over the policy | Engines | 2026-12-30 |
+| [0063](0063-elasticsearch-engine.md) | Elasticsearch engine: index-store port family over HTTP, the SQL data view's toolbar over documents, guarded edits | Engines | 2026-12-31 |

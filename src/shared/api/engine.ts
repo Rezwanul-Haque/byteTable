@@ -549,6 +549,8 @@ export const OBJECT_CAPS: Record<Engine, DbObjectKind[]> = {
   minio: [],
   s3: [],
   r2: [],
+  // Elasticsearch: indices, not SQL objects.
+  elasticsearch: [],
 };
 
 /** Objects of one kind in a schema (the `list_objects` command). */

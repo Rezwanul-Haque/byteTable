@@ -12,6 +12,7 @@ use engines::cassandra::CassandraConnector;
 use engines::clickhouse::ClickhouseConnector;
 use engines::consul::ConsulConnector;
 use engines::dynamo::DynamoConnector;
+use engines::elasticsearch::ElasticsearchConnector;
 use engines::minio::MinioConnector;
 use engines::mongo::MongoConnector;
 use engines::mssql::MssqlConnector;
@@ -487,6 +488,8 @@ pub fn run() {
             registry.register(Engine::S3, Arc::new(S3Connector));
             // Cloudflare R2: the same adapter, on Cloudflare's endpoint.
             registry.register(Engine::R2, Arc::new(R2Connector));
+            // Elasticsearch: indices, data streams and aliases over its REST API.
+            registry.register(Engine::Elasticsearch, Arc::new(ElasticsearchConnector));
             app.manage(ConnectionsState::new(
                 Arc::clone(&repository),
                 registry,
@@ -707,6 +710,8 @@ pub fn run() {
             features::change_history::commands::history_redis_edit,
             features::change_history::commands::history_typesense_upsert,
             features::change_history::commands::history_typesense_delete,
+            features::change_history::commands::history_elasticsearch_save,
+            features::change_history::commands::history_elasticsearch_delete,
             features::change_history::commands::history_consul_edit,
             features::change_history::commands::history_consul_earlier,
             features::change_history::commands::history_list,
@@ -862,6 +867,26 @@ pub fn run() {
             features::search::commands::typesense_upsert_document,
             features::search::commands::typesense_delete_document,
             features::search::commands::typesense_raw_http,
+            features::index_store::commands::es_overview,
+            features::index_store::commands::es_mapping,
+            features::index_store::commands::es_search,
+            features::index_store::commands::es_time_bounds,
+            features::index_store::commands::es_histogram,
+            features::index_store::commands::es_shards,
+            features::index_store::commands::es_nodes,
+            features::index_store::commands::es_templates,
+            features::index_store::commands::es_settings,
+            features::index_store::commands::es_document,
+            features::index_store::commands::es_save_docs,
+            features::index_store::commands::es_delete_docs,
+            features::index_store::commands::es_create_index,
+            features::index_store::commands::es_delete_index,
+            features::index_store::commands::es_delete_stream,
+            features::index_store::commands::es_set_open,
+            features::index_store::commands::es_put_settings,
+            features::index_store::commands::es_put_fields,
+            features::index_store::commands::es_set_alias,
+            features::index_store::commands::es_request,
             features::registry::commands::consul_agent,
             features::registry::commands::consul_datacenters,
             features::registry::commands::consul_kv_keys,

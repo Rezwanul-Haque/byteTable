@@ -5,11 +5,13 @@
 // a `demo:unavailable` event lets the desktop shell offer the download.
 
 import type { AppErrorPayload } from "../../shared/api/error";
+import { requestReads } from "../../features/browse/elasticsearch/console";
 import { shell } from "../bridge";
 import { assistantHandlers } from "./assistant";
 import { connectionHandlers, isReadOnly } from "./connections";
 import { consulHandlers } from "./consul";
 import { debugHandlers } from "./debug";
+import { elasticHandlers } from "./elasticsearch";
 import { minioHandlers } from "./minio";
 import { explainHandlers } from "./explain";
 import { notebookHandlers } from "./notebooks";
@@ -28,6 +30,7 @@ export const HANDLERS: HandlerTable = {
   ...mongoHandlers,
   ...consulHandlers,
   ...minioHandlers,
+  ...elasticHandlers,
   ...processHandlers,
   ...debugHandlers,
   ...explainHandlers,
@@ -38,7 +41,7 @@ export const HANDLERS: HandlerTable = {
 
 /** Commands that change data; refused on a read-only session like the Rust guard. */
 const MUTATING =
-  /^(row_update|rows_delete|execute_script_text|kv_(set|hash_set|hash_del|list_set|zset_add|zset_remove|expire|persist|rename|delete|create)|mongo_(insert|replace|delete)|consul_kv_(put|delete|move|import|undo)|minio_(new_folder|relocate|delete|undelete|make_current|restore|remove|set_|create|empty|add_rule|clear_uploads|upload))/;
+  /^(row_update|rows_delete|execute_script_text|kv_(set|hash_set|hash_del|list_set|zset_add|zset_remove|expire|persist|rename|delete|create)|mongo_(insert|replace|delete)|consul_kv_(put|delete|move|import|undo)|es_(save|delete|create|set_|put_)|minio_(new_folder|relocate|delete|undelete|make_current|restore|remove|set_|create|empty|add_rule|clear_uploads|upload))/;
 
 const READ_ONLY_SQL =
   /^\s*(insert|update|delete|replace|create|drop|alter|truncate|attach|detach|vacuum|reindex|pragma\s+\w+\s*=)/i;
@@ -117,9 +120,10 @@ export async function route(cmd: string, args: InvokeArgs = {}): Promise<unknown
   if (isReadOnly(args.handleId)) {
     const sql = typeof args.sql === "string" ? args.sql : "";
     const stmts: string[] = Array.isArray(args.statements) ? args.statements : [];
-    // The Consul console sends raw requests: the method decides.
+    // The Consul and Elasticsearch consoles send raw requests: the method decides.
     const rawWrite =
-      cmd === "consul_raw_http" && !/^(get|head)$/i.test(String(args.request?.method ?? "GET"));
+      (cmd === "consul_raw_http" && !/^(get|head)$/i.test(String(args.request?.method ?? "GET"))) ||
+      (cmd === "es_request" && !requestReads(args.request.method, args.request.path));
     if (
       MUTATING.test(cmd) ||
       rawWrite ||

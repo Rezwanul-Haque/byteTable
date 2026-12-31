@@ -8,6 +8,7 @@
 import { functionsFor, keywordsFor } from "../workspaces/sqlKeywords";
 import { parseSelectShape } from "../workspaces/explainParse";
 import type { Engine } from "../../shared/types";
+import { parseConsoleRequest, requestReads } from "../browse/elasticsearch/console";
 import { bucketOf, parseMinioCommand } from "../browse/minio/consoleCommand";
 import type { Settings } from "../settings/api";
 import type { SchemaTable } from "./api";
@@ -30,6 +31,7 @@ const LANGUAGE: Record<Engine, Language | null> = {
   // The same object browser and the same console.
   s3: "minio",
   r2: "minio",
+  elasticsearch: "elasticsearch",
 };
 
 /** SQL stands in for an engine without a language: nothing opens the assistant
@@ -283,6 +285,7 @@ export type Language =
   | "partiQl"
   | "mongo"
   | "typesense"
+  | "elasticsearch"
   | "redis"
   | "consul"
   | "minio";
@@ -298,6 +301,7 @@ const STATEMENT =
 const BARE_START: Record<Exclude<Language, "sql" | "cql" | "partiQl">, RegExp> = {
   mongo: /^[ \t]*(?:db\.|use\s+\w)/,
   typesense: /^[ \t]*(?:GET|POST|PUT|PATCH|DELETE)\s+\//,
+  elasticsearch: /^[ \t]*(?:GET|POST|PUT|DELETE|HEAD)\s+\/?[\w.*-]/,
   redis: /^[ \t]*[A-Z][A-Z.]+(?:\s|$)/,
   consul: /^[ \t]*(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD)\s+)?\/v1\//,
   // Prose starts with "find" too, so a command also needs a place or an option.
@@ -1023,6 +1027,7 @@ export function validateFor(
     return ok(missing, 1);
   }
   if (lang === "consul") return validateConsul(c, schema);
+  if (lang === "elasticsearch") return validateElastic(c, schema);
   if (lang === "minio") {
     const line = c.split("\n").find((l) => l.trim() && !isAssume(l)) ?? "";
     const p = parseMinioCommand(line);
@@ -1046,6 +1051,33 @@ export function validateFor(
     .filter(Boolean);
   if (cmds.some((x) => REDIS_WRITES.has(x))) return { write: true, ...ok() };
   return ok();
+}
+
+/**
+ * An Elasticsearch console request against the indices the snapshot lists. The
+ * body has to be JSON; an index with a wildcard is matched, and one the
+ * snapshot doesn't have is flagged, not refused.
+ */
+function validateElastic(c: string, schema: SchemaTable[]): Validation {
+  const code = c
+    .split("\n")
+    .filter((l) => !isAssume(l))
+    .join("\n");
+  const parsed = parseConsoleRequest(code);
+  if (!parsed.ok) {
+    const parseError =
+      parsed.problem === "json" ? "the body is not valid JSON" : "expected METHOD /path";
+    return { parseError, unknown: [], tables: 0, cols: 0 };
+  }
+  const { method, path } = parsed.request;
+  const target = decodeURIComponent(path.split("?")[0]!.split("/")[1] ?? "");
+  const names = target && !target.startsWith("_") ? target.split(",") : [];
+  const has = (n: string) => {
+    const re = new RegExp("^" + n.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$");
+    return schema.some((t) => re.test(t.name));
+  };
+  const v = { unknown: names.filter((n) => !has(n)), tables: names.length, cols: 0 };
+  return requestReads(method, path) ? v : { ...v, write: true };
 }
 
 /**

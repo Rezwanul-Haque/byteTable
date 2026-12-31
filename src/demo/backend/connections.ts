@@ -4,6 +4,7 @@
 
 import type { OpenResult, SavedConnection } from "../../features/connections/api";
 import { consulOpenResult, resetConsul } from "./consul";
+import { elasticOpenResult, resetElastic } from "./elasticsearch";
 import { minioOpenResult, r2OpenResult, resetMinio, s3OpenResult } from "./minio";
 import { mongoOpenResult, resetMongo } from "./mongo";
 import { openMysql, resetMysql } from "./mysql";
@@ -78,6 +79,21 @@ export const DEMO_CONNECTIONS: SavedConnection[] = [
       protocol: "http",
       host: "consul.byteshop.local",
       port: 8500,
+    },
+    env: "staging",
+    project: "ByteShop",
+    createdAt: CREATED,
+  },
+  {
+    id: CONN_ID.elasticsearch,
+    name: "Search",
+    engine: "elasticsearch",
+    params: {
+      engine: "elasticsearch",
+      protocol: "https",
+      host: "search.byteshop.local",
+      port: 9200,
+      auth: { mode: "apiKey" },
     },
     env: "staging",
     project: "ByteShop",
@@ -173,6 +189,9 @@ async function open(id: string | undefined, wantReadOnly: boolean): Promise<Open
     case CONN_ID.consul:
       readOnly.set(HANDLE.consul, wantReadOnly);
       return consulOpenResult(wantReadOnly);
+    case CONN_ID.elasticsearch:
+      readOnly.set(HANDLE.elasticsearch, wantReadOnly);
+      return elasticOpenResult(wantReadOnly);
     case CONN_ID.minio:
       readOnly.set(HANDLE.minio, wantReadOnly);
       return minioOpenResult(wantReadOnly);
@@ -195,6 +214,7 @@ export function resetBackends(): void {
   resetMongo();
   resetConsul();
   resetMinio();
+  resetElastic();
   readOnly.clear();
 }
 

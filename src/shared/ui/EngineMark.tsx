@@ -34,6 +34,7 @@ import {
   siApachecassandra,
   siClickhouse,
   siCloudflare,
+  siElasticsearch,
   siMongodb,
   siMysql,
   siPostgresql,
@@ -60,6 +61,7 @@ const BRAND_PATHS: Partial<Record<BadgeEngine, string>> = {
   clickhouse: siClickhouse.path,
   // R2 has no mark of its own in the set; it is known by Cloudflare's.
   r2: siCloudflare.path,
+  elasticsearch: siElasticsearch.path,
 };
 
 /** Lifts a drawn glyph from the ~16-unit box it was composed in to the 24-unit

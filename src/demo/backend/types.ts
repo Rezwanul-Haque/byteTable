@@ -26,6 +26,7 @@ export const HANDLE = {
   minio: "demo-minio",
   s3: "demo-s3",
   r2: "demo-r2",
+  elasticsearch: "demo-elasticsearch",
 } as const;
 
 /** Saved-connection ids (what `connection_open({ id })` receives). */
@@ -38,6 +39,7 @@ export const CONN_ID = {
   minio: "demo-files",
   s3: "demo-assets",
   r2: "demo-cdn",
+  elasticsearch: "demo-search",
 } as const;
 
 export class DemoError extends Error implements AppErrorPayload {

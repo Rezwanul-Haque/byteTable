@@ -127,6 +127,7 @@ export const AFFECTED_ENGINES: { id: AffectedEngine; label: string }[] = [
   { id: "minio", label: "MinIO" },
   { id: "s3", label: "Amazon S3" },
   { id: "r2", label: "Cloudflare R2" },
+  { id: "elasticsearch", label: "Elasticsearch" },
 ];
 
 /** Display label for an affected-engine value (falls back to the raw id). */

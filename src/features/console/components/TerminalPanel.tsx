@@ -29,6 +29,7 @@ import { MongoShellSession } from "./MongoShellSession";
 import { RedisTerminalSession } from "./RedisTerminalSession";
 import { SqlTerminalTab } from "./SqlTerminalTab";
 import { ConsulHttpSession } from "./ConsulHttpSession";
+import { ElasticConsoleSession } from "./ElasticConsoleSession";
 import { TypesenseHttpSession } from "./TypesenseHttpSession";
 import {
   TERM_DEFAULT_HEIGHT,
@@ -112,6 +113,9 @@ export function TerminalPanel({ workspace }: { workspace: Workspace }) {
     // Consul's console speaks its HTTP API too.
     if (workspace.saved.engine === "consul") {
       return <ConsulHttpSession workspace={workspace} session={s} />;
+    }
+    if (workspace.saved.engine === "elasticsearch") {
+      return <ElasticConsoleSession workspace={workspace} session={s} />;
     }
     // Object storage's (MinIO, R2) is a small read-only console over the object browser's own reads.
     if (workspace.kind === "minio") {

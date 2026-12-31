@@ -20,6 +20,6 @@ describe("recordsChanges", () => {
   });
 
   it("does not record an engine it has no undo for", () => {
-    expect(recordsChanges(ws("document", "elasticsearch"))).toBe(false);
+    expect(recordsChanges(ws("minio", "minio"))).toBe(false);
   });
 });

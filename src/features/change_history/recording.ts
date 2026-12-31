@@ -24,6 +24,7 @@ const RECORDING_ENGINES = new Set([
   "redis",
   "typesense",
   "consul",
+  "elasticsearch",
 ]);
 
 /**

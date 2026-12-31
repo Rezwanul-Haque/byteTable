@@ -40,6 +40,8 @@ import { MYSQL_VERSION } from "./mysql";
 import { redisHandlers } from "./redis";
 import type { Bucket } from "../../features/browse/minio/api";
 import { consulHandlers } from "./consul";
+import type { FieldInfo, Overview } from "../../features/browse/elasticsearch/api";
+import { elasticHandlers } from "./elasticsearch";
 import { minioObjects, minioHandlers } from "./minio";
 import { sqliteHandlers, sqliteVersion } from "./sqlite";
 import { CONN_ID, fail, HANDLE, type HandlerTable, type InvokeArgs } from "./types";
@@ -303,7 +305,7 @@ function appendLog(s: Ai, entry: Omit<LogEntry, "time">): void {
 // Schema snapshots (engines.rs): structure only, never values
 // ---------------------------------------------------------------------------
 
-type Lang = "sql" | "redis" | "mongo" | "consul" | "minio";
+type Lang = "sql" | "redis" | "mongo" | "consul" | "minio" | "elasticsearch";
 
 interface ColumnSnap {
   name: string;
@@ -342,6 +344,7 @@ const CONN_OF: Record<string, string> = {
   [HANDLE.minio]: CONN_ID.minio,
   [HANDLE.s3]: CONN_ID.s3,
   [HANDLE.r2]: CONN_ID.r2,
+  [HANDLE.elasticsearch]: CONN_ID.elasticsearch,
 };
 
 /** The object stores, by the name the assistant is told. */
@@ -366,6 +369,7 @@ function languageOf(handleId: string): Lang {
   if (handleId === HANDLE.redis) return "redis";
   if (handleId === HANDLE.mongo) return "mongo";
   if (handleId === HANDLE.consul) return "consul";
+  if (handleId === HANDLE.elasticsearch) return "elasticsearch";
   if (handleId in OBJECT_STORE) return "minio";
   return "sql";
 }
@@ -386,6 +390,7 @@ function dialectOf(handleId: string): string {
   if (handleId === HANDLE.redis) return "Redis 7.4.1";
   if (handleId === HANDLE.mongo) return "MongoDB 7.0.14";
   if (handleId === HANDLE.consul) return "Consul 1.20.6";
+  if (handleId === HANDLE.elasticsearch) return "Elasticsearch 8.15.1";
   if (handleId === HANDLE.minio) return "MinIO 2026-08-04";
   if (handleId in OBJECT_STORE) return OBJECT_STORE[handleId]!;
   return "SQL";
@@ -471,6 +476,33 @@ function minioSnapshot(handleId: string): SchemaSnapshot {
     tables.push(snap(name, `${n} file${n === 1 ? "" : "s"}, ${mb} MB in the sample`));
   }
   return { name: OBJECT_STORE[handleId] ?? "MinIO", tables };
+}
+
+/** Data streams and indices with their fields (`index_tables`), never a value. */
+function elasticSnapshot(handleId: string): SchemaSnapshot {
+  const all = elasticHandlers.es_overview!({ handleId }) as Overview;
+  const names = [
+    ...all.streams.map((s) => [s.name, "data stream"] as const),
+    ...all.indices.filter((i) => i.open && !i.hidden).map((i) => [i.name, "index"] as const),
+  ];
+  const tables = names.map(([name, note]): TableSnap => {
+    const fields = elasticHandlers.es_mapping!({ handleId, name }) as FieldInfo[];
+    return {
+      name,
+      comment: null,
+      columns: fields.map((f) => ({
+        name: f.path,
+        type: f.type,
+        pk: false,
+        unique: false,
+        fk: null,
+        comment: null,
+      })),
+      indexes: [],
+      note,
+    };
+  });
+  return { name: "Elasticsearch", tables };
 }
 
 /** Consul's structure (`consul_tables`): key paths as patterns, services by name. */
@@ -560,6 +592,7 @@ function snapshot(handleId: string, schema: string): SchemaSnapshot {
   const lang = languageOf(handleId);
   if (lang === "redis") return redisSnapshot(schema);
   if (lang === "consul") return consulSnapshot(schema);
+  if (lang === "elasticsearch") return elasticSnapshot(handleId);
   if (lang === "minio") return minioSnapshot(handleId);
   if (lang === "mongo") return mongoSnapshot(handleId, schema);
   return sqlSnapshot(handleId, schema);
@@ -596,32 +629,41 @@ function systemOther(kind: AiKind, lang: Exclude<Lang, "sql">): string {
           "//",
           'Write it as db.<collection>.find(...), .countDocuments(...) or .aggregate([...]).\n[schema] has field names and types, never values: when the question needs one you\nweren\'t given, put a placeholder like ObjectId("<userId>") and say so in an assume line.',
         ]
-      : lang === "consul"
+      : lang === "elasticsearch"
         ? [
-            "Consul HTTP API requests",
+            "Elasticsearch REST API requests",
             "http",
             "request",
-            "key patterns and services",
+            "indices, data streams and fields",
             "#",
-            "Write it as: METHOD /v1/<path>, e.g. GET /v1/kv/<key>, GET /v1/kv/<folder>/?keys,\nGET /v1/health/service/<name>; a write is PUT /v1/kv/<key> <value>. [schema] lists key\npatterns (an id-like segment is *) and service names, never values: put a placeholder\nlike <id> where a real segment is needed and say so in an assume line.",
+            "Write it on one line as: METHOD /<index>/<endpoint> {json body}. Use term on keyword,\nnumber, date and boolean fields and match on text. To sort or aggregate a text field use\nits .keyword copy, if it has one. [schema] has field names and types, never values.",
           ]
-        : lang === "minio"
+        : lang === "consul"
           ? [
-              "commands for ByteTable's MinIO console",
-              "text",
-              "command",
-              "buckets and folders",
+              "Consul HTTP API requests",
+              "http",
+              "request",
+              "key patterns and services",
               "#",
-              "The console only reads: ls, du, find, stat, versions and share. find takes --name GLOB,\n--larger / --smaller SIZE, --older-than / --newer-than AGE, --sort name|size|age and\n--limit N. [schema] lists buckets, and folders as <bucket>/<folder>/*.<ext>, never a\nfile's own name: put a placeholder like <key> where one is needed.",
+              "Write it as: METHOD /v1/<path>, e.g. GET /v1/kv/<key>, GET /v1/kv/<folder>/?keys,\nGET /v1/health/service/<name>; a write is PUT /v1/kv/<key> <value>. [schema] lists key\npatterns (an id-like segment is *) and service names, never values: put a placeholder\nlike <id> where a real segment is needed and say so in an assume line.",
             ]
-          : [
-              "Redis commands",
-              "redis",
-              "command",
-              "key patterns",
-              "#",
-              "One command per line. [schema] lists key patterns and their types, never values.\nPrefer SCAN with MATCH over KEYS.",
-            ];
+          : lang === "minio"
+            ? [
+                "commands for ByteTable's MinIO console",
+                "text",
+                "command",
+                "buckets and folders",
+                "#",
+                "The console only reads: ls, du, find, stat, versions and share. find takes --name GLOB,\n--larger / --smaller SIZE, --older-than / --newer-than AGE, --sort name|size|age and\n--limit N. [schema] lists buckets, and folders as <bucket>/<folder>/*.<ext>, never a\nfile's own name: put a placeholder like <key> where one is needed.",
+              ]
+            : [
+                "Redis commands",
+                "redis",
+                "command",
+                "key patterns",
+                "#",
+                "One command per line. [schema] lists key patterns and their types, never values.\nPrefer SCAN with MATCH over KEYS.",
+              ];
   if (kind === "ask") {
     return `You write ${what} for ByteTable. Reply with exactly one ${unit} in a \`\`\`${fence} block.\nUse only the ${names} listed under [schema]. ${shape}\nBegin with "${assume} assume:" lines for every interpretation you made. Never write\ndata-modifying ${unit}s unless asked.`;
   }
@@ -745,21 +787,25 @@ export function buildPrompt(kind: AiKind, schema: SchemaSnapshot, c: PromptInput
   push("", "");
 
   const noun =
-    c.lang === "mongo"
-      ? "collections"
-      : c.lang === "redis" || c.lang === "consul"
-        ? "key patterns"
-        : c.lang === "minio"
-          ? "buckets and folders"
-          : "tables";
+    c.lang === "elasticsearch"
+      ? "indices"
+      : c.lang === "mongo"
+        ? "collections"
+        : c.lang === "redis" || c.lang === "consul"
+          ? "key patterns"
+          : c.lang === "minio"
+            ? "buckets and folders"
+            : "tables";
   const nounOne =
-    c.lang === "mongo"
-      ? "collection"
-      : c.lang === "redis" || c.lang === "consul"
-        ? "key pattern"
-        : c.lang === "minio"
-          ? "folder"
-          : "table";
+    c.lang === "elasticsearch"
+      ? "index"
+      : c.lang === "mongo"
+        ? "collection"
+        : c.lang === "redis" || c.lang === "consul"
+          ? "key pattern"
+          : c.lang === "minio"
+            ? "folder"
+            : "table";
   const counted = scope.length === all ? `${all} ${noun}` : `${scope.length} of ${all} ${noun}`;
   push("sec", `[schema] ${schema.name} · ${counted} · metadata only`);
   let cols = 0;
@@ -1168,6 +1214,45 @@ function askConsul(c: ReplyContext): string {
   );
 }
 
+/** A question about documents, as a search, a count or an aggregation. */
+function askElastic(c: ReplyContext): string {
+  const r = c.request.toLowerCase();
+  const table =
+    c.tables.find((t) => r.includes(t.name.toLowerCase())) ??
+    c.tables.find((t) => r.includes(t.name.toLowerCase().split("-")[0]!)) ??
+    c.tables[0];
+  if (!table) return "```http\n# assume: you want to see what is there\nGET /_cat/indices?v\n```";
+  const fence = (assume: string, op: string, body: unknown) =>
+    "```http\n# assume: " +
+    assume +
+    "\nGET /" +
+    table.name +
+    "/" +
+    op +
+    " " +
+    JSON.stringify(body) +
+    "\n```";
+  const time = table.columns.find((x) => x.type === "date")?.name;
+  const word = table.columns.find((x) => x.type === "keyword" && r.includes(x.name.toLowerCase()));
+  if (word && /\b(by|per|each|top|most)\b/.test(r)) {
+    return fence(`one bucket per value of ${word.name}, the largest first`, "_search", {
+      size: 0,
+      aggs: { by: { terms: { field: word.name, size: 10 } } },
+    });
+  }
+  if (/\b(how many|count|number of)\b/.test(r)) {
+    return fence(`you want every document in ${table.name}`, "_count", {
+      query: { match_all: {} },
+    });
+  }
+  return time
+    ? fence(`"latest" means the highest ${time}`, "_search", {
+        size: 10,
+        sort: [{ [time]: "desc" }],
+      })
+    : fence(`any ten documents of ${table.name} will do`, "_search", { size: 10 });
+}
+
 /** A question about files, as the console's `find`, `du` or `ls`. */
 function askMinio(c: ReplyContext): string {
   const r = c.request.toLowerCase();
@@ -1388,6 +1473,18 @@ function explainOther(c: ReplyContext): string {
     };
     const word = cmd.trim().split(/\s+/)[0] ?? "";
     return `- \`${cmd}\` ${what[word] ?? "is a MinIO console command"}.\n- It only reads. Nothing in the bucket changes.`;
+  }
+  if (c.lang === "elasticsearch") {
+    const m = /^\s*(\w+)\s+\/?([^\s?]*)/.exec(cmd);
+    const [target, op] = (m?.[2] ?? "").split("/");
+    const what: Record<string, string> = {
+      _search: `searches ${target} and returns the documents that match, the best first unless it is sorted`,
+      _count: `counts the documents in ${target} that match`,
+      _mapping: `reads the fields of ${target} and their types`,
+      _settings: `reads how ${target} is set up: its shards, its replicas and how often it refreshes`,
+    };
+    const reads = /^(GET|HEAD)$/i.test(m?.[1] ?? "") || op === "_search" || op === "_count";
+    return `- \`${m?.[1] ?? "GET"} /${m?.[2] ?? ""}\` ${what[op ?? ""] ?? "calls one endpoint of the REST API"}.\n- ${reads ? "It only reads. Nothing in the cluster changes." : "It writes: the cluster changes when it runs."}`;
   }
   if (c.lang === "consul") {
     const m = /^\s*(?:(GET|PUT|POST|DELETE|HEAD)\s+)?(\S+)/i.exec(cmd);
@@ -1619,11 +1716,13 @@ export function replyFor(c: ReplyContext): string {
         ? askRedis(c)
         : c.lang === "mongo"
           ? askMongo(c)
-          : c.lang === "consul"
-            ? askConsul(c)
-            : c.lang === "minio"
-              ? askMinio(c)
-              : askSql(c);
+          : c.lang === "elasticsearch"
+            ? askElastic(c)
+            : c.lang === "consul"
+              ? askConsul(c)
+              : c.lang === "minio"
+                ? askMinio(c)
+                : askSql(c);
     case "explain":
       return c.lang === "sql" ? explainSql(c) : explainOther(c);
     case "plan":

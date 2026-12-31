@@ -29,6 +29,7 @@ export const ENGINE_FAMILY: Record<Engine, EngineFamily> = {
   mongodb: "document",
   cassandra: "document",
   typesense: "searchGraph",
+  elasticsearch: "searchGraph",
   minio: "files",
   s3: "files",
   r2: "files",

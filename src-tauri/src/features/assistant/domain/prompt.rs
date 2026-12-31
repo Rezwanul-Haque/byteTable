@@ -49,6 +49,8 @@ pub enum Language {
     Mongo,
     /// Typesense's HTTP API, as ByteTable's HTTP console takes it.
     Typesense,
+    /// Elasticsearch's REST API, as ByteTable's REST console takes it.
+    Elasticsearch,
     /// Redis commands, as redis-cli takes them.
     Redis,
     /// Consul's HTTP API, as ByteTable's Consul console takes it.
@@ -62,6 +64,7 @@ impl Language {
     fn noun(self) -> &'static str {
         match self {
             Self::Mongo | Self::Typesense => "collections",
+            Self::Elasticsearch => "indices",
             Self::Redis | Self::Consul => "key patterns",
             Self::Minio => "buckets and folders",
             _ => "tables",
@@ -71,6 +74,7 @@ impl Language {
     fn noun_one(self) -> &'static str {
         match self {
             Self::Mongo | Self::Typesense => "collection",
+            Self::Elasticsearch => "index",
             Self::Redis | Self::Consul => "key pattern",
             Self::Minio => "folder",
             _ => "table",
@@ -255,6 +259,12 @@ fn system_other(kind: PromptKind, lang: Language, engine: &str) -> String {
             "request",
             "collections and fields",
         ),
+        Language::Elasticsearch => (
+            "Elasticsearch REST API requests".to_string(),
+            "http",
+            "request",
+            "indices, data streams and fields",
+        ),
         Language::Redis => (
             "Redis commands".to_string(),
             "redis",
@@ -277,7 +287,11 @@ fn system_other(kind: PromptKind, lang: Language, engine: &str) -> String {
     };
     let assume = match lang {
         Language::Mongo => "//",
-        Language::Typesense | Language::Redis | Language::Consul | Language::Minio => "#",
+        Language::Typesense
+        | Language::Elasticsearch
+        | Language::Redis
+        | Language::Consul
+        | Language::Minio => "#",
         _ => "--",
     };
     match kind {
@@ -287,6 +301,7 @@ fn system_other(kind: PromptKind, lang: Language, engine: &str) -> String {
                 Language::PartiQl => "Double-quote table names. String values take single quotes — PK = 'USER#1';\ndouble quotes name an attribute, so PK = \"USER#1\" matches nothing. Filter on the\npartition key (and sort key) where you can — a WHERE on anything else scans the whole table.",
                 Language::Mongo => "Write it as db.<collection>.find(...), .countDocuments(...) or .aggregate([...]).\n[schema] has field names and types, never values: when the question needs one you\nweren't given, put a placeholder like ObjectId(\"<userId>\") and say so in an assume line.",
                 Language::Typesense => "Write it as: GET /collections/<name>/documents/search?q=...&query_by=...\nquery_by takes string fields; filter_by and sort_by take facet / sortable fields.",
+                Language::Elasticsearch => "Write it on one line as: METHOD /<index>/<endpoint> {json body}, e.g.\nGET /<index>/_search {\"query\":{...}} or GET /<index>/_count {\"query\":{...}}. Use term on\nkeyword, number, date and boolean fields and match on text. To sort or aggregate a text\nfield use its .keyword copy, if it has one. A field inside a nested list needs a nested\nquery with its path. [schema] has field names and types, never values: when an exact\nvalue is a guess, say so in an assume line.",
                 Language::Redis => "One command per line. [schema] lists key patterns and their types, never values.\nPrefer SCAN with MATCH over KEYS.",
                 Language::Consul => "Write it as: METHOD /v1/<path>, e.g. GET /v1/kv/<key>, GET /v1/kv/<folder>/?keys,\nGET /v1/health/service/<name>; a write is PUT /v1/kv/<key> <value>. [schema] lists key\npatterns (an id-like segment is *) and service names, never values: put a placeholder\nlike <id> where a real segment is needed and say so in an assume line.",
                 Language::Minio => "The console only reads. It has exactly these commands:\n\
@@ -1111,6 +1126,7 @@ mod tests {
             Language::PartiQl,
             Language::Mongo,
             Language::Typesense,
+            Language::Elasticsearch,
             Language::Redis,
             Language::Consul,
             Language::Minio,

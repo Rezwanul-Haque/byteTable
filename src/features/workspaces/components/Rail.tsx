@@ -40,6 +40,7 @@ const ENGINE_META = {
   minio: { label: "MinIO", short: "Mi" },
   s3: { label: "Amazon S3", short: "S3" },
   r2: { label: "Cloudflare R2", short: "R2" },
+  elasticsearch: { label: "Elasticsearch", short: "Es" },
   // Not an engine: the M35 data-file workspace.
   csv: { label: "Data file", short: "Cv" },
 } as const satisfies Record<BadgeEngine, { label: string; short: string }>;

@@ -22,6 +22,7 @@ import { DynamoWorkspace } from "./features/browse/dynamo/components/DynamoWorks
 import { MongoWorkspace } from "./features/browse/mongo/components/MongoWorkspace";
 import { CassandraWorkspace } from "./features/browse/cassandra/components/CassandraWorkspace";
 import { ConsulWorkspace } from "./features/browse/consul/components/ConsulWorkspace";
+import { ElasticWorkspace } from "./features/browse/elasticsearch/components/ElasticWorkspace";
 import { MinioWorkspace } from "./features/browse/minio/components/MinioWorkspace";
 import { MnCloseGuard } from "./features/browse/minio/components/MnTransfers";
 import { TypesenseWorkspace } from "./features/browse/typesense/components/TypesenseWorkspace";
@@ -430,6 +431,10 @@ export function App() {
                   // A MinIO (or other S3-compatible) connection renders the
                   // MinIO workspace: buckets of files, not tables.
                   <MinioWorkspace key={activeWorkspace.id} workspace={activeWorkspace} />
+                ) : activeWorkspace.kind === "elasticsearch" ? (
+                  // An Elasticsearch connection renders its own workspace:
+                  // indices, data streams and aliases of JSON documents.
+                  <ElasticWorkspace key={activeWorkspace.id} workspace={activeWorkspace} />
                 ) : activeWorkspace.kind === "consul" ? (
                   // A Consul connection renders the Consul workspace: key-value
                   // first, with the service catalog one click away.

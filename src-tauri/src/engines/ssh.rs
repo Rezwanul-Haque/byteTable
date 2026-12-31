@@ -72,6 +72,7 @@ pub async fn open_tunnel_if_needed(
         | ConnectionParams::Typesense { host, port, .. }
         | ConnectionParams::Consul { host, port, .. }
         | ConnectionParams::Minio { host, port, .. }
+        | ConnectionParams::Elasticsearch { host, port, .. }
         | ConnectionParams::Redis { host, port, .. } => (host.as_str(), *port),
         // SQLite (local file), DynamoDB (HTTPS to AWS), MongoDB (no bastion in
         // M18), Cassandra (no bastion in M19) S3 and R2 (HTTPS to the

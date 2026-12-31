@@ -64,6 +64,9 @@ export function shellLabel(engine: Engine): string {
       return "s3";
     case "r2":
       return "r2";
+    // Elasticsearch's console speaks its REST API.
+    case "elasticsearch":
+      return "rest";
     case "postgres":
     default:
       return "psql";

@@ -4,6 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import type { CellValue, StatementOutcome } from "../../shared/api/engine";
+import type { DeleteOutcome, DocRef, DocSave, SaveOutcome } from "../browse/elasticsearch/api";
 import type { Settings } from "../settings/api";
 
 export type Source = "grid" | "statement" | "transaction" | "action";
@@ -456,4 +457,34 @@ export function historySetRecording(connectionId: string, on: boolean): Promise<
 
 export function historyRecording(connectionId: string): Promise<boolean> {
   return invoke<boolean>("history_recording", { connectionId });
+}
+
+// ---- Elasticsearch --------------------------------------------------------------
+
+export interface ElasticSaved {
+  /** How each document ended, in the order sent. */
+  outcomes: SaveOutcome[];
+  /** The entry written, or null when no document changed. */
+  entry: string | null;
+}
+
+/** Save documents and record what each replaced. */
+export function historyElasticsearchSave(
+  handleId: string,
+  connectionId: string,
+  docs: DocSave[],
+  source: Source,
+  limits: Limits,
+): Promise<ElasticSaved> {
+  return invoke("history_elasticsearch_save", { handleId, connectionId, docs, source, limits });
+}
+
+/** Delete documents and record them as one entry. */
+export function historyElasticsearchDelete(
+  handleId: string,
+  connectionId: string,
+  docs: DocRef[],
+  limits: Limits,
+): Promise<{ outcomes: DeleteOutcome[]; entry: string | null }> {
+  return invoke("history_elasticsearch_delete", { handleId, connectionId, docs, limits });
 }

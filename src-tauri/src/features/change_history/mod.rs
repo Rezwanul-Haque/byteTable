@@ -17,6 +17,8 @@
 //!   row (key, document) by row with each engine's own guard (`nosql`).
 //! - `consul` — the same for Consul's key-value store: undo / redo as one
 //!   check-and-set transaction.
+//! - `elasticsearch` — the same for Elasticsearch documents, undone one by one,
+//!   each guarded by the sequence number it was read at.
 //! - `commands` — Tauri handlers.
 
 pub mod application;
@@ -25,6 +27,7 @@ pub mod commands;
 pub mod consul;
 pub mod domain;
 pub mod dynamo;
+pub mod elasticsearch;
 pub mod mongo;
 mod nosql;
 pub mod redis;

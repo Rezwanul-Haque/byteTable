@@ -347,6 +347,19 @@ export function parseConnUri(raw: string): ImportResult {
     path = "";
   }
 
+  // http(s) on port 9200, or on an Elastic Cloud host, is Elasticsearch. The path
+  // is an index, which a connection does not carry.
+  if (
+    (scheme === "http" || scheme === "https") &&
+    (out.port === "9200" ||
+      /\.(?:elastic-cloud\.com|elastic\.cloud|found\.io)$/i.test(out.host ?? ""))
+  ) {
+    out.engine = "elasticsearch";
+    // Without a port the URL means the scheme's own, not 9200.
+    if (!hp?.[2]) out.port = scheme === "https" ? "443" : "80";
+    path = "";
+  }
+
   if (path) {
     const seg = path.split("/").filter(Boolean);
     if (seg.length) out.db = impDecode(seg[0]!);

@@ -16,7 +16,15 @@ import { MaskHeadBtn } from "../../masking/components/MaskHeadBtn";
 import { maskShow, useMask } from "../../masking/state";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { save } from "@tauri-apps/plugin-dialog";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 
 import { exportSave } from "../../../shared/api/engine";
 import type { CellValue, QueryResult, SortSpec } from "../../../shared/api/engine";
@@ -27,6 +35,7 @@ import { CopyButton } from "../../../shared/ui/CopyButton";
 import { Icon } from "../../../shared/ui/Icon";
 import { useToast } from "../../../shared/ui/toastContext";
 import { CellContent } from "../../browse/shared/components/GridCell";
+import { isJsonType, jsonPreview } from "../../browse/shared/jsonCell";
 import { BinaryEditorModal } from "../../browse/sql/components/BinaryEditorModal";
 import { JsonEditorModal } from "../../browse/sql/components/JsonEditorModal";
 
@@ -146,6 +155,32 @@ interface SqlResultGridProps {
    * field. Absent, the gutter is a plain number as before.
    */
   inspecting?: GridInspecting;
+  /**
+   * Opt-in: the rows are one page of a stored set with a key (Elasticsearch
+   * documents), so the grid behaves like the browse DataGrid. Row numbers count
+   * from the page's start, the bar above shows only while rows are checked, the
+   * row in focus is tinted, and a right-click opens the owner's menu.
+   */
+  table?: GridTable;
+}
+
+/** What a stored set tells the grid beyond its rows. */
+export interface GridTable {
+  /** 0-based position of the first row in the whole set. */
+  firstRow: number;
+  /** Identity of the page. Checked rows are kept until it changes, so staging an
+   *  edit does not uncheck them. */
+  page: unknown;
+  /** The column that identifies a row: a key icon in its header. */
+  keyColumn: string;
+  /** Why a column cannot be sorted, or null. */
+  sortBlocked: (column: string) => string | null;
+  /** Why a cell cannot be edited in place, or null. */
+  locked: (rowIdx: number, colIdx: number) => string | null;
+  /** Open a cell that needs more than an input (JSON). True when it did. */
+  openCell: (rowIdx: number, colIdx: number) => boolean;
+  /** A right-click; `colIdx` is null off the cells. */
+  onMenu: (e: ReactMouseEvent, rowIdx: number, colIdx: number | null, checked: number[]) => void;
 }
 
 /** The row-inspector seam: which row is open, and how to open one. */
@@ -183,6 +218,7 @@ export function SqlResultGrid({
   editing,
   selectionActions,
   inspecting,
+  table,
 }: SqlResultGridProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { columns, rows } = result;
@@ -214,6 +250,7 @@ export function SqlResultGrid({
     if (!editing) return;
     // Masking (M49): the editor would show the real value.
     if (maskShow(value, columns[col]?.name)) return;
+    if (table?.openCell(row, col) || table?.locked(row, col)) return;
     setEditCell({ row, col });
     setEditText(value === null ? "" : String(value));
   };
@@ -238,11 +275,14 @@ export function SqlResultGrid({
   // never written) when the parent controls the sort.
   const [localSort, setLocalSort] = useState<SortSpec | null>(null);
   const sort = controlled ? (controlledSort ?? null) : localSort;
+  const resultKey = table ? table.page : result;
   useEffect(() => {
     setSelected(new Set());
+    setSelectedCell(null);
     setLocalSort(null);
-  }, [result]);
+  }, [resultKey]);
   const clickHeader = (column: string) => {
+    if (table?.sortBlocked(column)) return;
     if (onSort) onSort(cycleSort(sort, column));
     else setLocalSort((s) => cycleSort(s, column));
   };
@@ -354,7 +394,10 @@ export function SqlResultGrid({
         let maxCellLen = 0;
         const sampleN = Math.min(rows.length, WIDTH_SAMPLE_ROWS);
         for (let r = 0; r < sampleN; r++) {
-          const len = cellTextLength(rows[r]![ci] ?? null, c.name);
+          const v = rows[r]![ci] ?? null;
+          // A JSON cell draws an icon and a short preview, not its text.
+          const drawn = table && isJsonType(c.typeHint) ? (jsonPreview(v) ?? "") + "  " : v;
+          const len = cellTextLength(drawn, c.name);
           if (len > maxCellLen) maxCellLen = len;
         }
         const cellPx = maxCellLen * CELL_CHAR_PX + CELL_PAD_PX;
@@ -363,7 +406,7 @@ export function SqlResultGrid({
         return colOverrides[c.name] ?? auto;
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- maskKey: masked widths
-    [columns, rows, colOverrides, maskKey],
+    [columns, rows, colOverrides, maskKey, table !== undefined],
   );
 
   // Drag a header's right-edge handle to set a manual column width (session
@@ -409,10 +452,11 @@ export function SqlResultGrid({
   };
 
   // Row-number gutter sized to the largest row number (see the browse DataGrid).
+  const firstRow = table?.firstRow ?? 0;
   const rownumPx = useMemo(() => {
-    const digits = Math.max(2, String(Math.max(1, rows.length)).length);
+    const digits = Math.max(2, String(Math.max(1, firstRow + rows.length)).length);
     return Math.max(ROWNUM_PX, Math.ceil(digits * ROWNUM_DIGIT_PX + ROWNUM_PAD_PX));
-  }, [rows.length]);
+  }, [firstRow, rows.length]);
 
   // Column (horizontal) virtualization: a wide result renders only the columns in
   // view, bracketed by two pad tracks summing the off-screen columns' widths so
@@ -465,18 +509,22 @@ export function SqlResultGrid({
 
   return (
     <>
-      <div className="dg-selbar dg-result-selbar">
-        <span className="dg-selbar-count">
-          {selected.size > 0
-            ? t("ws.grid.selected", { count: selected.size })
-            : t("ws.rows.count", { count: rows.length })}
-        </span>
-        <div style={{ flex: 1 }} />
-        {selectionActions?.([...selected])}
-        <Btn icon="download" variant="tonal" small onClick={() => void exportCsv()}>
-          {selected.size > 0 ? t("ws.grid.exportCsv") : t("ws.grid.exportAllCsv")}
-        </Btn>
-      </div>
+      {table && selected.size === 0 ? null : (
+        <div className={"dg-selbar" + (table ? "" : " dg-result-selbar")}>
+          <span className="dg-selbar-count">
+            {selected.size > 0
+              ? t("ws.grid.selected", { count: selected.size })
+              : t("ws.rows.count", { count: rows.length })}
+          </span>
+          <div style={{ flex: 1 }} />
+          {table ? null : selectionActions?.([...selected])}
+          <Btn icon="download" variant="tonal" small onClick={() => void exportCsv()}>
+            {selected.size > 0 ? t("ws.grid.exportCsv") : t("ws.grid.exportAllCsv")}
+          </Btn>
+          {/* The browse grid ends its bar with the delete. */}
+          {table ? selectionActions?.([...selected]) : null}
+        </div>
+      )}
       <div className="datagrid-wrap" ref={scrollRef}>
         <div className="dg-canvas" style={{ "--grid-cols": gridCols } as React.CSSProperties}>
           <div className="dg-header dg-row">
@@ -497,18 +545,26 @@ export function SqlResultGrid({
             {winIdx.map((ci) => {
               const c = columns[ci]!;
               const active = sort?.column === c.name;
+              const noSort = table?.sortBlocked(c.name) ?? null;
               return (
                 <div
                   key={c.name + ":" + ci}
-                  className="dg-th sortable"
+                  className={"dg-th" + (noSort ? "" : " sortable")}
                   onClick={() => clickHeader(c.name)}
                   title={
                     (c.typeHint ? c.name + " · " + c.typeHint : c.name) +
                     " · " +
-                    t("ws.grid.sortHint")
+                    (noSort ?? t("ws.grid.sortHint"))
                   }
                 >
                   <span className="dg-head">
+                    {table?.keyColumn === c.name ? (
+                      <Icon
+                        name="key"
+                        size={12}
+                        style={{ color: "var(--accent)", transform: "rotate(45deg)" }}
+                      />
+                    ) : null}
                     <span className="dg-colname">{c.name}</span>
                     <MaskHeadBtn
                       col={c.name}
@@ -555,9 +611,15 @@ export function SqlResultGrid({
                 <div
                   key={rowIdx}
                   className={
-                    "dg-tr dg-row" + (staged ? " row-staged" : "") + (dropped ? " row-deleted" : "")
+                    "dg-tr dg-row" +
+                    (table && selectedCell?.row === rowIdx ? " row-selected" : "") +
+                    (staged ? " row-staged" : "") +
+                    (dropped ? " row-deleted" : "")
                   }
                   style={{ height: vr.size, transform: `translateY(${vr.start}px)` }}
+                  onContextMenu={
+                    table ? (e) => table.onMenu(e, rowIdx, null, [...selected]) : undefined
+                  }
                 >
                   <div className="dg-check-c">
                     <input
@@ -565,7 +627,7 @@ export function SqlResultGrid({
                       className="dg-check"
                       checked={selected.has(rowIdx)}
                       onChange={() => toggleRow(rowIdx)}
-                      aria-label={t("ws.grid.selectRowN", { n: vr.index + 1 })}
+                      aria-label={t("ws.grid.selectRowN", { n: firstRow + vr.index + 1 })}
                     />
                   </div>
                   <div
@@ -578,7 +640,9 @@ export function SqlResultGrid({
                         {/* The same two layers as the browse grid: the number,
                             which the CSS swaps on hover for the accent reader
                             pill, and a staged row's ✱ marker. */}
-                        <span className="dg-rownum-n">{staged ? "✱" : vr.index + 1}</span>
+                        <span className="dg-rownum-n">
+                          {staged ? "✱" : firstRow + vr.index + 1}
+                        </span>
                         <span className="dg-rownum-eye">
                           <Icon name="chrome_reader_mode" size={13} />
                         </span>
@@ -594,6 +658,7 @@ export function SqlResultGrid({
                     const isEditing = editCell?.row === rowIdx && editCell.col === ci;
                     const isDirty = editing?.dirty.has(rowIdx + ":" + ci) ?? false;
                     const isSelected = selectedCell?.row === rowIdx && selectedCell.col === ci;
+                    const locked = table?.locked(rowIdx, ci) ?? null;
                     return (
                       <div
                         key={c.name + ":" + ci}
@@ -611,7 +676,21 @@ export function SqlResultGrid({
                           if (inspecting && !inspecting.dirty) inspecting.onOpen(rowIdx, ci);
                         }}
                         onDoubleClick={() => beginEdit(rowIdx, ci, cellVal)}
-                        title={editing && !isEditing ? t("ws.grid.dblClickEdit") : undefined}
+                        onContextMenu={
+                          table
+                            ? (e) => {
+                                // The cell knows its column; the row's own
+                                // handler must not run after it.
+                                e.stopPropagation();
+                                setSelectedCell({ row: rowIdx, col: ci });
+                                table.onMenu(e, rowIdx, ci, [...selected]);
+                              }
+                            : undefined
+                        }
+                        title={
+                          locked ??
+                          (editing && !table && !isEditing ? t("ws.grid.dblClickEdit") : undefined)
+                        }
                       >
                         {isEditing ? (
                           <input
@@ -639,6 +718,7 @@ export function SqlResultGrid({
                               value={cellVal}
                               column={c.name}
                               type={c.typeHint}
+                              maskTitle={table ? t("mask.editBlocked") : undefined}
                               // CellContent only calls these for a JSON or a
                               // binary cell, so they can be handed over flat.
                               // Not while the grid is editable (the data-file
@@ -646,15 +726,20 @@ export function SqlResultGrid({
                               // select-then-edit path, which must not be
                               // interrupted by a modal.
                               onJsonClick={
-                                editing
-                                  ? undefined
-                                  : () =>
-                                      setViewCell({
-                                        kind: "json",
-                                        column: c.name,
-                                        type: c.typeHint ?? "",
-                                        value: cellVal,
-                                      })
+                                table
+                                  ? () => {
+                                      setSelectedCell({ row: rowIdx, col: ci });
+                                      table.openCell(rowIdx, ci);
+                                    }
+                                  : editing
+                                    ? undefined
+                                    : () =>
+                                        setViewCell({
+                                          kind: "json",
+                                          column: c.name,
+                                          type: c.typeHint ?? "",
+                                          value: cellVal,
+                                        })
                               }
                               onBinClick={
                                 editing

@@ -1,0 +1,582 @@
+/* Elasticsearch workspace. The frame, the toolbar, the filter panel and the
+   cards are other slices' (imported by ElasticWorkspace); this is what only
+   Elasticsearch has. */
+
+.es-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* -- health: always a word beside the colour, or one for a screen reader -- */
+.es-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.es-health i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: #8fce5a;
+}
+.es-health.yellow i {
+  background: var(--warn);
+}
+/* A square, so red is told from green without the colour. */
+.es-health.red i {
+  background: var(--danger);
+  border-radius: 2px;
+}
+.es-health.closed,
+.es-health.none {
+  color: var(--text-dim);
+  gap: 4px;
+}
+.statusbar .es-health {
+  font-size: inherit;
+  color: inherit;
+}
+
+/* -- sidebar -- */
+.es-side-row.closed .mn-bucket-n,
+.es-side-row > .msym:first-child {
+  color: var(--text-dim);
+}
+.es-side .es-sec {
+  margin-top: 6px;
+}
+.es-hidden-toggle,
+.es-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.es-hidden-toggle {
+  margin-top: 10px;
+  padding: 6px 8px;
+}
+.es-hidden-toggle input,
+.es-check input {
+  accent-color: var(--accent);
+}
+
+/* -- notes -- */
+.es-why {
+  display: block;
+  margin-top: 4px;
+}
+.es-err {
+  margin: 10px 14px;
+  flex: none;
+}
+.es-err > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mn-set > .es-err,
+.mn-card > .es-err,
+.mn-modal .es-err {
+  margin-inline: 0;
+}
+.ckv-note button:disabled {
+  color: var(--text-faint);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* -- home -- */
+.es-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.es-sub {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.es-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.es-scroll > .ckv-note {
+  flex: none;
+}
+
+/* -- tables -- */
+.es-wide {
+  overflow-x: auto;
+}
+.es-table th {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.es-table td {
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.es-table td.num {
+  font-variant-numeric: tabular-nums;
+}
+.es-table td.bool {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.es-table td code,
+.mn-rule .es-name {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.es-table.es-static tbody tr,
+.es-table.es-map tbody tr {
+  cursor: default;
+}
+.es-table.es-static tbody tr:hover,
+.es-table.es-map tbody tr:hover {
+  background: none;
+}
+.es-table tr.es-closed td,
+.es-table tr.es-group td {
+  color: var(--text-dim);
+}
+.es-name {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  text-align: start;
+}
+.es-name:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.es-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: 7px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  font-family: var(--ui);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.es-acts {
+  text-align: end;
+  width: 64px;
+}
+.es-acts button {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  opacity: 0;
+}
+tr:hover .es-acts button,
+tr:focus-within .es-acts button {
+  opacity: 1;
+}
+tr:hover .es-acts button:disabled,
+tr:focus-within .es-acts button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.es-acts button:hover:not(:disabled) {
+  background: var(--bg3);
+  color: var(--text);
+}
+.es-acts button.del:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+/* -- stepper -- */
+.es-step {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg0);
+  flex: none;
+}
+.es-step button {
+  display: inline-flex;
+  padding: 6px;
+  color: var(--text-dim);
+}
+.es-step button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--bg2);
+}
+.es-step button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+.es-step b {
+  min-width: 26px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* -- data -- */
+.es-doc-area {
+  height: 260px;
+  font-size: 12px;
+  white-space: pre;
+}
+.es-docs {
+  flex: 1;
+  min-height: 0;
+  /* With the console open in a short window, an open filter panel leaves no
+     room: scroll the view rather than draw over the console. */
+  overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+}
+.es .table-toolbar .seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.es-tview {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  margin-inline-start: 4px;
+}
+.es-tmeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.es-raw-row {
+  align-items: flex-start;
+}
+textarea.es-raw {
+  height: 116px;
+  resize: vertical;
+  line-height: 1.5;
+  white-space: pre;
+}
+.es .filter-value.error {
+  border-color: var(--danger);
+}
+.es .filter-sqlpeek-code {
+  max-height: 180px;
+  overflow: auto;
+}
+.es-results {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 140px;
+  overflow: hidden;
+  transition: opacity 0.15s 0.2s;
+}
+/* Only when an answer takes a while: the old page stays readable. */
+.es-results.busy {
+  opacity: 0.6;
+}
+/* -- matches over time -- */
+.es-chart {
+  padding: 9px 14px 6px;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+.es-chart-h {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.es-chart-h b {
+  font-weight: 600;
+  color: var(--text);
+}
+.es-chart-h code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+}
+.es-chart-h .mn-link {
+  align-self: center;
+}
+.es-chart-none {
+  margin: 8px 0 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.es-chart-plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 8px;
+  margin-top: 6px;
+}
+.es-chart-y {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  height: 72px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.es-chart-bars {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 72px;
+  border-bottom: 1px solid var(--border);
+}
+.es-bar {
+  flex: 1 1 0;
+  min-width: 2px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 4px 4px 0 0;
+}
+.es-bar i {
+  display: block;
+  width: 100%;
+  max-width: 22px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+.es-bar:disabled {
+  cursor: default;
+}
+.es-bar.on {
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+}
+.es-bar.on i {
+  background: color-mix(in oklab, var(--accent) 78%, var(--text));
+}
+.es-bar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.es-chart-tip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: clamp(84px, var(--x), calc(100% - 84px));
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg3);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.es-chart-tip b {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.es-chart-tip span {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.es-chart-x {
+  grid-column: 2;
+  position: relative;
+  height: 18px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+.es-chart-x span {
+  position: absolute;
+  top: 3px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.es-chart-x span:first-child {
+  transform: none;
+  left: 0 !important;
+}
+.es-chart-x span:last-child:not(:first-child) {
+  transform: none;
+  left: auto !important;
+  right: 0;
+}
+
+/* -- structure, settings, shards, cluster -- */
+.es-fname {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.es-fname .msym {
+  color: var(--text-dim);
+}
+.es-fname i {
+  font-style: normal;
+  font-family: var(--ui);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  margin-inline-start: 4px;
+}
+.es-alias-add {
+  grid-template-columns: minmax(0, 220px) 1fr 24px;
+}
+.es-nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+.es-node {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg0);
+}
+.es-node.un {
+  border-style: dashed;
+  border-color: color-mix(in oklab, var(--warn) 55%, var(--border));
+}
+.es-node-h {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.es-node-h .msym {
+  color: var(--text-dim);
+}
+.es-node-h b {
+  font-family: var(--mono);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.es-node-h em {
+  font-style: normal;
+  margin-inline-start: auto;
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.es-node-s {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.es-shard {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  border: 1px solid var(--accent);
+  color: var(--text);
+  background: color-mix(in oklab, var(--accent) 22%, var(--bg1));
+}
+.es-shard b {
+  font-weight: 600;
+}
+.es-shard i {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.es-shard.r {
+  background: var(--bg1);
+  border-style: dashed;
+}
+.es-shard.unassigned {
+  border-color: var(--warn);
+  background: color-mix(in oklab, var(--warn) 14%, var(--bg1));
+}
+.es-nname {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.es-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.es-meter > span {
+  width: 70px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--bg3);
+  overflow: hidden;
+}
+.es-meter i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.es-meter i.warm {
+  background: color-mix(in oklab, var(--warn) 60%, var(--accent));
+}
+.es-meter i.hot {
+  background: var(--warn);
+}
+.es-meter em {
+  font-style: normal;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The console's columns line up only if spaces are kept. */
+.rcli-line.es-pre {
+  white-space: pre;
+}
+
+@container (max-width: 900px) {
+  .es .table-toolbar {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: 6px;
+  }
+  .es-sub {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .es-results {
+    transition: none;
+  }
+}

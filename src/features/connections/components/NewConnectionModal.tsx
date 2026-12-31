@@ -40,6 +40,7 @@ import { useToast } from "../../../shared/ui/toastContext";
 import {
   connectionTest,
   type ConnectionParams,
+  type ElasticAuth,
   type Jurisdiction,
   type PublicAddress,
   type SavedConnection,
@@ -73,6 +74,7 @@ const ENGINES: { engine: Engine; label: string }[] = [
   { engine: "minio", label: "MinIO" },
   { engine: "s3", label: "Amazon S3" },
   { engine: "r2", label: "R2" },
+  { engine: "elasticsearch", label: "Elasticsearch" },
 ];
 
 /** AWS regions offered in the DynamoDB and S3 forms. */
@@ -125,6 +127,8 @@ const DEFAULT_PORTS: Partial<Record<Engine, string>> = {
   consul: "8500",
   // MinIO: the S3 API port. 9001 is its web console.
   minio: "9000",
+  // Elasticsearch: the REST API port. 9300 is between nodes.
+  elasticsearch: "9200",
 };
 
 // The conventional superuser each engine ships with — prefilled into the User
@@ -218,7 +222,10 @@ interface FormState {
   s3Region: string;
   /** MinIO: the bucket goes in the path (true) or in front of the host. */
   pathStyle: boolean;
-  /** Consul and MinIO over https: a PEM file with the CA that signed the server's certificate. */
+  /** Elasticsearch: what the sign-in is. The user reuses `user`, and the key or
+   *  the password reuses `password`. */
+  esAuth: ElasticAuth["mode"];
+  /** Consul, MinIO and Elasticsearch over https: a PEM file with the CA that signed the server's certificate. */
   caCert: string;
   /** S3: only for temporary credentials. A secret, like `password`. */
   s3Token: string;
@@ -291,6 +298,7 @@ const INITIAL: FormState = {
   s3Region: "",
   pathStyle: true,
   caCert: "",
+  esAuth: "apiKey",
   s3Token: "",
   s3Endpoint: "",
   r2Account: "",
@@ -368,7 +376,9 @@ function reducer(state: FormState, action: Action): FormState {
               ? INITIAL.datacenter
               : state.datacenter,
         // Consul's default port depends on the scheme, so start from http.
-        protocol: action.engine === "consul" || action.engine === "minio" ? "http" : state.protocol,
+        protocol: ["consul", "minio", "elasticsearch"].includes(action.engine)
+          ? "http"
+          : state.protocol,
         test: IDLE,
       };
     }
@@ -519,6 +529,20 @@ function formStateFromConnection(c: SavedConnection): FormState {
       s3Region: p.region ?? "",
       accessKey: p.accessKey,
       pathStyle: p.pathStyle,
+      caCert: p.caCert ?? "",
+      ...sshFields,
+    };
+  }
+  // Elasticsearch: the key or password is NOT prefilled; a blank field keeps the
+  // stored one.
+  if (p.engine === "elasticsearch") {
+    return {
+      ...base,
+      protocol: p.protocol,
+      host: p.host,
+      port: String(p.port),
+      esAuth: p.auth.mode,
+      user: p.auth.mode === "basic" ? p.auth.user : "",
       caCert: p.caCert ?? "",
       ...sshFields,
     };
@@ -699,6 +723,7 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
     s3Region,
     pathStyle,
     caCert,
+    esAuth,
     s3Token,
     s3Endpoint,
     r2Account,
@@ -770,10 +795,13 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
       ...(p.tls ? { tls: p.tls } : {}),
       ...(p.datacenter ? { datacenter: p.datacenter } : {}),
       // Typesense has no TLS negotiation — the scheme *is* the protocol.
-      ...(p.engine === "typesense" || p.engine === "consul" || p.engine === "minio"
+      ...(["typesense", "consul", "minio", "elasticsearch"].includes(p.engine)
         ? { protocol: p.scheme === "https" ? "https" : "http" }
         : {}),
       ...(p.engine === "minio" && p.user ? { accessKey: p.user } : {}),
+      ...(p.engine === "elasticsearch"
+        ? { esAuth: p.apiKey || !p.user ? ("apiKey" as const) : ("basic" as const) }
+        : {}),
       // Mongo keeps the URI verbatim, which only means anything in URI mode.
       ...(p.uri ? { mongoUri: p.uri, mongoConnMode: "uri" as const } : {}),
       // Secrets never enter the form as plaintext: the password input keeps
@@ -839,6 +867,9 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
   // MinIO: Protocol, Host, Port, Region, the key pair and how buckets are
   // addressed. The SSH tunnel tab is shared.
   const isMinio = engine === "minio";
+  // Elasticsearch: Protocol, Host, Port, how to sign in and (for https) a CA
+  // certificate. No database and no TLS mode. The SSH tunnel tab is shared.
+  const isElastic = engine === "elasticsearch";
   // Cloudflare R2: its own form. The endpoint is built from the account ID and
   // the jurisdiction, so there is no host or port, and no tunnel.
   const isR2 = engine === "r2";
@@ -1092,6 +1123,28 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
           ...(s3Region.trim() ? { region: s3Region.trim() } : {}),
           accessKey: accessKey.trim(),
           pathStyle,
+          ...(protocol === "https" && caCert.trim() ? { caCert: caCert.trim() } : {}),
+          ...(ssh ? { ssh } : {}),
+        },
+      };
+    }
+
+    // Elasticsearch: the key or password travels via `secrets()`, never in
+    // params. An edit may leave it blank to keep the stored one, unless it now
+    // signs in another way: then the stored one is the wrong kind.
+    if (engine === "elasticsearch") {
+      const before = edit?.params.engine === "elasticsearch" ? edit.params.auth.mode : null;
+      if (esAuth === "basic" && !user.trim()) return { error: "User is required" };
+      if (esAuth !== "none" && before !== esAuth && !password && !importedSecret) {
+        return { error: esAuth === "apiKey" ? "API key is required" : "Password is required" };
+      }
+      return {
+        params: {
+          engine: "elasticsearch",
+          protocol,
+          host: host.trim(),
+          port: portNumber,
+          auth: esAuth === "basic" ? { mode: "basic", user: user.trim() } : { mode: esAuth },
           ...(protocol === "https" && caCert.trim() ? { caCert: caCert.trim() } : {}),
           ...(ssh ? { ssh } : {}),
         },
@@ -2021,7 +2074,173 @@ export function NewConnectionModal({ onClose, edit }: NewConnectionModalProps) {
               aria-labelledby={generalTabId}
               hidden={section !== "general"}
             >
-              {isMinio ? (
+              {isElastic ? (
+                // Elasticsearch field set: only what Elasticsearch has. No
+                // database, no TLS mode, and one of three ways to sign in.
+                <>
+                  <div className="span-2 form-note">
+                    <Icon name="search" size={14} />
+                    <span>
+                      Elasticsearch is reached over its <strong>REST API</strong>. There is no
+                      database to pick: you see every index your sign-in is allowed to see.
+                    </span>
+                  </div>
+                  <div className="span-2 ts-endpoint">
+                    <div className="form-field">
+                      <span className="form-field-label" id={protocolLabelId}>
+                        Protocol
+                      </span>
+                      <div
+                        className="seg proto-seg"
+                        role="radiogroup"
+                        aria-labelledby={protocolLabelId}
+                      >
+                        {(["http", "https"] as const).map((scheme) => (
+                          <button
+                            key={scheme}
+                            type="button"
+                            role="radio"
+                            aria-checked={protocol === scheme}
+                            className={"seg-btn" + (protocol === scheme ? " active" : "")}
+                            onClick={() => field({ protocol: scheme })}
+                          >
+                            {scheme}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <label>
+                      Host
+                      <input
+                        value={host}
+                        onChange={(e) => field({ host: e.target.value })}
+                        placeholder="localhost"
+                        spellCheck={false}
+                      />
+                    </label>
+                    <label>
+                      Port
+                      <input
+                        value={port}
+                        onChange={(e) => field({ port: e.target.value, portTouched: true })}
+                        spellCheck={false}
+                      />
+                    </label>
+                  </div>
+                  <div className="span-2 form-field">
+                    <span className="lbl-row">
+                      <span className="form-field-label" id={tabsBaseId + "-es-auth"}>
+                        Sign in with
+                      </span>
+                      <InfoHint text="An API key is the usual choice: it can be limited to some indices and taken back without changing a password. Make one in Kibana under Stack Management, or with POST /_security/api_key." />
+                    </span>
+                    <div
+                      className="seg proto-seg"
+                      role="radiogroup"
+                      aria-labelledby={tabsBaseId + "-es-auth"}
+                    >
+                      {(
+                        [
+                          ["apiKey", "API key"],
+                          ["basic", "User and password"],
+                          ["none", "None"],
+                        ] as const
+                      ).map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          role="radio"
+                          aria-checked={esAuth === mode}
+                          className={"seg-btn" + (esAuth === mode ? " active" : "")}
+                          // A key is not a password: what was typed for one does
+                          // not carry over to the other.
+                          onClick={() => {
+                            if (mode !== esAuth) field({ esAuth: mode, password: "" });
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {esAuth === "apiKey" ? (
+                    <label className="span-2">
+                      <span className="lbl-row">
+                        API key <span className="opt-tag">the encoded form</span>
+                        <InfoHint text="Kept in your system keychain and sent only to this cluster. What you can see and change follows its role: without the right privilege an action is turned off, and says which one it needs." />
+                      </span>
+                      <input
+                        type="password"
+                        value={password}
+                        onChange={(e) => field({ password: e.target.value })}
+                        placeholder="VnVhQ2ZHY0JDZGJrU…"
+                        autoComplete="off"
+                      />
+                    </label>
+                  ) : esAuth === "basic" ? (
+                    <>
+                      <label>
+                        User
+                        <input
+                          value={user}
+                          onChange={(e) => field({ user: e.target.value, userTouched: true })}
+                          placeholder="elastic"
+                          spellCheck={false}
+                          autoComplete="off"
+                        />
+                      </label>
+                      <label>
+                        <span className="lbl-row">
+                          Password
+                          <InfoHint text="Kept in your system keychain and sent only to this cluster. What you can see and change follows the user's roles." />
+                        </span>
+                        <input
+                          type="password"
+                          value={password}
+                          onChange={(e) => field({ password: e.target.value })}
+                          placeholder="••••••••••••"
+                          autoComplete="off"
+                        />
+                      </label>
+                    </>
+                  ) : (
+                    <div className="span-2 form-note">
+                      <Icon name="lock_open" size={14} />
+                      <span>
+                        Only for a cluster with security turned off, such as a local test node.
+                        Anyone who can reach it can read and delete everything.
+                      </span>
+                    </div>
+                  )}
+                  {protocol === "https" ? (
+                    <label className="span-2">
+                      <span className="lbl-row">
+                        CA certificate <span className="opt-tag">optional</span>
+                        <InfoHint text="A self-managed cluster signs its own certificate when it is first started. Point at its http_ca.crt, found in the config/certs folder of any node. Leave empty for Elastic Cloud or a certificate your system already trusts." />
+                      </span>
+                      <div className="file-row">
+                        <input
+                          value={tildify(caCert, home)}
+                          onChange={(e) => field({ caCert: expandTilde(e.target.value, home) })}
+                          placeholder="~/elasticsearch/config/certs/http_ca.crt"
+                          spellCheck={false}
+                        />
+                        <Btn variant="tonal" small onClick={() => void browseCaFile()}>
+                          Browse…
+                        </Btn>
+                      </div>
+                    </label>
+                  ) : esAuth !== "none" ? (
+                    <div className="span-2 form-note">
+                      <Icon name="warning" size={14} />
+                      <span>
+                        Over http the {esAuth === "apiKey" ? "key" : "password"} travels
+                        unprotected. Use https unless the cluster is on this machine.
+                      </span>
+                    </div>
+                  ) : null}
+                </>
+              ) : isMinio ? (
                 // MinIO field set: only what MinIO has. No database, user,
                 // password or TLS mode.
                 <>

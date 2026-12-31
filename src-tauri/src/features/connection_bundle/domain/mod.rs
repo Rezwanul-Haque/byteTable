@@ -436,6 +436,12 @@ pub fn detail_line(params: &ConnectionParams) -> String {
             host,
             port,
             ..
+        }
+        | P::Elasticsearch {
+            protocol,
+            host,
+            port,
+            ..
         } => format!("{}://{host}:{port}", protocol.as_scheme()),
         P::S3 {
             region, endpoint, ..
@@ -509,6 +515,11 @@ pub fn endpoint_fingerprint(params: &ConnectionParams) -> String {
         ConnectionParams::Minio { access_key, .. } | ConnectionParams::R2 { access_key, .. } => {
             Some(access_key.as_str())
         }
+        ConnectionParams::Elasticsearch { auth, .. } => match auth {
+            crate::shared::engine::ElasticAuth::Basic { user } => Some(user.as_str()),
+            crate::shared::engine::ElasticAuth::ApiKey
+            | crate::shared::engine::ElasticAuth::None => None,
+        },
     };
     let ssh = match params.ssh() {
         Some(cfg) => format!(

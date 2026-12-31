@@ -12,11 +12,13 @@
 //! - [`search`]     — Typesense search index, `SearchConnection`
 //! - [`registry`]   — Consul key-value + catalog, `RegistryConnection`
 //! - [`object_store`] — MinIO / S3 buckets and objects, `ObjectStoreConnection`
+//! - [`index_store`] — Elasticsearch indices and documents, `IndexStoreConnection`
 //!
 //! `shared` re-exports each at its historical path (`crate::shared::engine` =
 //! [`sql`], `crate::shared::keyvalue`, …) so the grouping is physical only.
 
 pub mod document;
+pub mod index_store;
 pub mod keyvalue;
 pub mod mongo;
 pub mod object_store;
@@ -72,6 +74,8 @@ pub enum OpenConnection {
     Registry(Arc<dyn registry::RegistryConnection>),
     /// An object-storage connection (`Minio`): buckets and objects over S3.
     Object(Arc<dyn object_store::ObjectStoreConnection>),
+    /// An Elasticsearch connection: indices, data streams and aliases.
+    Index(Arc<dyn index_store::IndexStoreConnection>),
 }
 
 impl OpenConnection {
@@ -88,6 +92,7 @@ impl OpenConnection {
             Self::Search(_) => ConnectionKind::Search,
             Self::Registry(_) => ConnectionKind::Registry,
             Self::Object(_) => ConnectionKind::Object,
+            Self::Index(_) => ConnectionKind::Index,
         }
     }
 
@@ -102,6 +107,7 @@ impl OpenConnection {
             Self::Search(c) => c.engine_info(),
             Self::Registry(c) => c.engine_info(),
             Self::Object(c) => c.engine_info(),
+            Self::Index(c) => c.engine_info(),
         }
     }
 
@@ -149,6 +155,11 @@ impl OpenConnection {
         Self::Object(Arc::new(connection))
     }
 
+    /// Wrap an Elasticsearch connection (the `engines::elasticsearch` adapter).
+    pub fn index_store(connection: impl index_store::IndexStoreConnection + 'static) -> Self {
+        Self::Index(Arc::new(connection))
+    }
+
     /// The SQL connection, consuming the enum, or `None` for a key-value one.
     /// Used by the SQL adapters' own tests, which open a connector and then
     /// exercise the [`EngineConnection`] surface directly.
@@ -161,7 +172,8 @@ impl OpenConnection {
             | Self::WideColumn(_)
             | Self::Search(_)
             | Self::Registry(_)
-            | Self::Object(_) => None,
+            | Self::Object(_)
+            | Self::Index(_) => None,
         }
     }
 
@@ -176,7 +188,8 @@ impl OpenConnection {
             | Self::WideColumn(_)
             | Self::Search(_)
             | Self::Registry(_)
-            | Self::Object(_) => None,
+            | Self::Object(_)
+            | Self::Index(_) => None,
         }
     }
 
@@ -191,7 +204,8 @@ impl OpenConnection {
             | Self::WideColumn(_)
             | Self::Search(_)
             | Self::Registry(_)
-            | Self::Object(_) => None,
+            | Self::Object(_)
+            | Self::Index(_) => None,
         }
     }
 
@@ -206,7 +220,8 @@ impl OpenConnection {
             | Self::WideColumn(_)
             | Self::Search(_)
             | Self::Registry(_)
-            | Self::Object(_) => None,
+            | Self::Object(_)
+            | Self::Index(_) => None,
         }
     }
 
@@ -223,7 +238,8 @@ impl OpenConnection {
             | Self::Mongo(_)
             | Self::Search(_)
             | Self::Registry(_)
-            | Self::Object(_) => None,
+            | Self::Object(_)
+            | Self::Index(_) => None,
         }
     }
 
@@ -238,7 +254,8 @@ impl OpenConnection {
             | Self::Mongo(_)
             | Self::WideColumn(_)
             | Self::Registry(_)
-            | Self::Object(_) => None,
+            | Self::Object(_)
+            | Self::Index(_) => None,
         }
     }
 
@@ -253,7 +270,8 @@ impl OpenConnection {
             | Self::Mongo(_)
             | Self::WideColumn(_)
             | Self::Search(_)
-            | Self::Object(_) => None,
+            | Self::Object(_)
+            | Self::Index(_) => None,
         }
     }
 
@@ -268,7 +286,24 @@ impl OpenConnection {
             | Self::Mongo(_)
             | Self::WideColumn(_)
             | Self::Search(_)
-            | Self::Registry(_) => None,
+            | Self::Registry(_)
+            | Self::Index(_) => None,
+        }
+    }
+
+    /// The Elasticsearch connection, consuming the enum, or `None` otherwise.
+    /// Used by the `engines::elasticsearch` integration tests.
+    pub fn into_index_store(self) -> Option<Arc<dyn index_store::IndexStoreConnection>> {
+        match self {
+            Self::Index(c) => Some(c),
+            Self::Sql(_)
+            | Self::Kv(_)
+            | Self::Document(_)
+            | Self::Mongo(_)
+            | Self::WideColumn(_)
+            | Self::Search(_)
+            | Self::Registry(_)
+            | Self::Object(_) => None,
         }
     }
 }
@@ -302,4 +337,8 @@ pub enum ConnectionKind {
     /// the engine the user recognises, as for the arms above.
     #[serde(rename = "minio")]
     Object,
+    /// An Elasticsearch connection → the Elasticsearch workspace. The wire token
+    /// is the engine the user recognises, as for the arms above.
+    #[serde(rename = "elasticsearch")]
+    Index,
 }

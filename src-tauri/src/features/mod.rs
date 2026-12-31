@@ -13,6 +13,7 @@ pub mod explain;
 pub mod export;
 pub mod file_open;
 pub mod generate;
+pub mod index_store;
 pub mod insights;
 pub mod introspection;
 pub mod keyvalue;

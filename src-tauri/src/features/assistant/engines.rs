@@ -38,6 +38,8 @@ const REDIS_MAX_PATTERNS: usize = 60;
 const CONSUL_SAMPLE_KEYS: usize = 2000;
 /// Buckets described to the model.
 const MINIO_MAX_BUCKETS: usize = 20;
+/// Elasticsearch indices and data streams whose fields are read.
+const ELASTIC_MAX_INDICES: usize = 40;
 /// Consul services listed by name.
 const CONSUL_MAX_SERVICES: usize = 60;
 
@@ -51,6 +53,7 @@ pub enum Conn {
     Kv(Arc<dyn crate::shared::keyvalue::KeyValueConnection>),
     Registry(Arc<dyn crate::shared::registry::RegistryConnection>),
     Object(Arc<dyn crate::shared::object_store::ObjectStoreConnection>),
+    Index(Arc<dyn crate::shared::index_store::IndexStoreConnection>),
 }
 
 impl Conn {
@@ -85,6 +88,9 @@ impl Conn {
         if let Ok(c) = manager.get_object_store(handle).await {
             return Ok(Self::Object(c));
         }
+        if let Ok(c) = manager.get_index_store(handle).await {
+            return Ok(Self::Index(c));
+        }
         Err(sql
             .err()
             .unwrap_or_else(|| AppError::NotFound("connection".into())))
@@ -100,6 +106,7 @@ impl Conn {
             Self::Kv(_) => Language::Redis,
             Self::Registry(_) => Language::Consul,
             Self::Object(_) => Language::Minio,
+            Self::Index(_) => Language::Elasticsearch,
         }
     }
 
@@ -114,6 +121,7 @@ impl Conn {
             Self::Kv(c) => c.engine_info(),
             Self::Registry(c) => c.engine_info(),
             Self::Object(c) => c.engine_info(),
+            Self::Index(c) => c.engine_info(),
         };
         dialect(info.engine, &info.server_version)
     }
@@ -132,10 +140,12 @@ impl Conn {
             Self::Kv(c) => kv_patterns(c, db_of(scope)).await?,
             Self::Registry(c) => consul_tables(c, scope).await?,
             Self::Object(c) => object_tables(c).await?,
+            Self::Index(c) => index_tables(c).await?,
         };
         let name = match self {
             Self::Doc(_) => "DynamoDB".to_string(),
             Self::Search(_) => "Typesense".to_string(),
+            Self::Index(_) => "Elasticsearch".to_string(),
             Self::Kv(_) => format!("db{}", db_of(scope)),
             Self::Object(c) => c.engine_info().engine.display_name().to_string(),
             Self::Registry(_) if scope.trim().is_empty() => "Consul".to_string(),
@@ -195,6 +205,11 @@ impl Conn {
                 doc_sample(c.find(scope, table, req).await?.docs)
             }
             Self::Search(c) => doc_sample(c.documents(table, 1, n).await?.documents),
+            Self::Index(c) => {
+                let body = serde_json::json!({ "size": n });
+                let hits = c.search(table, body, false).await?.hits;
+                doc_sample(hits.into_iter().map(|h| h.source).collect())
+            }
             Self::Kv(_) => {
                 return Err(AppError::Unsupported(
                     "Redis values are never sent to the assistant.".into(),
@@ -230,6 +245,7 @@ pub fn dialect(engine: Engine, server_version: &str) -> String {
         Engine::Minio => "MinIO",
         Engine::S3 => "Amazon S3",
         Engine::R2 => "Cloudflare R2",
+        Engine::Elasticsearch => "Elasticsearch",
         Engine::Redis => "Redis",
         #[allow(unreachable_patterns)]
         _ => "SQL",
@@ -526,6 +542,53 @@ async fn search_tables(
             note: None,
         })
         .collect())
+}
+
+/// Elasticsearch: each open index, data stream and alias with its mapped
+/// fields. Hidden and system indices are left out, and so is every value.
+async fn index_tables(
+    conn: &Arc<dyn crate::shared::index_store::IndexStoreConnection>,
+) -> Result<Vec<TableSnap>, AppError> {
+    let all = conn.overview().await?;
+    let mut names: Vec<(String, String)> = Vec::new();
+    names.extend(
+        all.streams
+            .iter()
+            .filter(|s| !s.hidden && !s.system)
+            .map(|s| (s.name.clone(), "data stream".to_string())),
+    );
+    names.extend(
+        all.indices
+            .iter()
+            .filter(|i| !i.hidden && !i.system && i.open)
+            .map(|i| (i.name.clone(), "index".to_string())),
+    );
+    let mut tables = Vec::new();
+    for (name, note) in names.into_iter().take(ELASTIC_MAX_INDICES) {
+        // One unreadable mapping must not lose the others.
+        let Ok(fields) = conn.fields(&name).await else {
+            continue;
+        };
+        let columns = fields
+            .iter()
+            .map(|f| {
+                let tag = if f.keyword {
+                    Some(format!("exact copy in {}.keyword", f.path))
+                } else {
+                    f.nested.as_ref().map(|n| format!("inside nested {n}"))
+                };
+                col(&f.path, &f.ty, false, tag)
+            })
+            .collect();
+        tables.push(TableSnap {
+            name,
+            comment: None,
+            columns,
+            indexes: Vec::new(),
+            note: Some(note),
+        });
+    }
+    Ok(tables)
 }
 
 /// Redis: the shape of the key names, from a SCAN sample — `user:*:session`

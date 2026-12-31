@@ -183,7 +183,9 @@ export function UndoDetail({ workspace, id }: { workspace: Workspace; id: string
                 ? "history.detail.notAtomic.redis"
                 : workspace.info.engine === "typesense"
                   ? "history.detail.notAtomic.typesense"
-                  : "history.detail.notAtomic",
+                  : workspace.info.engine === "elasticsearch"
+                    ? "history.detail.notAtomic.elasticsearch"
+                    : "history.detail.notAtomic",
           )}
         </div>
       ) : null}

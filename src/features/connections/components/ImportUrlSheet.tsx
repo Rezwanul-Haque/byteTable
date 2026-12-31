@@ -38,6 +38,7 @@ const RECOGNISED = [
   "http:// (Typesense)",
   "http://…:8500 (Consul)",
   "http://…:9000 (MinIO)",
+  "https://…:9200 (Elasticsearch)",
   "sqlite://",
   "jdbc:…",
   "Server=…;",
@@ -214,7 +215,7 @@ function mapRows(parsed: ImportedConnection, t: ReturnType<typeof useT>): MapRow
   if (parsed.apiKey) rows.push([t("conn.row.apiKey"), MASK, "secret"]);
   if (parsed.tls) {
     rows.push(
-      parsed.engine === "typesense" || parsed.engine === "consul" || parsed.engine === "minio"
+      ["typesense", "consul", "minio", "elasticsearch"].includes(parsed.engine)
         ? [t("conn.row.protocol"), parsed.scheme]
         : [t("conn.row.tls"), parsed.tls],
     );

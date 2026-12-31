@@ -29,7 +29,7 @@ make fmt          # prettier + rustfmt auto-format
 make build        # production Tauri bundle (pnpm tauri build)
 make dev-cert     # macOS: one-time self-signed cert for keychain prompt avoidance
 make tag VERSION=x.y.z  # bump, commit, tag, push (triggers release workflow)
-make db-up        # Docker: Postgres/MySQL/SQL Server/Redis/Redis Cluster/DynamoDB/MongoDB/Cassandra/ClickHouse/Typesense/Consul/MinIO/S3 + seed
+make db-up        # Docker: Postgres/MySQL/SQL Server/Redis/Redis Cluster/DynamoDB/MongoDB/Cassandra/ClickHouse/Typesense/Consul/MinIO/S3/Elasticsearch + seed
 make db-down      # stop + wipe volumes (both compose projects)
 make redis-cluster-up    # just the 3-master/3-replica Redis Cluster (7001-7006) + form + seed
 make redis-cluster-down  # just the cluster rig
@@ -66,7 +66,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 
 ## Testing
 
-- Rust tests run via `cargo test --all-features` from `src-tauri/`. SQLite is unit-testable in-process. MySQL/Postgres/SQL Server/Redis/DynamoDB/MongoDB/Cassandra/Typesense/Consul/MinIO integration tests need Docker databases (`make db-up`); each is gated behind a `BYTETABLE_TEST_*_URL` env var (SQL Server: `BYTETABLE_TEST_MSSQL_URL`; Typesense also reads `BYTETABLE_TEST_TYPESENSE_KEY`; Consul is `BYTETABLE_TEST_CONSUL_URL`, on the offset port 58500, with an optional `BYTETABLE_TEST_CONSUL_TOKEN`; MinIO is `BYTETABLE_TEST_MINIO_URL`, on the offset port 59000, with `BYTETABLE_TEST_MINIO_READER=reader` for the read-only key; Amazon S3 is `BYTETABLE_TEST_S3_URL`, a Moto stand-in on the offset port 55100; Cloudflare R2 has no local stand-in, so its suite needs a real account: `BYTETABLE_TEST_R2_ACCOUNT`, `_KEY` and `_SECRET`; the Redis Cluster reader has its own `BYTETABLE_TEST_REDIS_CLUSTER_URL`, satisfied by `make redis-cluster-up`).
+- Rust tests run via `cargo test --all-features` from `src-tauri/`. SQLite is unit-testable in-process. MySQL/Postgres/SQL Server/Redis/DynamoDB/MongoDB/Cassandra/Typesense/Consul/MinIO/Elasticsearch integration tests need Docker databases (`make db-up`); each is gated behind a `BYTETABLE_TEST_*_URL` env var (SQL Server: `BYTETABLE_TEST_MSSQL_URL`; Typesense also reads `BYTETABLE_TEST_TYPESENSE_KEY`; Consul is `BYTETABLE_TEST_CONSUL_URL`, on the offset port 58500, with an optional `BYTETABLE_TEST_CONSUL_TOKEN`; MinIO is `BYTETABLE_TEST_MINIO_URL`, on the offset port 59000, with `BYTETABLE_TEST_MINIO_READER=reader` for the read-only key; Elasticsearch is `BYTETABLE_TEST_ELASTICSEARCH_URL`, with the user in it, on the offset port 59200, plus `BYTETABLE_TEST_ELASTICSEARCH_CA` for an https one; Amazon S3 is `BYTETABLE_TEST_S3_URL`, a Moto stand-in on the offset port 55100; Cloudflare R2 has no local stand-in, so its suite needs a real account: `BYTETABLE_TEST_R2_ACCOUNT`, `_KEY` and `_SECRET`; the Redis Cluster reader has its own `BYTETABLE_TEST_REDIS_CLUSTER_URL`, satisfied by `make redis-cluster-up`).
 - Frontend tests run on **Vitest** via `pnpm test` (`vitest run`); config lives in `vite.config.ts`, not a separate file. The suites are pure logic in `*.test.ts` co-located with the module they cover (`include: ["src/**/*.test.ts"]`), so they run in the default `node` environment — there are no component or DOM tests, and adding one means opting that file into jsdom.
 - Test fixtures use offset Docker ports (e.g. Postgres on 55432).
 

@@ -41,7 +41,8 @@
 //! follow this, as does `typesense` (search), which swaps `value.rs` for
 //! `http.rs` (the reqwest transport) + `terms.rs` (the sampled term dictionary
 //! behind the empty-state diagnosis), and `consul` (registry), which keeps
-//! `http.rs` and needs no `terms.rs`, and `s3` (object_store), whose
+//! `http.rs` and needs no `terms.rs`, `elasticsearch` (index_store), which is
+//! built the same way, and `s3` (object_store), whose
 //! `client.rs` builds the S3 client and `aws/` is the Amazon S3 connector.
 //! `minio` and `r2` are connectors on top of `s3`: each opens its adapter on its own
 //! endpoint with its own profile, and `minio` adds the few MinIO-only calls
@@ -52,6 +53,7 @@ pub mod cassandra;
 pub mod clickhouse;
 pub mod consul;
 pub mod dynamo;
+pub mod elasticsearch;
 pub mod minio;
 pub mod mongo;
 pub mod mssql;

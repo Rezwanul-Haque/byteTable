@@ -57,6 +57,8 @@ export const ENGINE_OBJECTS: Record<Engine, ObjectClass[]> = {
   minio: [],
   s3: [],
   r2: [],
+  // Elasticsearch: indices, data streams and aliases, browsed by its own workspace.
+  elasticsearch: [],
 };
 
 /** The non-table object classes for an engine, in display order (the bottom
@@ -91,6 +93,7 @@ export const ENGINE_DIALECT: Record<Engine, string> = {
   minio: "MinIO",
   s3: "Amazon S3",
   r2: "Cloudflare R2",
+  elasticsearch: "Elasticsearch",
 };
 
 /** Engine-aware `CREATE …` template for a new object (design Prompt 4). Opens

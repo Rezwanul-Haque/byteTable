@@ -60,7 +60,7 @@ async function ready(): Promise<void> {
 }
 
 /**
- * File → New Connection: the engine picker with all fourteen engines, and the TLS /
+ * File → New Connection: the engine picker with all fifteen engines, and the TLS /
  * SSH / paste-a-URL controls. Test and Save are desktop-only in the demo.
  * Shared by the four recipes above, so moving between them keeps the dialog.
  */

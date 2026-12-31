@@ -52,6 +52,8 @@ export const ENGINE_META: Record<BadgeEngine, EngineMeta> = {
   minio: { label: "MinIO", short: "Mi", color: "#c72c48" },
   s3: { label: "Amazon S3", short: "S3", color: "#569a31" },
   r2: { label: "Cloudflare R2", short: "R2", color: "#f6821f" },
+  // Elasticsearch: the teal of its own mark.
+  elasticsearch: { label: "Elasticsearch", short: "Es", color: "#00bfb3" },
   // Data file (M35): not a database engine — the violet badge a CSV/TSV
   // workspace wears in the rail, title bar and sidebar (prototype ui.jsx
   // ENGINE_META.csv), distinct from Cassandra's cyan and Redis's vermilion.

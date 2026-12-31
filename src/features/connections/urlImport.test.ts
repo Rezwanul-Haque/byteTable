@@ -233,6 +233,31 @@ describe("parseConnUri", () => {
           warns: ["password is embedded"],
         },
       ],
+      // Elasticsearch's port, with the user in front.
+      [
+        "https://elastic:changeme@es.internal:9200/orders",
+        {
+          scheme: "https",
+          engine: "elasticsearch",
+          host: "es.internal",
+          port: "9200",
+          user: "elastic",
+          password: "changeme",
+          tls: "require",
+          warns: ["password is embedded"],
+        },
+      ],
+      // Elastic Cloud's host name; without a port it is https's own.
+      [
+        "https://shop.es.eu-west-1.aws.elastic.cloud",
+        {
+          scheme: "https",
+          engine: "elasticsearch",
+          host: "shop.es.eu-west-1.aws.elastic.cloud",
+          port: "443",
+          tls: "require",
+        },
+      ],
       // No port: the scheme picks Consul's, not Typesense's.
       [
         "https://consul.example.com/v1/kv/app",

@@ -86,6 +86,13 @@ pub enum Engine {
     /// bucket policies. The same port family as MinIO, opened by
     /// [`crate::engines::r2`] on the S3 adapter.
     R2,
+    /// Elasticsearch — indices, data streams and aliases holding JSON documents,
+    /// reached over a REST API (default 9200). No SQL and no database: an API
+    /// key, a user and password, or nothing. It implements its own port family
+    /// in [`crate::shared::index_store`]; the [`OpenConnection`] kind seam keeps
+    /// it apart from every other family. Reached with `reqwest` in
+    /// [`crate::engines::elasticsearch`].
+    Elasticsearch,
 }
 
 impl Engine {
@@ -106,6 +113,7 @@ impl Engine {
             Self::Minio => "MinIO",
             Self::S3 => "Amazon S3",
             Self::R2 => "Cloudflare R2",
+            Self::Elasticsearch => "Elasticsearch",
         }
     }
 }
@@ -519,6 +527,39 @@ pub enum ConnectionParams {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         public_addresses: Vec<PublicAddress>,
     },
+    /// Elasticsearch — reached over its REST API (default port 9200).
+    ///
+    /// There is **no database** and **no `tls_mode`**: the [`Protocol`] scheme is
+    /// the whole transport choice, and every index the sign-in may see is
+    /// listed. The API key or the password is the secret and lives in the OS
+    /// keychain (account `{id}`), never here. `ca_cert` is a path to a PEM file,
+    /// for a self-managed cluster that signed its own certificate.
+    Elasticsearch {
+        protocol: Protocol,
+        host: String,
+        port: u16,
+        auth: ElasticAuth,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ca_cert: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ssh: Option<SshConfig>,
+    },
+}
+
+/// How an Elasticsearch connection signs in. The secret half is never here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "mode",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ElasticAuth {
+    /// An API key, in the encoded form Elasticsearch hands out.
+    ApiKey,
+    /// A user and password.
+    Basic { user: String },
+    /// Security is turned off on the cluster.
+    None,
 }
 
 /// Where Cloudflare promises to keep an R2 bucket's data. Each has its own
@@ -580,6 +621,7 @@ impl ConnectionParams {
             Self::Minio { .. } => Engine::Minio,
             Self::S3 { .. } => Engine::S3,
             Self::R2 { .. } => Engine::R2,
+            Self::Elasticsearch { .. } => Engine::Elasticsearch,
         }
     }
 
@@ -600,6 +642,7 @@ impl ConnectionParams {
             | Self::Typesense { ssh, .. }
             | Self::Consul { ssh, .. }
             | Self::Minio { ssh, .. }
+            | Self::Elasticsearch { ssh, .. }
             | Self::Redis { ssh, .. } => ssh.as_ref(),
         }
     }
@@ -619,6 +662,8 @@ impl ConnectionParams {
             Self::Dynamodb { auth, .. } | Self::S3 { auth, .. } => {
                 matches!(auth, DynamoAuth::Keys { .. })
             }
+            // A cluster with security turned off has nothing to look up.
+            Self::Elasticsearch { auth, .. } => !matches!(auth, ElasticAuth::None),
             _ => true,
         }
     }
@@ -1075,6 +1120,40 @@ impl<'de> Deserialize<'de> for ConnectionParams {
                         })
                         .filter(|p| !p.bucket.is_empty() && !p.address.is_empty())
                         .collect(),
+                })
+            }
+            "elasticsearch" => {
+                let text = |k: &str| {
+                    value
+                        .get(k)
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string)
+                };
+                Ok(ConnectionParams::Elasticsearch {
+                    protocol: match value.get("protocol") {
+                        Some(p) => Protocol::deserialize(p.clone()).map_err(D::Error::custom)?,
+                        // Since version 8 a cluster expects https.
+                        None => Protocol::Https,
+                    },
+                    host: text("host").unwrap_or_else(|| "localhost".to_string()),
+                    port: value
+                        .get("port")
+                        .and_then(serde_json::Value::as_u64)
+                        .and_then(|p| u16::try_from(p).ok())
+                        .unwrap_or(9200),
+                    auth: match value.get("auth") {
+                        Some(a) => ElasticAuth::deserialize(a.clone()).map_err(D::Error::custom)?,
+                        None => ElasticAuth::ApiKey,
+                    },
+                    ca_cert: text("caCert"),
+                    ssh: match value.get("ssh") {
+                        Some(serde_json::Value::Null) | None => None,
+                        Some(s) => {
+                            Some(SshConfig::deserialize(s.clone()).map_err(D::Error::custom)?)
+                        }
+                    },
                 })
             }
             other => Err(D::Error::custom(format!("unknown engine tag '{other}'"))),

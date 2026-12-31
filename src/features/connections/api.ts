@@ -269,7 +269,24 @@ export type ConnectionParams =
       /** Where a bucket can be read without a key. The S3 API cannot tell, so
        *  it is only what the user entered. */
       publicAddresses?: PublicAddress[];
+    }
+  | {
+      // Elasticsearch, over its REST API (default port 9200). No database and
+      // no `tlsMode`: every index the sign-in may see is listed. The API key or
+      // the password lives in the OS keychain, never here. `caCert` is a path
+      // to a PEM file, for a self-managed cluster that signed its own
+      // certificate.
+      engine: "elasticsearch";
+      protocol: Protocol;
+      host: string;
+      port: number;
+      auth: ElasticAuth;
+      caCert?: string;
+      ssh?: SshConfig;
     };
+
+/** How an Elasticsearch connection signs in — mirrors Rust's `ElasticAuth`. */
+export type ElasticAuth = { mode: "apiKey" } | { mode: "basic"; user: string } | { mode: "none" };
 
 /** Mirrors Rust's `Jurisdiction`: each has its own endpoint. */
 export type Jurisdiction = "default" | "eu" | "us" | "fedramp";
@@ -345,7 +362,8 @@ export type ConnectionKind =
   | "cassandra"
   | "typesense"
   | "consul"
-  | "minio";
+  | "minio"
+  | "elasticsearch";
 
 /**
  * Server identity for the Redis dashboard header — mirrors Rust's
@@ -654,7 +672,7 @@ export function connectionDetail(params: ConnectionParams): string {
     const url = params.protocol + "://" + params.host + ":" + params.port;
     return params.datacenter ? url + " · " + params.datacenter : url;
   }
-  if (params.engine === "minio") {
+  if (params.engine === "minio" || params.engine === "elasticsearch") {
     return params.protocol + "://" + params.host + ":" + params.port;
   }
   // S3: whose sign-in, and where from.
@@ -741,6 +759,9 @@ export function connectionUser(params: ConnectionParams): string | null {
   // The access key is who a MinIO or R2 connection signs in as.
   if (params.engine === "minio" || params.engine === "r2") return params.accessKey || null;
   if (params.engine === "s3") return null;
+  if (params.engine === "elasticsearch") {
+    return params.auth.mode === "basic" ? params.auth.user || null : null;
+  }
   const user = params.user?.trim();
   return user ? user : null;
 }

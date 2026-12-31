@@ -34,6 +34,7 @@ const MARKS: BadgeEngine[] = [
   "minio",
   "s3",
   "r2",
+  "elasticsearch",
   "csv",
 ];
 const ENVS: Env[] = ["dev", "staging", "production"];

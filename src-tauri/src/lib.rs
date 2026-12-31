@@ -279,7 +279,6 @@ fn migrate_legacy_config_dir(new_dir: &std::path::Path) {
     let _ = std::fs::write(&sentinel, b"com.bytetable.app -> com.bytetable.desktop\n");
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// Every engine's connector, registered once — the app's composition root and
 /// the headless MCP server (`bytetable mcp`) build the same set.
 fn connector_registry() -> ConnectorRegistry {
@@ -320,6 +319,21 @@ fn connector_registry() -> ConnectorRegistry {
     // the manager's `get_search` kind seam. Reached over the Typesense
     // HTTP API by the `reqwest`-based adapter, like ClickHouse.
     registry.register(Engine::Typesense, Arc::new(TypesenseConnector));
+    // Consul: a key-value store beside a service catalog. Its connector
+    // returns an `OpenConnection::Registry`, kept apart from every
+    // other family by the manager's `get_registry` kind seam. Reached
+    // over the Consul HTTP API by the `reqwest`-based adapter.
+    registry.register(Engine::Consul, Arc::new(ConsulConnector));
+    // MinIO and other S3-compatible stores: buckets of files. Its
+    // connector returns an `OpenConnection::Object`, kept apart from
+    // every other family by the manager's `get_object_store` seam.
+    registry.register(Engine::Minio, Arc::new(MinioConnector));
+    // Amazon S3: the same adapter, one client per region.
+    registry.register(Engine::S3, Arc::new(S3Connector));
+    // Cloudflare R2: the same adapter, on Cloudflare's endpoint.
+    registry.register(Engine::R2, Arc::new(R2Connector));
+    // Elasticsearch: indices, data streams and aliases over its REST API.
+    registry.register(Engine::Elasticsearch, Arc::new(ElasticsearchConnector));
     registry
 }
 
@@ -408,6 +422,7 @@ pub fn main_entry() -> std::process::ExitCode {
     std::process::ExitCode::SUCCESS
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // WebKitGTK (Linux Tauri webview) on X11 has a broken accelerated-compositing
     // path: virtualized data-grid rows are absolutely positioned and moved with
@@ -611,21 +626,6 @@ pub fn run() {
                     approver,
                 ));
             }
-            // Consul: a key-value store beside a service catalog. Its connector
-            // returns an `OpenConnection::Registry`, kept apart from every
-            // other family by the manager's `get_registry` kind seam. Reached
-            // over the Consul HTTP API by the `reqwest`-based adapter.
-            registry.register(Engine::Consul, Arc::new(ConsulConnector));
-            // MinIO and other S3-compatible stores: buckets of files. Its
-            // connector returns an `OpenConnection::Object`, kept apart from
-            // every other family by the manager's `get_object_store` seam.
-            registry.register(Engine::Minio, Arc::new(MinioConnector));
-            // Amazon S3: the same adapter, one client per region.
-            registry.register(Engine::S3, Arc::new(S3Connector));
-            // Cloudflare R2: the same adapter, on Cloudflare's endpoint.
-            registry.register(Engine::R2, Arc::new(R2Connector));
-            // Elasticsearch: indices, data streams and aliases over its REST API.
-            registry.register(Engine::Elasticsearch, Arc::new(ElasticsearchConnector));
             app.manage(ConnectionsState::new(
                 Arc::clone(&repository),
                 registry,

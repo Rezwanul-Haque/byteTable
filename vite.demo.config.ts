@@ -115,6 +115,9 @@ export default defineConfig(async ({ command }) => {
   return {
     plugins: [react(), renameEntry(), featureList(), appSplash()],
     base: "./",
+    // Its own dep cache: sharing the app's `node_modules/.vite` would let a demo
+    // server overwrite the files a running `make dev` is still serving.
+    cacheDir: "node_modules/.vite-demo",
     define: {
       __DEMO_VERSION__: JSON.stringify(pkg.version),
       __DEMO_STARS__: JSON.stringify(snapshot.stars),

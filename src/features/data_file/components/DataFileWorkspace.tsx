@@ -290,12 +290,12 @@ export function DataFileWorkspace({
             <AiAskTool workspace={workspace} className="tabbar-tool" />
             <button
               type="button"
-              className="tabbar-tool"
-              onClick={() => openTab(workspace.id, "sql")}
+              className="tabbar-tool tabbar-tool-icon"
               title={t("dfile.queryToolTitle")}
+              aria-label={t("dfile.queryToolTitle")}
+              onClick={() => openTab(workspace.id, "sql")}
             >
               <Icon name="code" size={15} />
-              <span>SQL</span>
             </button>
             <button
               type="button"

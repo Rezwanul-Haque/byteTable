@@ -371,7 +371,7 @@ export const en = {
   "ws.connect.removeConn": "Remove connection",
   "ws.connect.openFileTitle": "Open a database or data file",
   "ws.connect.footnote":
-    "SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Elasticsearch · Consul · MinIO · Amazon S3 · Cloudflare R2 — more engines coming. Your credentials never leave this machine.",
+    "SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Elasticsearch · Consul · MinIO · Amazon S3 · Cloudflare R2 — more engines coming.\nYour credentials never leave this machine.",
   "ws.connect.dropOnProject": "drop on a project",
   "ws.connect.fail": "Could not connect to “{name}”",
   "ws.openFile.saveFail": "Connected, but the file could not be added to saved connections",

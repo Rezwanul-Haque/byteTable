@@ -347,7 +347,7 @@ export const zhHans: StringTable = {
   "ws.connect.removeConn": "移除连接",
   "ws.connect.openFileTitle": "打开数据库或数据文件",
   "ws.connect.footnote":
-    "SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Elasticsearch · Consul · MinIO · Amazon S3 · Cloudflare R2 — 更多引擎持续接入。您的凭据绝不离开本机。",
+    "SQLite · MySQL · PostgreSQL · SQL Server · Redis · DynamoDB · MongoDB · Cassandra · ClickHouse · Typesense · Elasticsearch · Consul · MinIO · Amazon S3 · Cloudflare R2 — 更多引擎持续接入。\n您的凭据绝不离开本机。",
   "ws.connect.dropOnProject": "拖到项目上",
   "ws.connect.fail": "无法连接到“{name}”",
   "ws.openFile.saveFail": "已连接，但无法将该文件添加到已保存的连接",

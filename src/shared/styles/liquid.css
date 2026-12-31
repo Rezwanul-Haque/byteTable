@@ -516,7 +516,6 @@
 }
 [data-material="liquid"] .table-item.active,
 [data-material="liquid"] .obj-item.active,
-[data-material="liquid"] .csvv-view.active,
 [data-material="liquid"] .ts-nav-btn.active,
 [data-material="liquid"] .set-nav-item.active {
   background: rgba(255, 255, 255, 0.13);

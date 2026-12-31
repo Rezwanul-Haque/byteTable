@@ -2,18 +2,20 @@
 // (csv-viewer.jsx). Reuses the shared sidebar chrome (.sidebar, .schema-row,
 // .sidebar-search, .sidebar-section-label, .sidebar-tables).
 //
-// Four things, top to bottom: the file as a "connection" header, the parse pill
-// (what the file was read AS, and the way back to the open sheet), the four
-// views, and the column list — where each column shows its type, how full it is,
-// how many values are off-type, and can be hidden from the grid.
+// Top to bottom: the file as a "connection" header; the parse pill (what the
+// file was read AS, and the way back to the open sheet) with the data, profile
+// and quality views as icons beside it; the column list — where each column
+// shows its type, how full it is, how many values are off-type, and can be
+// hidden from the grid; and the SQL tab's button in the footer.
 
 import { useState } from "react";
 
+import { Btn } from "../../../shared/ui/Btn";
 import { EngineMark } from "../../../shared/ui/EngineMark";
 import { Icon } from "../../../shared/ui/Icon";
 import { IconBtn } from "../../../shared/ui/IconBtn";
+import { LanguageChip } from "../../../shared/ui/LanguageChip";
 import { useT } from "../../../shared/i18n/useT";
-import type { StringKey } from "../../../shared/i18n";
 import { delimLabel, fmtBytes, TYPES } from "../core";
 import type { DataFileDoc } from "../doc";
 import { DATA_FILE_TABS, type DataFileTabKind } from "../state";
@@ -53,16 +55,15 @@ export function DataFileSidebar({
   const t = useT();
 
   const issueCount = doc.analysis.issues.length;
-  const views: { kind: DataFileTabKind; label: StringKey; meta: string; bad?: boolean }[] = [
-    { kind: "data", label: "dfile.tabData", meta: doc.parsed.rows.length.toLocaleString() },
-    { kind: "profile", label: "dfile.tabProfile", meta: String(doc.analysis.cols.length) },
+  // The counts live in the tooltips; a file with errors also tints the icon.
+  const views: { kind: DataFileTabKind; meta: string; bad?: boolean }[] = [
+    { kind: "data", meta: doc.parsed.rows.length.toLocaleString() },
+    { kind: "profile", meta: String(doc.analysis.cols.length) },
     {
       kind: "issues",
-      label: "dfile.tabQuality",
       meta: issueCount ? String(issueCount) : t("dfile.clean"),
       bad: doc.errors > 0,
     },
-    { kind: "sql", label: "dfile.viewQuerySql", meta: doc.table },
   ];
 
   return (
@@ -83,6 +84,7 @@ export function DataFileSidebar({
             <span className="conn-eng">{fmtBytes(doc.size)}</span>
           </div>
         </div>
+        <LanguageChip />
         <IconBtn
           icon="power_settings_new"
           title={t("dfile.closeWorkspace")}
@@ -106,26 +108,17 @@ export function DataFileSidebar({
             {doc.parsed.opts.trim ? " " + t("dfile.trimmed") : ""}
           </span>
         </button>
-        <IconBtn icon="folder_open" title={t("dfile.openAnother")} onClick={onReopen} />
-      </div>
-
-      <div className="csvv-views">
         {views.map((v) => (
-          <button
-            type="button"
+          <IconBtn
             key={v.kind}
-            className={"csvv-view" + (activeKind === v.kind ? " active" : "")}
+            icon={DATA_FILE_TABS[v.kind].icon}
+            title={t(DATA_FILE_TABS[v.kind].title) + " · " + v.meta}
+            active={activeKind === v.kind}
+            className={v.bad ? "csvv-view-bad" : undefined}
             onClick={() => onOpen(v.kind)}
-          >
-            <Icon
-              name={DATA_FILE_TABS[v.kind].icon}
-              size={15}
-              style={{ color: activeKind === v.kind ? "var(--accent)" : "var(--text-faint)" }}
-            />
-            <span className="csvv-view-label">{t(v.label)}</span>
-            <span className={"csvv-view-meta" + (v.bad ? " bad" : "")}>{v.meta}</span>
-          </button>
+          />
         ))}
+        <IconBtn icon="folder_open" title={t("dfile.openAnother")} onClick={onReopen} />
       </div>
 
       <div className="sidebar-search">
@@ -198,6 +191,18 @@ export function DataFileSidebar({
         {cols.length === 0 ? (
           <div className="sidebar-nomatch">{t("stv.noColMatch", { query: q })}</div>
         ) : null}
+      </div>
+
+      <div className="sidebar-footer">
+        <Btn
+          icon="terminal"
+          variant="tonal"
+          style={{ width: "100%", justifyContent: "center" }}
+          title={doc.table}
+          onClick={() => onOpen("sql")}
+        >
+          {t("dfile.viewQuerySql")}
+        </Btn>
       </div>
     </aside>
   );

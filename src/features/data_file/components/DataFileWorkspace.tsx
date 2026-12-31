@@ -84,6 +84,7 @@ export function DataFileWorkspace({
   const {
     tabs,
     activeId,
+    mode,
     hidden,
     focusCol,
     rowFilter,
@@ -231,7 +232,9 @@ export function DataFileWorkspace({
                   doc={doc}
                   handleId={workspace.handleId}
                   active={tb.id === activeId}
+                  mode={mode}
                   hidden={hiddenSet}
+                  onHiddenColumns={(names) => patch(workspace.id, { hidden: names })}
                   rowFilter={rowFilter}
                   onRowFilter={(f) => patch(workspace.id, { rowFilter: f })}
                   filter={filter}

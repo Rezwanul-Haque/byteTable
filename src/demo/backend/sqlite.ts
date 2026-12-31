@@ -123,10 +123,38 @@ export function sqliteVersion(): string {
   return conns.get(HANDLE.sqlite)?.version ?? "SQLite 3";
 }
 
-/** Drop the in-memory database; the next open reloads the pristine fixture. */
+// Scratch databases: an empty `:memory:` database per open, which is what the
+// data-file viewer loads a CSV into. Unlike ByteShop's fixed handle, each one is
+// its own, and closing it frees it.
+const SCRATCH_PREFIX = "demo-scratch-";
+let scratchFactory: Loader | null = null;
+let scratchSeq = 0;
+
+export function setScratchFactory(next: Loader): void {
+  scratchFactory = next;
+}
+
+export async function openScratch(): Promise<{ handleId: string; version: string }> {
+  if (!scratchFactory) fail("io", "The demo database loader is not configured.");
+  const db = await scratchFactory();
+  const handleId = SCRATCH_PREFIX + ++scratchSeq;
+  const version = `SQLite ${String(db.exec("select sqlite_version()")[0]?.values[0]?.[0] ?? 3)}`;
+  conns.set(handleId, { db, schema: "main", dialect: "sqlite", version, routines: [] });
+  return { handleId, version };
+}
+
+/** Free a scratch database. The demo's own connections outlive their workspace. */
+export function closeScratch(handleId: string): void {
+  if (!handleId.startsWith(SCRATCH_PREFIX)) return;
+  conns.get(handleId)?.db.close();
+  conns.delete(handleId);
+}
+
+/** Drop the in-memory databases; the next open reloads the pristine fixture. */
 export function resetSqlite(): void {
   conns.get(HANDLE.sqlite)?.db.close();
   conns.delete(HANDLE.sqlite);
+  for (const handleId of [...conns.keys()]) closeScratch(handleId);
 }
 
 // The connection the current handler is serving. Every handler is synchronous

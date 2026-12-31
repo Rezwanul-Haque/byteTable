@@ -15,7 +15,6 @@
 import { MaskHeadBtn } from "../../masking/components/MaskHeadBtn";
 import { maskShow, useMask } from "../../masking/state";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { save } from "@tauri-apps/plugin-dialog";
 import {
   useEffect,
   useLayoutEffect,
@@ -26,19 +25,17 @@ import {
   type ReactNode,
 } from "react";
 
-import { exportSave } from "../../../shared/api/engine";
 import type { CellValue, QueryResult, SortSpec } from "../../../shared/api/engine";
-import { appErrorMessage } from "../../../shared/api/error";
 import { useT } from "../../../shared/i18n/useT";
 import { Btn } from "../../../shared/ui/Btn";
 import { CopyButton } from "../../../shared/ui/CopyButton";
 import { Icon } from "../../../shared/ui/Icon";
-import { useToast } from "../../../shared/ui/toastContext";
 import { CellContent } from "../../browse/shared/components/GridCell";
 import { isJsonType, jsonPreview } from "../../browse/shared/jsonCell";
 import { BinaryEditorModal } from "../../browse/sql/components/BinaryEditorModal";
 import { JsonEditorModal } from "../../browse/sql/components/JsonEditorModal";
 
+import { useCsvExport } from "../hooks/useCsvExport";
 import { cycleSort, sortedOrder } from "../resultSort";
 
 /** Row overscan handed to the virtualizer (DOM rows beyond the viewport). */
@@ -126,13 +123,10 @@ interface SqlResultGridProps {
   /** Default file name the CSV export offers. */
   exportName?: string;
   /**
-   * Every row behind `result`, in display order, when `result` holds only the
-   * visible PAGE of a larger set — the data-file viewer pages in the parent.
-   * "Export all CSV" writes these, so the button means what it says; exporting
-   * a selection still uses the page, which is the only place a row can be
-   * checked. Omit when `result` already is the whole thing.
+   * Show the bar above the grid only while rows are checked, like the browse
+   * grid. For an owner whose toolbar already has the row count and the export.
    */
-  allRows?: CellValue[][];
+  selectionBarOnly?: boolean;
   /**
    * Opt-in inline editing (the M35 data-file editor). Absent — the default for
    * SQL results, which have no row identity to write back to — the grid stays
@@ -214,7 +208,7 @@ export function SqlResultGrid({
   sort: controlledSort,
   onSort,
   exportName = "query-result.csv",
-  allRows,
+  selectionBarOnly = false,
   editing,
   selectionActions,
   inspecting,
@@ -222,7 +216,6 @@ export function SqlResultGrid({
 }: SqlResultGridProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { columns, rows } = result;
-  const toast = useToast();
   const t = useT();
   // Masking (M49): one subscription for the whole grid; cells read on render.
   const maskKey = useMask();
@@ -312,32 +305,15 @@ export function SqlResultGrid({
   }, [rows, columns, sort, controlled]);
 
   // Export the selected rows (or every row when none are checked) to CSV, in
-  // the order they're displayed — a sorted grid exports sorted. With no
-  // selection and an `allRows` set behind the page, "all" really is all.
-  const exportCsv = async () => {
-    const selecting = selected.size > 0;
-    const source = !selecting && allRows ? allRows : rows;
-    const idxs = selecting ? order.filter((i) => selected.has(i)) : source.map((_, i) => i);
-    if (!idxs.length) return;
-    const esc = (v: CellValue) => {
-      if (v === null || v === undefined) return "";
-      const s = typeof v === "object" ? JSON.stringify(v) : String(v);
-      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-    };
-    const csv = [columns.map((c) => c.name).join(",")]
-      .concat(idxs.map((i) => columns.map((_, ci) => esc(source[i]![ci] ?? null)).join(",")))
-      .join("\n");
-    try {
-      const path = await save({
-        defaultPath: exportName,
-        filters: [{ name: "CSV", extensions: ["csv"] }],
-      });
-      if (!path) return;
-      await exportSave(path, csv);
-      toast(t("ws.grid.exported", { count: idxs.length }), "ok");
-    } catch (e) {
-      toast(appErrorMessage(e, t("ws.grid.exportFail")), "err");
-    }
+  // the order they're displayed — a sorted grid exports sorted.
+  const saveCsv = useCsvExport();
+  const exportCsv = () => {
+    const idxs = selected.size > 0 ? order.filter((i) => selected.has(i)) : rows.map((_, i) => i);
+    return saveCsv(
+      columns.map((c) => c.name),
+      idxs.map((i) => rows[i]!),
+      exportName,
+    );
   };
 
   // Row height tracks the live density token (--grid-row-h: 26/32), same as
@@ -509,7 +485,7 @@ export function SqlResultGrid({
 
   return (
     <>
-      {table && selected.size === 0 ? null : (
+      {(table || selectionBarOnly) && selected.size === 0 ? null : (
         <div className={"dg-selbar" + (table ? "" : " dg-result-selbar")}>
           <span className="dg-selbar-count">
             {selected.size > 0

@@ -41,9 +41,13 @@ export interface RowFilter {
   rows: number[];
 }
 
+export type DataFileMode = "data" | "structure";
+
 export interface DataFileViewState {
   tabs: DataFileTab[];
   activeId: DataFileTabKind;
+  /** The Data tab's Data | Structure switch, as on an engine's table tab. */
+  mode: DataFileMode;
   /** Columns hidden from the Data grid (still profiled — that is the point). */
   hidden: string[];
   /** The profile card to scroll to and ring. */
@@ -86,6 +90,7 @@ export function initialViewState(): DataFileViewState {
   return {
     tabs: [{ id: "data", kind: "data", title: DATA_FILE_TABS.data.title }],
     activeId: "data",
+    mode: "data",
     hidden: [],
     focusCol: null,
     rowFilter: null,
@@ -220,7 +225,7 @@ export const useDataFileStore = create<Store>((set) => ({
       return {
         byWorkspace: {
           ...s.byWorkspace,
-          [id]: { ...cur, tabs, activeId: "data", rowFilter: filter },
+          [id]: { ...cur, tabs, activeId: "data", mode: "data", rowFilter: filter },
         },
       };
     }),

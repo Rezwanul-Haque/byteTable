@@ -7,15 +7,16 @@ import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 
 import dbUrl from "../../test-fixtures/byteshop.db?url";
 import { setMysqlFactory } from "./backend/mysql";
-import { setSqliteLoader } from "./backend/sqlite";
+import { setScratchFactory, setSqliteLoader } from "./backend/sqlite";
 import { enrichByteshop } from "./backend/sqliteSeed";
 
-// One wasm instantiation shared by both SQL connections.
+// One wasm instantiation shared by every SQL connection.
 let sqlJs: ReturnType<typeof initSqlJs> | null = null;
 const loadSqlJs = () => (sqlJs ??= initSqlJs({ locateFile: () => wasmUrl }));
 
 export function installSqliteLoader(): void {
   setMysqlFactory(async () => new (await loadSqlJs()).Database());
+  setScratchFactory(async () => new (await loadSqlJs()).Database());
   setSqliteLoader(async () => {
     const [SQL, bytes] = await Promise.all([
       loadSqlJs(),

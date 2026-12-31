@@ -581,7 +581,6 @@
 }
 [data-material] .table-item.active,
 [data-material] .obj-item.active,
-[data-material] .csvv-view.active,
 [data-material] .ts-nav-btn.active,
 [data-material] .set-nav-item.active {
   background: color-mix(in oklab, var(--accent) 28%, transparent);

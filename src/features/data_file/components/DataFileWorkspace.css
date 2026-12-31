@@ -30,51 +30,8 @@
   white-space: nowrap;
 }
 
-.csvv-views {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 8px 6px;
-  border-bottom: 1px solid var(--border);
-}
-.csvv-view {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--text-dim);
-  font-family: var(--ui);
-  font-size: 12px;
-  text-align: left;
-}
-.csvv-view:hover {
-  background: var(--bg2);
-}
-.csvv-view.active {
-  background: color-mix(in oklab, var(--accent) 13%, transparent);
-  color: var(--text);
-}
-.csvv-view-label {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.csvv-view-meta {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--text-faint);
-  max-width: 84px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: none;
-}
-.csvv-view-meta.bad {
+/* The quality view's icon while the file has errors. */
+.csvv-view-bad:not(.active) {
   color: var(--warn);
 }
 
@@ -185,14 +142,6 @@
 }
 
 /* ---------- data tab toolbar ---------- */
-.csvv-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--border);
-  flex: none;
-}
 .csvv-search {
   display: flex;
   align-items: center;
@@ -237,22 +186,6 @@
   color: var(--text);
   background: color-mix(in oklab, var(--accent) 12%, transparent);
 }
-.csvv-toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--text-dim);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.csvv-bar-dim {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: var(--text-faint);
-  white-space: nowrap;
-}
-
 /* A row staged for deletion: struck through and dimmed, still visible until the
    save happens — the point of staging is that you can see and undo it. */
 .dg-tr.row-deleted .dg-td {
@@ -264,14 +197,28 @@
   color: var(--danger);
 }
 
-/* The engine's Filters toggle (TableTab.css) sits in this bar beside a search
-   box with a 270px floor — pin it so a narrow window squashes neither. */
-.csvv-bar .filter-toggle {
-  flex: none;
+/* The bar itself is the table tab's `.table-toolbar`. Search is the one thing it
+   adds: centred by two equal sides, and first to give way in a narrow window. */
+.csvv-bar-side {
+  flex: 1 1 0;
+  min-width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.csvv-bar-side.end {
+  justify-content: flex-end;
 }
 .csvv-bar .csvv-search {
-  min-width: 0;
-  flex: 1 1 270px;
+  min-width: 90px;
+  flex: 0 1 220px;
+}
+/* Sized by what is left over, so a long clause never pushes the search aside. */
+.csvv-bar .applied-where {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 60px;
+  max-width: none;
 }
 
 /* ---------- column profile ---------- */

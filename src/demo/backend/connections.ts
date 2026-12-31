@@ -9,7 +9,7 @@ import { minioOpenResult, r2OpenResult, resetMinio, s3OpenResult } from "./minio
 import { mongoOpenResult, resetMongo } from "./mongo";
 import { openMysql, resetMysql } from "./mysql";
 import { redisOpenResult, resetRedis } from "./redis";
-import { openSqlite, resetSqlite, sqliteVersion } from "./sqlite";
+import { closeScratch, openScratch, openSqlite, resetSqlite, sqliteVersion } from "./sqlite";
 import { CONN_ID, desktopOnly, fail, HANDLE, type HandlerTable } from "./types";
 
 const CREATED = Date.UTC(2026, 0, 12);
@@ -206,6 +206,19 @@ async function open(id: string | undefined, wantReadOnly: boolean): Promise<Open
   }
 }
 
+/** `:memory:`, the scratch database a data file (CSV) is loaded into. */
+async function openMemory(wantReadOnly: boolean): Promise<OpenResult> {
+  const { handleId, version } = await openScratch();
+  readOnly.set(handleId, wantReadOnly);
+  return {
+    handleId,
+    engineInfo: { engine: "sqlite", serverVersion: version },
+    kind: "sql",
+    schemas: [{ name: "main", tableCount: 0, isSystem: false }],
+    readOnly: wantReadOnly,
+  };
+}
+
 /** Put every backend back to its fixture state (menu bar "Reset demo"). */
 export function resetBackends(): void {
   resetSqlite();
@@ -221,9 +234,13 @@ export function resetBackends(): void {
 export const connectionHandlers: HandlerTable = {
   connection_list: () => DEMO_CONNECTIONS,
   connection_list_unsupported: () => [],
-  connection_open: (a) => open(a.id, a.readOnly === true),
+  connection_open: (a) =>
+    !a.id && a.params?.engine === "sqlite" && a.params.path === ":memory:"
+      ? openMemory(a.readOnly === true)
+      : open(a.id, a.readOnly === true),
   connection_close: (a) => {
     readOnly.delete(a.handleId);
+    closeScratch(String(a.handleId));
   },
   connection_set_read_only: (a) => {
     if (!readOnly.has(a.handleId)) fail("notFound", "Connection is not open.");

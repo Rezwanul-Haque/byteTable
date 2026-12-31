@@ -21,13 +21,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CellValue, QueryResult, SortSpec } from "../../../shared/api/engine";
 import { appErrorMessage } from "../../../shared/api/error";
 import { Btn } from "../../../shared/ui/Btn";
-import { Checkbox } from "../../../shared/ui/Checkbox";
 import { Icon } from "../../../shared/ui/Icon";
 import { IconBtn } from "../../../shared/ui/IconBtn";
 import { Select } from "../../../shared/ui/Select";
 import { useFilterShortcut } from "../../../shared/hooks/useFilterShortcut";
 import { useToast } from "../../../shared/ui/toastContext";
 import { useT } from "../../../shared/i18n/useT";
+import { ColumnPicker } from "../../browse/sql/components/ColumnPicker";
 import { FilterPanel } from "../../browse/sql/components/FilterPanel";
 import {
   RowInspector,
@@ -36,6 +36,7 @@ import {
 } from "../../browse/sql/components/RowInspector";
 import { appliedDisplaySql, emptyDraft } from "../../browse/sql/filter";
 import { SqlResultGrid } from "../../workspaces/components/SqlResultGrid";
+import { useCsvExport } from "../../workspaces/hooks/useCsvExport";
 import { sortedOrder } from "../../workspaces/resultSort";
 import type { TabFilterState } from "../../workspaces/types";
 import { TYPES } from "../core";
@@ -43,7 +44,8 @@ import type { DataFileDoc } from "../doc";
 import { batchSize, isEmptyBatch, quoteField, type EditBatch } from "../csvWrite";
 import { evaluateDraft, filterColumns } from "../filterRows";
 import { selectMatchingRows } from "../sqlSession";
-import type { RowFilter } from "../state";
+import type { DataFileMode, RowFilter } from "../state";
+import { DataFileStructure } from "./DataFileStructure";
 
 /** Page sizes, mirroring the browse grid's footer (`All` is the file itself). */
 const PAGE_SIZES = ["50", "100", "300", "all"] as const;
@@ -60,6 +62,10 @@ interface DataFileDataTabProps {
    */
   active: boolean;
   hidden: Set<string>;
+  /** Data grid, or the file's columns and inferred types. */
+  mode: DataFileMode;
+  /** Replace the set of columns left out of the grid. */
+  onHiddenColumns: (names: string[]) => void;
   rowFilter: RowFilter | null;
   /** Set (or clear, with null) the problem-rows chip. */
   onRowFilter: (filter: RowFilter | null) => void;
@@ -71,6 +77,7 @@ interface DataFileDataTabProps {
   pendingSort: SortSpec | null;
   /** Persist any of the above (the store owns them across workspace switches). */
   onPatch: (patch: {
+    mode?: DataFileMode;
     filter?: TabFilterState | null;
     filterOpen?: boolean;
     filterError?: string | null;
@@ -103,7 +110,9 @@ export function DataFileDataTab({
   doc,
   handleId,
   active,
+  mode,
   hidden,
+  onHiddenColumns,
   rowFilter,
   onRowFilter,
   filter,
@@ -124,6 +133,8 @@ export function DataFileDataTab({
 }: DataFileDataTabProps) {
   const toast = useToast();
   const t = useT();
+  // The grid's own shortcuts have nothing to act on in Structure mode.
+  const gridActive = active && mode === "data";
   const [q, setQ] = useState("");
   const [pageSize, setPageSize] = useState<string>(DEFAULT_PAGE_SIZE);
   const [markEmpty, setMarkEmpty] = useState(true);
@@ -250,10 +261,15 @@ export function DataFileDataTab({
     [columns, doc, markEmpty, edits],
   );
 
-  // Every filtered row, in display order — what "Export all CSV" writes. The
-  // grid itself only ever receives the current page, so without this the button
-  // would quietly export one page and call it all.
-  const exportRows = useMemo(() => order.map(cellsOf), [order, cellsOf]);
+  // Every filtered row, in display order. The grid only ever receives the current
+  // page, so an export from there would quietly be one page.
+  const saveCsv = useCsvExport();
+  const exportAll = () =>
+    void saveCsv(
+      columns.map((c) => c.name),
+      order.map(cellsOf),
+      doc.table + ".csv",
+    );
 
   /**
    * The rows the grid shows, as file-row indexes — staged NEW rows first (they
@@ -332,7 +348,7 @@ export function DataFileDataTab({
   };
   // ⌘F / Ctrl+F toggles the panel, matching the SQL and Cassandra browsers.
   // The panel focuses its own value field when `open` flips.
-  useFilterShortcut(active, openPanel);
+  useFilterShortcut(gridActive, openPanel);
 
   // --- row inspector -----------------------------------------------------
   // The browse grid's drawer, reused verbatim: it is entirely prop-driven, so a
@@ -367,7 +383,7 @@ export function DataFileDataTab({
 
   // ⌘E toggles the drawer on the first visible row, matching the browse grid.
   useEffect(() => {
-    if (!active) return;
+    if (!gridActive) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
       if (e.key.toLowerCase() !== "e") return;
@@ -376,7 +392,7 @@ export function DataFileDataTab({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, pageRows.length]);
+  }, [gridActive, pageRows.length]);
 
   /** One inspected row as text, in the shapes the drawer's copy menu offers. */
   const copyRow = (format: RowCopyFormat, values: CellValue[]) => {
@@ -440,11 +456,12 @@ export function DataFileDataTab({
         // Discard. Only on page one, where the staged rows are visible.
         const el = e.target as HTMLElement | null;
         if (
+          !gridActive ||
           e.defaultPrevented ||
           el?.tagName === "INPUT" ||
           el?.tagName === "TEXTAREA" ||
           el?.isContentEditable === true ||
-          document.querySelector('[aria-modal="true"]')
+          document.querySelector('[aria-modal="true"], .col-pop')
         ) {
           return;
         }
@@ -457,7 +474,7 @@ export function DataFileDataTab({
       }
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
       const key = e.key.toLowerCase();
-      if (key === "i") {
+      if (key === "i" && gridActive) {
         e.preventDefault();
         addRowHere();
       } else if (key === "s" && pending && onSave && !saving) {
@@ -470,6 +487,7 @@ export function DataFileDataTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     active,
+    gridActive,
     pending,
     onSave,
     onAddRow,
@@ -491,133 +509,188 @@ export function DataFileDataTab({
 
   return (
     <div className="csvv-pane" data-screen-label={"Data file: " + doc.name}>
-      <div className="csvv-bar">
-        {/* Filters toggle — same affordance and accent dot as the browse grid. */}
-        <button
-          type="button"
-          className={
-            "filter-toggle" + (filterOpen ? " open" : "") + (hasApplied ? " has-applied" : "")
-          }
-          onClick={openPanel}
-          aria-expanded={filterOpen}
-        >
-          <Icon name="filter_list" size={15} /> {t("ws.table.filters")}
-          {hasApplied ? <span className="filter-dot" /> : null}
-          <Icon name="expand_more" size={14} style={{ color: "var(--text-faint)" }} />
-        </button>
+      <div className="table-toolbar csvv-bar">
+        <div className="csvv-bar-side">
+          <div className="seg" role="tablist" aria-label={t("ws.table.viewMode")}>
+            {(["data", "structure"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={mode === m}
+                className={"seg-btn" + (mode === m ? " active" : "")}
+                onClick={() => onPatch({ mode: m })}
+              >
+                <Icon name={m === "data" ? "table" : "account_tree"} size={14} />{" "}
+                {t(m === "data" ? "ws.table.data" : "ws.table.structure")}
+              </button>
+            ))}
+          </div>
+          {/* The rest acts on the grid, so Structure mode goes without it. */}
+          {mode === "data" ? (
+            <>
+              {/* Filters toggle — same affordance and accent dot as the browse grid. */}
+              <button
+                type="button"
+                className={
+                  "filter-toggle" + (filterOpen ? " open" : "") + (hasApplied ? " has-applied" : "")
+                }
+                onClick={openPanel}
+                aria-expanded={filterOpen}
+              >
+                <Icon name="filter_list" size={15} /> {t("ws.table.filters")}
+                {hasApplied ? <span className="filter-dot" /> : null}
+                <Icon name="expand_more" size={14} style={{ color: "var(--text-faint)" }} />
+              </button>
 
-        {hasApplied ? (
-          <IconBtn
-            icon="filter_alt_off"
-            title={t("ws.table.clearFilters")}
-            onClick={clearFilters}
-          />
-        ) : null}
+              <ColumnPicker
+                columns={doc.analysis.cols.map((c) => ({
+                  name: c.name,
+                  type: TYPES[c.type].sql.toLowerCase(),
+                }))}
+                hidden={hidden}
+                onChange={(next) => onHiddenColumns([...next])}
+              />
 
-        <div className="csvv-search">
-          <Icon name="search" size={14} style={{ color: "var(--text-faint)" }} />
-          <input
-            placeholder={t("dfile.searchRows", { count: doc.parsed.rows.length.toLocaleString() })}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            spellCheck={false}
-          />
-          {q ? (
-            <IconBtn icon="close" title={t("ws.scope.clear")} onClick={() => setQ("")} size={14} />
+              {hasApplied ? (
+                <span className="applied-where" title={appliedWhere}>
+                  {appliedWhere}
+                </span>
+              ) : null}
+
+              {hasApplied ? (
+                <IconBtn
+                  icon="filter_alt_off"
+                  title={t("ws.table.clearFilters")}
+                  onClick={clearFilters}
+                />
+              ) : null}
+
+              {rowFilter ? (
+                <button
+                  type="button"
+                  className="csvv-chip active"
+                  onClick={() => onRowFilter(null)}
+                  title={t("dfile.clearChip")}
+                >
+                  <Icon name="filter_alt" size={12} />
+                  <span>{rowFilter.label}</span>
+                  <Icon name="close" size={12} />
+                </button>
+              ) : problem.size ? (
+                <button
+                  type="button"
+                  className="csvv-chip"
+                  onClick={() =>
+                    onRowFilter({
+                      label: t("dfile.problemRows", { count: problem.size }),
+                      rows: [...problem],
+                    })
+                  }
+                >
+                  <Icon name="report" size={12} />
+                  <span>{t("dfile.problemRows", { count: problem.size })}</span>
+                </button>
+              ) : null}
+            </>
           ) : null}
         </div>
 
-        {rowFilter ? (
-          <button
-            type="button"
-            className="csvv-chip active"
-            onClick={() => onRowFilter(null)}
-            title={t("dfile.clearChip")}
-          >
-            <Icon name="filter_alt" size={12} />
-            <span>{rowFilter.label}</span>
-            <Icon name="close" size={12} />
-          </button>
-        ) : problem.size ? (
-          <button
-            type="button"
-            className="csvv-chip"
-            onClick={() =>
-              onRowFilter({
-                label: t("dfile.problemRows", { count: problem.size }),
-                rows: [...problem],
-              })
-            }
-          >
-            <Icon name="report" size={12} />
-            <span>{t("dfile.problemRows", { count: problem.size })}</span>
-          </button>
-        ) : null}
+        {mode === "data" ? (
+          <>
+            <div className="csvv-search">
+              <Icon name="search" size={14} style={{ color: "var(--text-faint)" }} />
+              <input
+                placeholder={t("dfile.searchRows", {
+                  count: doc.parsed.rows.length.toLocaleString(),
+                })}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                spellCheck={false}
+              />
+              {q ? (
+                <IconBtn
+                  icon="close"
+                  title={t("ws.scope.clear")}
+                  onClick={() => setQ("")}
+                  size={14}
+                />
+              ) : null}
+            </div>
 
-        <div style={{ flex: 1 }} />
-        <Btn icon="add" variant="text" small onClick={addRowHere} title={t("dfile.addRowTitle")}>
-          {t("dfile.addRow")}
-        </Btn>
-        <label className="csvv-toggle">
-          <Checkbox checked={markEmpty} onChange={(e) => setMarkEmpty(e.target.checked)} />
-          {t("dfile.markEmpty")}
-        </label>
-        <span className="csvv-bar-dim">
-          {hidden.size
-            ? t("dfile.hiddenN", { count: hidden.size })
-            : t("dfile.colN", { count: columns.length })}
-        </span>
+            <div className="csvv-bar-side end">
+              <IconBtn icon="add_box" title={t("dfile.addRowTitle")} onClick={addRowHere} />
+              <IconBtn
+                icon="hide_source"
+                title={t("dfile.markEmpty")}
+                active={markEmpty}
+                aria-pressed={markEmpty}
+                onClick={() => setMarkEmpty(!markEmpty)}
+              />
+              <IconBtn icon="download" title={t("ws.grid.exportAllCsv")} onClick={exportAll} />
+              <span className="table-rowcount">
+                {t("ws.rows.count", { count: doc.parsed.rows.length })}
+              </span>
+            </div>
+          </>
+        ) : null}
       </div>
 
-      {/* The engine's own builder. Its generated-query preview is truthful
+      {mode === "structure" ? (
+        <DataFileStructure doc={doc} />
+      ) : (
+        <>
+          {/* The engine's own builder. Its generated-query preview is truthful
           here: the same table really is queryable from the SQL tab. */}
-      <FilterPanel
-        open={filterOpen}
-        columns={columnInfos}
-        state={filterState}
-        error={filterError}
-        onChange={(next) => onPatch({ filter: next })}
-        onClose={() => onPatch({ filterOpen: false })}
-        tableName={doc.table}
-        schemaName=""
-        sort={sort}
-        onSetSort={(next) => onPatch({ sort: next })}
-        pendingSort={pendingSort}
-        onSetPendingSort={(next) => onPatch({ pendingSort: next })}
-        pageSize={pageSize === "all" ? 0 : Number(pageSize)}
-        onOpenSql={onOpenSql}
-        selectCols={columns.map((c) => c.name)}
-      />
+          <FilterPanel
+            open={filterOpen}
+            columns={columnInfos}
+            state={filterState}
+            error={filterError}
+            onChange={(next) => onPatch({ filter: next })}
+            onClose={() => onPatch({ filterOpen: false })}
+            tableName={doc.table}
+            schemaName=""
+            sort={sort}
+            onSetSort={(next) => onPatch({ sort: next })}
+            pendingSort={pendingSort}
+            onSetPendingSort={(next) => onPatch({ pendingSort: next })}
+            pageSize={pageSize === "all" ? 0 : Number(pageSize)}
+            onOpenSql={onOpenSql}
+            selectCols={columns.map((c) => c.name)}
+          />
 
-      <SqlResultGrid
-        result={result}
-        sort={sort}
-        onSort={(next) => onPatch({ sort: next, pendingSort: next })}
-        exportName={doc.table + ".csv"}
-        allRows={exportRows}
-        editing={gridEditing}
-        inspecting={{
-          onOpen: openInspector,
-          openRow: inspect?.row ?? null,
-          dirty: inspectDirty,
-        }}
-        selectionActions={(sel) =>
-          sel.length === 0 ? null : (
-            <Btn
-              icon="delete"
-              variant="text"
-              small
-              onClick={() =>
-                onToggleDeleted(sel.map((g) => pageRows[g]!).filter((r) => r !== undefined))
-              }
-            >
-              {sel.some((g) => deletedSet.has(pageRows[g] ?? -1))
-                ? t("dfile.restoreN", { count: sel.length })
-                : t("dfile.deleteN", { count: sel.length })}
-            </Btn>
-          )
-        }
-      />
+          <SqlResultGrid
+            result={result}
+            sort={sort}
+            onSort={(next) => onPatch({ sort: next, pendingSort: next })}
+            exportName={doc.table + ".csv"}
+            selectionBarOnly
+            editing={gridEditing}
+            inspecting={{
+              onOpen: openInspector,
+              openRow: inspect?.row ?? null,
+              dirty: inspectDirty,
+            }}
+            selectionActions={(sel) =>
+              sel.length === 0 ? null : (
+                <Btn
+                  icon="delete"
+                  variant="text"
+                  small
+                  onClick={() =>
+                    onToggleDeleted(sel.map((g) => pageRows[g]!).filter((r) => r !== undefined))
+                  }
+                >
+                  {sel.some((g) => deletedSet.has(pageRows[g] ?? -1))
+                    ? t("dfile.restoreN", { count: sel.length })
+                    : t("dfile.deleteN", { count: sel.length })}
+                </Btn>
+              )
+            }
+          />
+        </>
+      )}
 
       {/* Staged-changes bar — the engines' `.save-bar`, pinned above the footer.
           Nothing has been written while this is on screen. */}
@@ -646,50 +719,52 @@ export function DataFileDataTab({
         </div>
       ) : null}
 
-      <div className="table-footer">
-        <span className="table-hint">{t("dfile.footerHint", { name: doc.name })}</span>
-        <div className="pager">
-          <span className="pager-label" id="csvv-pager-label">
-            {t("ws.pager.rowsPerPage")}
-          </span>
-          <Select
-            className="pager-size"
-            placement="up"
-            aria-labelledby="csvv-pager-label"
-            value={pageSize}
-            options={PAGE_SIZES.map((n) => ({
-              value: n,
-              label: n === "all" ? t("ws.table.all") : n,
-            }))}
-            onChange={(v) => {
-              setPageSize(v);
-              setOffset(0);
-            }}
-          />
-          <span className="pager-range">
-            {from.toLocaleString()}–{to.toLocaleString()} {t("common.of")}{" "}
-            {order.length.toLocaleString()}
-          </span>
-          <IconBtn
-            icon="chevron_left"
-            title={t("ws.pager.prev")}
-            disabled={offset === 0}
-            onClick={() => setOffset(Math.max(0, offset - size))}
-          />
-          <IconBtn
-            icon="chevron_right"
-            title={t("ws.pager.next")}
-            disabled={offset + size >= order.length}
-            onClick={() => setOffset(offset + size < order.length ? offset + size : offset)}
-          />
+      {mode === "data" ? (
+        <div className="table-footer">
+          <span className="table-hint">{t("dfile.footerHint", { name: doc.name })}</span>
+          <div className="pager">
+            <span className="pager-label" id="csvv-pager-label">
+              {t("ws.pager.rowsPerPage")}
+            </span>
+            <Select
+              className="pager-size"
+              placement="up"
+              aria-labelledby="csvv-pager-label"
+              value={pageSize}
+              options={PAGE_SIZES.map((n) => ({
+                value: n,
+                label: n === "all" ? t("ws.table.all") : n,
+              }))}
+              onChange={(v) => {
+                setPageSize(v);
+                setOffset(0);
+              }}
+            />
+            <span className="pager-range">
+              {from.toLocaleString()}–{to.toLocaleString()} {t("common.of")}{" "}
+              {order.length.toLocaleString()}
+            </span>
+            <IconBtn
+              icon="chevron_left"
+              title={t("ws.pager.prev")}
+              disabled={offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - size))}
+            />
+            <IconBtn
+              icon="chevron_right"
+              title={t("ws.pager.next")}
+              disabled={offset + size >= order.length}
+              onClick={() => setOffset(offset + size < order.length ? offset + size : offset)}
+            />
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {/* The browse grid's row drawer, over a file. Edits made here are STAGED
           through the same path as an inline edit — `onStage` hands back the
           changed columns, which become entries in the pending batch. */}
       <RowInspector
-        open={inspect !== null && inspectValues !== null}
+        open={mode === "data" && inspect !== null && inspectValues !== null}
         columns={inspectorColumns}
         values={inspectValues}
         rowId={String(inspectFileRow ?? "")}

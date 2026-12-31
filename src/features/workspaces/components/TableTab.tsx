@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { DataGrid, type DataGridHandle } from "../../browse/sql/components/DataGrid";
+import { ColumnPicker } from "../../browse/sql/components/ColumnPicker";
 import { FilterPanel } from "../../browse/sql/components/FilterPanel";
 import { StructureView } from "../../browse/sql/components/StructureView";
 import { appliedDisplaySql, compileToSpec, emptyDraft } from "../../browse/sql/filter";
@@ -134,7 +135,6 @@ export function TableTab({
   useEffect(() => {
     setTabHiddenCols(tab.id, [...hiddenCols]);
   }, [hiddenCols, tab.id, setTabHiddenCols]);
-  const [colOpen, setColOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [truncateOpen, setTruncateOpen] = useState(false);
   const [dropOpen, setDropOpen] = useState(false);
@@ -173,7 +173,6 @@ export function TableTab({
     (next: SortSpec | null) => setTabPendingSort(tab.id, next),
     [setTabPendingSort, tab.id],
   );
-  const colRef = useRef<HTMLDivElement | null>(null);
   const actionsRef = useRef<HTMLDivElement | null>(null);
   // Imperative handle to the grid's staged-editing actions (add-row toolbar +).
   const gridRef = useRef<DataGridHandle | null>(null);
@@ -184,30 +183,18 @@ export function TableTab({
     [columns, hiddenCols],
   );
 
-  const visibleCount = columns.length - hiddenCols.size;
-  const toggleCol = (name: string) =>
-    setHiddenCols((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
-    });
-
-  // Outside-mousedown / Escape close the column popover + actions menu.
+  // Outside-mousedown / Escape close the actions menu.
   useEffect(() => {
-    if (!colOpen && !actionsOpen) return;
+    if (!actionsOpen) return;
     const onDown = (event: MouseEvent) => {
       const t = event.target;
       if (!(t instanceof Node)) return;
-      if (colOpen && colRef.current?.contains(t)) return;
-      if (actionsOpen && actionsRef.current?.contains(t)) return;
-      setColOpen(false);
+      if (actionsRef.current?.contains(t)) return;
       setActionsOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        setColOpen(false);
         setActionsOpen(false);
       }
     };
@@ -217,7 +204,7 @@ export function TableTab({
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("keydown", onKey);
     };
-  }, [colOpen, actionsOpen]);
+  }, [actionsOpen]);
 
   // Cmd/Ctrl+F opens (and focuses) the filter panel while in data mode. Only
   // the active tab mounts TableTab, so `enabled` need only check the mode.
@@ -357,78 +344,16 @@ export function TableTab({
               <Icon name="expand_more" size={14} style={{ color: "var(--text-faint)" }} />
             </button>
 
-            {/* Columns popover (M15 Task 2): show/hide columns, All/None,
-                per-column checkbox + pk/fk icon + type. The toggle shows a
-                shown/total count badge when any column is hidden. */}
-            <div className="col-ctrl" ref={colRef} style={{ position: "relative" }}>
-              <button
-                type="button"
-                className={"filter-toggle col-btn" + (hiddenCols.size ? " has-applied" : "")}
-                onClick={() => setColOpen((o) => !o)}
-                title={t("ws.table.colsTitle")}
-                aria-haspopup="dialog"
-                aria-expanded={colOpen}
-                disabled={columns.length === 0}
-              >
-                <Icon name="view_column" size={15} /> {t("ws.table.columns")}
-                {hiddenCols.size ? (
-                  <span className="col-count">
-                    {visibleCount}/{columns.length}
-                  </span>
-                ) : null}
-                <Icon
-                  name={colOpen ? "expand_less" : "expand_more"}
-                  size={14}
-                  style={{ color: "var(--text-faint)" }}
-                />
-              </button>
-              {colOpen ? (
-                <div className="col-pop" role="dialog" aria-label={t("ws.table.colsAria")}>
-                  <div className="col-pop-head">
-                    <span>{t("ws.table.columns")}</span>
-                    <div className="col-pop-actions">
-                      <button type="button" onClick={() => setHiddenCols(new Set())}>
-                        {t("ws.table.all")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setHiddenCols(new Set(columns.map((c) => c.name)))}
-                      >
-                        {t("ws.table.none")}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="col-pop-list">
-                    {columns.map((c) => {
-                      const shown = !hiddenCols.has(c.name);
-                      return (
-                        <label key={c.name} className="col-pop-item">
-                          <input
-                            type="checkbox"
-                            checked={shown}
-                            onChange={() => toggleCol(c.name)}
-                          />
-                          <span className="col-pop-check">
-                            {shown ? <Icon name="check" size={12} /> : null}
-                          </span>
-                          {c.pk ? (
-                            <Icon
-                              name="key"
-                              size={11}
-                              style={{ color: "var(--accent)", transform: "rotate(45deg)" }}
-                            />
-                          ) : c.fk ? (
-                            <Icon name="link" size={11} style={{ color: "var(--text-faint)" }} />
-                          ) : null}
-                          <span className="col-pop-name">{c.name}</span>
-                          <span className="col-pop-type">{c.dataType.toLowerCase()}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
-            </div>
+            <ColumnPicker
+              columns={columns.map((c) => ({
+                name: c.name,
+                type: c.dataType.toLowerCase(),
+                pk: c.pk,
+                fk: Boolean(c.fk),
+              }))}
+              hidden={hiddenCols}
+              onChange={setHiddenCols}
+            />
 
             {/* Effective-WHERE readout — the applied filter's cosmetic clause,
             ellipsized; italic "no filters applied" when none. */}

@@ -87,7 +87,11 @@ fn looks_phone(s: &str) -> bool {
 /// The category a value falls in, or `None`. First match wins: the column
 /// name is judged before the value.
 pub fn kind_of(value: &Value, col: &str, cfg: &MaskSettings) -> Option<MaskKind> {
-    let name = base_name(col);
+    name_kind(base_name(col), cfg).or_else(|| value_kind(value, cfg))
+}
+
+/// The category a column or field name falls in.
+fn name_kind(name: &str, cfg: &MaskSettings) -> Option<MaskKind> {
     if !name.is_empty() {
         if custom_hit(name, &cfg.mask_custom) {
             return Some(MaskKind::Custom);
@@ -105,6 +109,11 @@ pub fn kind_of(value: &Value, col: &str, cfg: &MaskSettings) -> Option<MaskKind>
             return Some(MaskKind::Person);
         }
     }
+    None
+}
+
+/// The category a value falls in, whatever it is called.
+fn value_kind(value: &Value, cfg: &MaskSettings) -> Option<MaskKind> {
     let Value::String(text) = value else {
         return None;
     };
@@ -203,11 +212,224 @@ pub fn mask_rows(columns: &[String], rows: &mut [Vec<Value>], cfg: &MaskSettings
         .collect()
 }
 
+/// `userEmail` → `user_email`, so the name rules (written for column names)
+/// see a document's camelCase fields too.
+fn snake(name: &str) -> String {
+    let mut out = String::with_capacity(name.len() + 4);
+    let mut after_lower = false;
+    for c in name.chars() {
+        if c.is_uppercase() && after_lower {
+            out.push('_');
+        }
+        after_lower = c.is_lowercase() || c.is_ascii_digit();
+        out.extend(c.to_lowercase());
+    }
+    out
+}
+
+fn field_kind(name: &str, cfg: &MaskSettings) -> Option<MaskKind> {
+    name_kind(name, cfg).or_else(|| name_kind(&snake(name), cfg))
+}
+
+/// Mask a document in place, at any depth. Names of masked fields, as dotted
+/// paths, are added to `hit` once each.
+///
+/// Beyond [`mask_rows`]: a sensitive field holding an object or a list is
+/// hidden whole, and text that is itself JSON is masked inside.
+pub fn mask_doc(doc: &mut Value, cfg: &MaskSettings, hit: &mut Vec<String>) {
+    mask_at(doc, "", None, cfg, hit);
+}
+
+/// Mask rows whose cells may hold documents (Cassandra collections, DynamoDB
+/// attributes). Returns what was masked, like [`mask_rows`].
+pub fn mask_nested_rows(
+    columns: &[String],
+    rows: &mut [Vec<Value>],
+    cfg: &MaskSettings,
+) -> Vec<String> {
+    let mut hit = Vec::new();
+    for row in rows.iter_mut() {
+        for (cell, col) in row.iter_mut().zip(columns) {
+            mask_at(cell, col, field_kind(base_name(col), cfg), cfg, &mut hit);
+        }
+    }
+    hit
+}
+
+/// `named` is the category the field's own name puts it in.
+fn mask_at(
+    value: &mut Value,
+    path: &str,
+    named: Option<MaskKind>,
+    cfg: &MaskSettings,
+    hit: &mut Vec<String>,
+) {
+    if value.is_null() || value.as_str() == Some("") {
+        return;
+    }
+    if let Some(kind) = named {
+        *value = Value::String(match value {
+            Value::Object(_) | Value::Array(_) => DOT.repeat(12),
+            _ => render(value, kind),
+        });
+        note(hit, path);
+        return;
+    }
+    match value {
+        Value::Object(map) => {
+            for (key, inner) in map.iter_mut() {
+                let at = if path.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{path}.{key}")
+                };
+                mask_at(inner, &at, field_kind(key, cfg), cfg, hit);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                mask_at(item, path, None, cfg, hit);
+            }
+        }
+        Value::String(_) => {
+            if let Some(kind) = value_kind(value, cfg) {
+                *value = Value::String(render(value, kind));
+                note(hit, path);
+            } else if let Some(original) = embedded_json(value) {
+                let mut inner = original.clone();
+                mask_at(&mut inner, path, None, cfg, hit);
+                if inner != original {
+                    *value = Value::String(inner.to_string());
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn note(hit: &mut Vec<String>, path: &str) {
+    if !hit.iter().any(|h| h == path) {
+        hit.push(path.to_string());
+    }
+}
+
+/// The object or list a string holds as text, if it holds one.
+fn embedded_json(value: &Value) -> Option<Value> {
+    let text = value.as_str()?;
+    if !text.trim_start().starts_with(['{', '[']) {
+        return None;
+    }
+    serde_json::from_str(text).ok()
+}
+
+static KEY_SESSION: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)^(sess|sessions?|auth|jwt|refresh|csrf|cookies?)$"));
+
+/// The category a Redis key's own name puts its value in: `reset_token:42` is
+/// a secret, and so is what sits under `session:…`.
+pub fn key_kind(key: &str, cfg: &MaskSettings) -> Option<MaskKind> {
+    key.split([':', '/', '|']).find_map(|part| {
+        field_kind(part, cfg)
+            .or_else(|| (cfg.mask_secret && KEY_SESSION.is_match(part)).then_some(MaskKind::Secret))
+    })
+}
+
+/// A Redis key as an agent may see it, and whether anything was hidden. A part
+/// that looks sensitive is masked, and so is the part after a secret-sounding
+/// one: in `session:9f2c`, the id is the session.
+pub fn mask_key(key: &str, cfg: &MaskSettings) -> (String, bool) {
+    let mut out = String::with_capacity(key.len());
+    let mut hidden = false;
+    let mut after_secret = false;
+    for piece in key.split_inclusive([':', '/', '|']) {
+        let (part, sep) = match piece.char_indices().next_back() {
+            Some((i, ':' | '/' | '|')) => (&piece[..i], &piece[i..]),
+            _ => (piece, ""),
+        };
+        let value = Value::String(part.to_string());
+        let kind = value_kind(&value, cfg)
+            .or_else(|| (after_secret && !part.is_empty()).then_some(MaskKind::Secret));
+        match kind {
+            Some(kind) => {
+                out.push_str(&render(&value, kind));
+                hidden = true;
+            }
+            None => out.push_str(part),
+        }
+        out.push_str(sep);
+        after_secret = key_kind(part, cfg) == Some(MaskKind::Secret);
+    }
+    (out, hidden)
+}
+
+/// Does a field name look like data rather than a name (a map keyed by email
+/// address, say)? Such a name is left out of a schema search.
+pub fn name_is_data(path: &str, cfg: &MaskSettings) -> bool {
+    value_kind(&Value::String(path.to_string()), cfg).is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_document_is_masked_at_every_depth() {
+        let mut doc = json!({
+            "name": "Ana",
+            "contact": { "userEmail": "ana@example.com", "others": ["bo@example.com", "ok"] },
+            "accessToken": { "value": "abc" },
+            "raw": "{\"email\":\"cy@example.com\",\"n\":1}",
+            "plain": "{not json",
+            "total": 9.5,
+        });
+        let mut hit = Vec::new();
+        mask_doc(&mut doc, &cfg(), &mut hit);
+        let text = doc.to_string();
+        for leaked in ["ana@", "bo@", "cy@", "abc"] {
+            assert!(!text.contains(leaked), "{leaked} in {text}");
+        }
+        assert_eq!(doc["name"], "Ana");
+        assert_eq!(doc["contact"]["others"][1], "ok");
+        assert_eq!(doc["total"], 9.5);
+        assert_eq!(doc["plain"], "{not json");
+        assert_eq!(
+            hit,
+            [
+                "contact.userEmail",
+                "contact.others",
+                "accessToken",
+                "raw.email"
+            ]
+        );
+    }
+
+    #[test]
+    fn json_text_repeated_across_documents_is_masked_every_time() {
+        let mut hit = Vec::new();
+        for _ in 0..2 {
+            let mut doc = json!({ "raw": "{\"email\":\"cy@example.com\"}" });
+            mask_doc(&mut doc, &cfg(), &mut hit);
+            assert!(!doc.to_string().contains("cy@"));
+        }
+        assert_eq!(hit, ["raw.email"]);
+    }
+
+    #[test]
+    fn redis_keys_hide_what_identifies_a_session_or_a_person() {
+        let masked = |key: &str| mask_key(key, &cfg());
+        assert_eq!(
+            masked("product:42:views"),
+            ("product:42:views".into(), false)
+        );
+        let (shown, hidden) = masked("session:9f2c");
+        assert!(hidden && shown.starts_with("session:") && !shown.contains("9f2c"));
+        let (shown, hidden) = masked("user:ana@example.com:cart");
+        assert!(hidden && !shown.contains("ana@") && shown.ends_with(":cart"));
+        assert_eq!(key_kind("session:1", &cfg()), Some(MaskKind::Secret));
+        assert_eq!(key_kind("product:1", &cfg()), None);
+    }
 
     fn cfg() -> MaskSettings {
         MaskSettings::default()

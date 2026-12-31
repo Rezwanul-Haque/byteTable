@@ -6,6 +6,8 @@
 //! the settings, the stored level and the statement; this module answers
 //! "may this call proceed, and if not, in what words is it refused?".
 
+pub mod cql;
+pub mod find;
 pub mod mask;
 
 use serde::{Deserialize, Serialize};
@@ -27,7 +29,8 @@ pub enum Level {
     Off,
     /// Table and column names. No rows.
     Schema,
-    /// Also one `SELECT` at a time, capped and masked.
+    /// Also one read at a time (a `SELECT`, a document search, a key), capped
+    /// and masked.
     Read,
     /// Also propose a change, which waits for the user's approval.
     Write,
@@ -51,7 +54,12 @@ impl Level {
 pub enum Tool {
     ListConnections,
     Search,
+    /// One `SELECT`: SQL, CQL or PartiQL.
     RunQuery,
+    /// Documents from a collection or an index.
+    FindDocuments,
+    /// One Redis key.
+    ReadKey,
     ProposeChange,
 }
 
@@ -62,6 +70,8 @@ impl Tool {
             Self::ListConnections => "list_connections",
             Self::Search => "search",
             Self::RunQuery => "run_query",
+            Self::FindDocuments => "find_documents",
+            Self::ReadKey => "read_key",
             Self::ProposeChange => "propose_change",
         }
     }
@@ -71,6 +81,8 @@ impl Tool {
             Self::ListConnections,
             Self::Search,
             Self::RunQuery,
+            Self::FindDocuments,
+            Self::ReadKey,
             Self::ProposeChange,
         ]
         .into_iter()
@@ -81,20 +93,48 @@ impl Tool {
     pub fn needs(self) -> Level {
         match self {
             Self::ListConnections | Self::Search => Level::Schema,
-            Self::RunQuery => Level::Read,
+            Self::RunQuery | Self::FindDocuments | Self::ReadKey => Level::Read,
             Self::ProposeChange => Level::Write,
         }
     }
 }
 
-/// Engines agents can reach. Relational only: the checks below reason about
-/// SQL statements, and nothing equivalent exists yet for the other families.
+/// The tool that reads data on an engine, or `None` when agents cannot use that
+/// engine yet. No wildcard arm: a new engine has to be decided on here.
+pub fn read_tool(engine: Engine) -> Option<Tool> {
+    match engine {
+        Engine::Sqlite
+        | Engine::Mysql
+        | Engine::Postgres
+        | Engine::Mssql
+        | Engine::Clickhouse
+        | Engine::Cassandra
+        | Engine::Dynamodb => Some(Tool::RunQuery),
+        Engine::Mongodb | Engine::Elasticsearch | Engine::Typesense => Some(Tool::FindDocuments),
+        Engine::Redis => Some(Tool::ReadKey),
+        // Consul's keys often hold passwords no masking rule would recognise,
+        // and the contents of a stored file cannot be masked at all.
+        Engine::Consul | Engine::Minio | Engine::S3 | Engine::R2 => None,
+    }
+}
+
+/// Engines agents can reach.
 pub fn supported(engine: Engine) -> bool {
+    read_tool(engine).is_some()
+}
+
+/// Engines agents can propose changes on. SQL only: the approval preview and
+/// the undo behind it are built on SQL statements.
+pub fn can_change(engine: Engine) -> bool {
     matches!(
         engine,
         Engine::Sqlite | Engine::Mysql | Engine::Postgres | Engine::Mssql | Engine::Clickhouse
     )
 }
+
+/// The engines agents cannot use yet, named to the agent by `list_connections`
+/// so it can say so without having to try one.
+pub const NOT_YET: &[Engine] = &[Engine::Consul, Engine::Minio, Engine::S3, Engine::R2];
 
 /// The level a connection actually behaves at, given what is stored for it.
 ///
@@ -111,7 +151,9 @@ pub fn effective_level(
     if !settings.mcp_on || !supported(engine) {
         return Level::Off;
     }
-    if stored == Level::Write && (env == Env::Production || read_only || !settings.mcp_writes) {
+    if stored == Level::Write
+        && (!can_change(engine) || env == Env::Production || read_only || !settings.mcp_writes)
+    {
         return Level::Read;
     }
     stored
@@ -130,9 +172,12 @@ pub fn storable(
         return Ok(());
     }
     if !supported(engine) {
-        return Err(Refusal::UnsupportedEngine);
+        return Err(Refusal::UnsupportedEngine(engine));
     }
     if requested == Level::Write {
+        if !can_change(engine) {
+            return Err(Refusal::NoChanges(engine));
+        }
         if !settings.mcp_writes {
             return Err(Refusal::WritesOff);
         }
@@ -153,7 +198,13 @@ pub fn offered_tools(settings: &AgentSettings) -> Vec<Tool> {
     if !settings.mcp_on {
         return Vec::new();
     }
-    let mut tools = vec![Tool::ListConnections, Tool::Search, Tool::RunQuery];
+    let mut tools = vec![
+        Tool::ListConnections,
+        Tool::Search,
+        Tool::RunQuery,
+        Tool::FindDocuments,
+        Tool::ReadKey,
+    ];
     if settings.mcp_writes {
         tools.push(Tool::ProposeChange);
     }
@@ -166,7 +217,16 @@ pub fn offered_tools(settings: &AgentSettings) -> Vec<Tool> {
 pub enum Refusal {
     AccessOff,
     NotShared,
-    UnsupportedEngine,
+    /// Agents cannot use this engine at all yet.
+    UnsupportedEngine(Engine),
+    /// The engine is read with another tool.
+    WrongTool {
+        engine: Engine,
+        tool: Tool,
+        instead: Tool,
+    },
+    /// Agents can read this engine but not change it.
+    NoChanges(Engine),
     LevelTooLow {
         allows: Level,
         tool: Tool,
@@ -191,7 +251,25 @@ impl Refusal {
         match self {
             Self::AccessOff => "Agent access is turned off in Settings.".into(),
             Self::NotShared => "This connection is not shared with agents.".into(),
-            Self::UnsupportedEngine => "Agents can only use SQL connections for now.".into(),
+            Self::UnsupportedEngine(engine) => format!(
+                "ByteTable does not support agent access to {} yet, so no tool will work on this \
+                 connection. Do not retry it; tell the user it is not supported yet.",
+                engine.display_name()
+            ),
+            Self::WrongTool {
+                engine,
+                tool,
+                instead,
+            } => format!(
+                "{} does not work on {}. Use {} instead.",
+                tool.name(),
+                engine.display_name(),
+                instead.name()
+            ),
+            Self::NoChanges(engine) => format!(
+                "Changing data on {} is not supported for agents yet. They can only read it.",
+                engine.display_name()
+            ),
             Self::LevelTooLow { allows, tool } => format!(
                 "This connection allows \"{}\". {} needs \"{}\".",
                 allows.label(),
@@ -241,11 +319,26 @@ pub fn check(call: &Call<'_>, settings: &AgentSettings) -> Result<(), Refusal> {
         return Err(Refusal::AccessOff);
     }
     // 2. The connection is not shared (or cannot be).
-    if !supported(call.engine) {
-        return Err(Refusal::UnsupportedEngine);
-    }
+    let Some(reads_with) = read_tool(call.engine) else {
+        return Err(Refusal::UnsupportedEngine(call.engine));
+    };
     if call.stored == Level::Off {
         return Err(Refusal::NotShared);
+    }
+    // The engine is not one this tool works on. Before the level, so an agent
+    // is not told to ask for a level that would not help.
+    match call.tool {
+        Tool::RunQuery | Tool::FindDocuments | Tool::ReadKey if call.tool != reads_with => {
+            return Err(Refusal::WrongTool {
+                engine: call.engine,
+                tool: call.tool,
+                instead: reads_with,
+            });
+        }
+        Tool::ProposeChange if !can_change(call.engine) => {
+            return Err(Refusal::NoChanges(call.engine));
+        }
+        _ => {}
     }
     // 3. The level is below what the tool needs.
     if call.stored < call.tool.needs() {
@@ -479,7 +572,7 @@ mod tests {
 
     #[test]
     fn an_unsupported_engine_is_always_off() {
-        for engine in [Engine::Redis, Engine::Mongodb, Engine::Dynamodb] {
+        for engine in [Engine::Consul, Engine::Minio, Engine::S3, Engine::R2] {
             assert_eq!(
                 effective_level(Level::Read, Env::Dev, engine, false, &writes_on()),
                 Level::Off
@@ -559,11 +652,11 @@ mod tests {
     #[test]
     fn only_off_can_be_stored_for_an_unsupported_engine() {
         assert_eq!(
-            storable(Level::Schema, Env::Dev, Engine::Redis, false, &on()),
-            Err(Refusal::UnsupportedEngine)
+            storable(Level::Schema, Env::Dev, Engine::Consul, false, &on()),
+            Err(Refusal::UnsupportedEngine(Engine::Consul))
         );
         assert_eq!(
-            storable(Level::Off, Env::Dev, Engine::Redis, false, &on()),
+            storable(Level::Off, Env::Dev, Engine::Consul, false, &on()),
             Ok(())
         );
     }
@@ -579,7 +672,13 @@ mod tests {
     fn the_write_tool_is_offered_only_with_agent_writes_on() {
         assert_eq!(
             offered_tools(&on()),
-            vec![Tool::ListConnections, Tool::Search, Tool::RunQuery]
+            vec![
+                Tool::ListConnections,
+                Tool::Search,
+                Tool::RunQuery,
+                Tool::FindDocuments,
+                Tool::ReadKey
+            ]
         );
         assert!(offered_tools(&writes_on()).contains(&Tool::ProposeChange));
     }
@@ -590,6 +689,8 @@ mod tests {
             Tool::ListConnections,
             Tool::Search,
             Tool::RunQuery,
+            Tool::FindDocuments,
+            Tool::ReadKey,
             Tool::ProposeChange,
         ] {
             assert_eq!(Tool::from_name(tool.name()), Some(tool));
@@ -615,12 +716,57 @@ mod tests {
     }
 
     #[test]
-    fn check_2_an_unsupported_engine_is_refused() {
-        let c = Call {
-            engine: Engine::Redis,
-            ..call(Tool::Search, Level::Read, None)
-        };
-        assert_eq!(check(&c, &on()), Err(Refusal::UnsupportedEngine));
+    fn check_2_an_unsupported_engine_is_refused_by_name() {
+        for &engine in NOT_YET {
+            assert!(!supported(engine));
+            for tool in [Tool::Search, Tool::RunQuery, Tool::FindDocuments] {
+                let c = Call {
+                    engine,
+                    ..call(tool, Level::Read, None)
+                };
+                let refusal = check(&c, &on()).unwrap_err();
+                assert_eq!(refusal, Refusal::UnsupportedEngine(engine));
+                let message = refusal.message();
+                assert!(message.contains(engine.display_name()));
+                assert!(message.contains("not support") && message.contains("yet"));
+            }
+        }
+    }
+
+    #[test]
+    fn a_read_tool_for_another_engine_names_the_right_one() {
+        for (engine, tool, instead) in [
+            (Engine::Mongodb, Tool::RunQuery, "find_documents"),
+            (Engine::Redis, Tool::FindDocuments, "read_key"),
+            (Engine::Postgres, Tool::ReadKey, "run_query"),
+        ] {
+            // At Schema only: a higher level would not help, so it is not asked for.
+            let c = Call {
+                engine,
+                ..call(tool, Level::Schema, Some("SELECT 1"))
+            };
+            let message = check(&c, &on()).unwrap_err().message();
+            assert!(message.contains(&format!("Use {instead}")), "{message}");
+        }
+    }
+
+    #[test]
+    fn changes_are_sql_only() {
+        for engine in [Engine::Mongodb, Engine::Redis, Engine::Cassandra] {
+            let c = Call {
+                engine,
+                ..call(Tool::ProposeChange, Level::Write, Some("DELETE FROM t"))
+            };
+            assert_eq!(check(&c, &writes_on()), Err(Refusal::NoChanges(engine)));
+            assert_eq!(
+                effective_level(Level::Write, Env::Dev, engine, false, &writes_on()),
+                Level::Read
+            );
+            assert_eq!(
+                storable(Level::Write, Env::Dev, engine, false, &writes_on()),
+                Err(Refusal::NoChanges(engine))
+            );
+        }
     }
 
     #[test]
@@ -741,7 +887,8 @@ mod tests {
         for refusal in [
             Refusal::AccessOff,
             Refusal::NotShared,
-            Refusal::UnsupportedEngine,
+            Refusal::UnsupportedEngine(Engine::Consul),
+            Refusal::NoChanges(Engine::Redis),
             Refusal::LevelTooLow {
                 allows: Level::Schema,
                 tool: Tool::RunQuery,

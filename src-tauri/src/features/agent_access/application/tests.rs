@@ -18,6 +18,8 @@ use crate::features::connections::domain::Env;
 use crate::features::settings::domain::{AgentSettings, Settings};
 use crate::shared::engine::ConnectionParams;
 
+mod live;
+
 #[derive(Default)]
 struct FakeRepository(Mutex<Vec<SavedConnection>>);
 
@@ -223,7 +225,9 @@ async fn list_connections_shows_shared_ones_without_any_address() {
             "engine": "sqlite",
             "environment": "staging",
             "level": "Read-only",
-        }]})
+            "read_with": "run_query",
+        }],
+        "engines_not_supported_yet": ["Consul", "MinIO", "Amazon S3", "Cloudflare R2"]})
     );
     // The file path — SQLite's only "address" — is nowhere in the reply.
     assert!(!body.to_string().contains("shop.db"));
@@ -235,7 +239,7 @@ async fn list_connections_leaves_out_a_connection_at_off() {
     let rig = rig(Env::Dev);
     rig.set_level(Level::Off);
     let body = rig.gateway.list_connections("agent").await.expect("ok");
-    assert_eq!(body, json!({ "connections": [] }));
+    assert_eq!(body["connections"], json!([]));
 }
 
 #[tokio::test]
@@ -449,7 +453,8 @@ async fn a_refused_statement_sends_nothing_to_the_database() {
 async fn a_write_that_reaches_the_database_is_refused_there_too() {
     // The classifier is bypassed on purpose: this is the second wall.
     let rig = rig(Env::Dev);
-    let conn = rig.gateway.connection("shop").await.expect("open");
+    let handle = rig.gateway.handle("shop").await.expect("open");
+    let conn = rig.gateway.manager.get_sql(&handle).await.expect("sql");
     let result = read_only_query(
         &*conn,
         Engine::Sqlite,

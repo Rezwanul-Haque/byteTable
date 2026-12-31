@@ -1,7 +1,7 @@
 # ADR-0055 — Agent access: a local MCP server with a small tool set, writes off by default
 
 - **Status:** Accepted — all four build steps are implemented. The feature ships as an alpha.
-- **Date:** 2026-12-20
+- **Date:** 2026-12-20, extended 2026-12-31 to engines that are not SQL (read-only)
 - **Area:** Architecture
 - **Related:** ADR-0002, ADR-0004, ADR-0006, ADR-0016, ADR-0017, ADR-0020, ADR-0028, ADR-0039, ADR-0048,
   ADR-0049, ADR-0054
@@ -47,7 +47,8 @@ tab carry the same alpha badge the assistant uses (`AiAlphaTag` in
    key or tunnel address.
 3. **Rows are capped and masked before they are sent.** Masking for agents uses the ADR-0017 rules
    and applies even when masking is off on the user's screen.
-4. **Reads and writes are separate tools.** The read tool accepts one `SELECT` and nothing else.
+4. **Reads and writes are separate tools.** `run_query` accepts one `SELECT` and nothing else;
+   `find_documents` and `read_key` have no way to express a write.
 5. **Writes are off by default, behind their own setting.** While `mcpWrites` is off the write tool
    is not offered at all.
 6. **A change never runs without the user's approval, given in ByteTable, one change at a time.**
@@ -57,13 +58,15 @@ tab carry the same alpha badge the assistant uses (`AiAlphaTag` in
 
 ### Tools
 
-Four tools, three of them offered by default:
+Six tools, five of them offered by default:
 
 | Tool | Input | Returns | Level needed |
 | --- | --- | --- | --- |
 | `list_connections` | none | name, engine, environment and level of each connection that is not Off | Schema only |
 | `search` | connection, optional schema, optional query | matching tables and views with their columns, types, keys and indexes | Schema only |
 | `run_query` | connection, schema, one `SELECT`, optional `explain` flag | columns, rows (capped, masked), `truncated`, `masked_columns`; with `explain`, the plan and no rows | Read-only |
+| `find_documents` | connection, collection, optional database, filter, text, sort, fields, limit | documents (capped, masked at any depth), `truncated`, `total_matching`, `masked_fields` | Read-only |
+| `read_key` | connection, key, optional database number | type, time to live and value (capped, masked) | Read-only |
 | `propose_change` | connection, schema (required), one `INSERT` / `UPDATE` / `DELETE`, a reason | waits; then `approved` with the row count, or `denied` | Read and write, and `mcpWrites` on |
 
 - **`search` replaces separate "list tables" and "describe table" tools.** It matches the query,
@@ -76,10 +79,46 @@ Four tools, three of them offered by default:
 - **`run_query` with `explain: true`** returns the plan without running the query, in place of a
   separate explain tool.
 - **`propose_change` is registered only while `mcpWrites` is on.** With it off, an agent's tool
-  list has three entries and nothing that can change data. DDL and multi-statement changes are not
+  list has five entries and nothing that can change data. DDL and multi-statement changes are not
   accepted in any configuration.
 - Each tool description states its limits (one `SELECT`, capped, masked, approval needed) so the
   agent plans for them.
+
+### Engines
+
+| Engine | Read with | Changes |
+| --- | --- | --- |
+| SQLite, MySQL, PostgreSQL, SQL Server, ClickHouse | `run_query` | `propose_change` |
+| Cassandra (CQL), DynamoDB (PartiQL) | `run_query` | no |
+| MongoDB, Elasticsearch, Typesense | `find_documents` | no |
+| Redis | `read_key` | no |
+| Consul, MinIO, Amazon S3, Cloudflare R2 | not supported yet | no |
+
+- **An agent is told when an engine is not supported.** Every tool answers with the engine's name
+  and "not supported yet, do not retry", and `list_connections` names these engines up front. A
+  read tool used on the wrong engine is refused with the name of the right one.
+- **Why those four are out.** Consul's keys often hold passwords that no masking rule would
+  recognise, and the contents of a stored file cannot be masked.
+- **Changes stay SQL only.** The approval preview and the undo behind it are built on SQL
+  statements.
+- **Cassandra.** The shared CQL runner reads a result unpaged, so the row cap is written into the
+  statement's `LIMIT` (`domain/cql.rs`). Comments and `$$` strings are refused, because a `LIMIT`
+  hidden in one would look like a bound. The guard refuses `ALLOW FILTERING` and an aggregate with
+  no `WHERE`. System keyspaces are refused.
+- **DynamoDB.** One page is read, which also bounds what a scan costs. The reply says when more
+  pages exist.
+- **MongoDB.** `$where`, `$function` and `$accumulator` are refused at any depth, and so are the
+  `admin`, `config` and `local` databases. The guard refuses a filter or sort with no index on a
+  very large collection; it does not read a plan, because MongoDB's explain runs the query. The
+  timeout is sent as `maxTimeMS`. There is no aggregation pipeline.
+- **Elasticsearch.** Only an exact name that `search` lists is accepted: no patterns, no system
+  indexes, no other cluster. Scripts are refused.
+- **Redis.** `search` lists keys, and needs Read-only instead of Schema only, because a key name
+  can hold data (`session:9f2c…`). Key names are masked too. A value of more than 10,000 entries
+  or 1 MB is refused before it is read.
+- **Masking documents** (`mask_doc`) works at any depth, sees camelCase names, hides a sensitive
+  field whole when it holds an object or a list, and masks inside text that is itself JSON. A
+  Redis value is also judged by its key's name.
 
 ### Permission levels, per connection
 
@@ -99,7 +138,8 @@ Four tools, three of them offered by default:
   nothing may change there.
 - Raising a connection to "Read and write" asks for a confirmation that names the connection and
   its environment, so a production database with the wrong tag is noticed.
-- Only SQL engines are in scope. Other engines behave as Off and say why.
+- An engine that is not SQL cannot be set to "Read and write"; stored that way, it behaves as
+  Read-only. An engine agents cannot use behaves as Off and says why.
 - Levels are stored per connection id in their own file, `agent_access.json`, not in the global
   settings and not inside the connection entry. Keeping them out of the entry means a duplicated
   connection, an imported bundle and an edit from the connection form all leave the level alone or
@@ -303,7 +343,10 @@ defaults: `propose_change` is listed only while `mcpWrites` is on.
   - Masking is rule-based: a sensitive column whose name and values match no rule is sent as is.
   - The read-only transaction is not available on every engine, so on those the classifier is the
     only guard for reads.
-  - Only SQL engines are covered. Redis, MongoDB, DynamoDB, Cassandra and Typesense are left out.
+  - Agents cannot change data outside the SQL engines, and cannot use Consul or object storage.
+  - On MongoDB, `search` finds field names by sampling documents, so "Schema only" reads documents
+    there, though it sends only the names of their fields.
+  - JSON text inside a SQL column is not masked inside, as it is for documents.
   - `propose_change` needs the app running, and a pending request can outlive the agent's patience.
   - The preview is a `SELECT`, so it cannot show what a trigger or a cascade would do, and an
     `INSERT` cannot be previewed at all.

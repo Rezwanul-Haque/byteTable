@@ -124,6 +124,7 @@ impl MongoReader for MongoDbConnection {
     async fn find(&self, db: &str, coll: &str, req: FindRequest) -> Result<FindResult, AppError> {
         let collection = self.coll(db, coll);
         let filter = json_to_doc(&req.filter);
+        let max_time = req.max_time_ms.map(std::time::Duration::from_millis);
         let started = Instant::now();
 
         // Accurate matched count: an empty filter uses the scan-free estimate;
@@ -131,11 +132,18 @@ impl MongoReader for MongoDbConnection {
         let matched = if filter.is_empty() {
             collection.estimated_document_count().await
         } else {
-            collection.count_documents(filter.clone()).await
+            let mut count = collection.count_documents(filter.clone());
+            if let Some(max) = max_time {
+                count = count.max_time(max);
+            }
+            count.await
         }
         .map_err(|e| db_err(&format!("Count '{coll}'"), e))?;
 
         let mut action = collection.find(filter);
+        if let Some(max) = max_time {
+            action = action.max_time(max);
+        }
         if let Some(projection) = &req.projection {
             action = action.projection(json_to_doc(projection));
         }

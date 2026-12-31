@@ -29,17 +29,23 @@ use crate::features::connections::secrets::SecretStore;
 use crate::features::explain;
 use crate::features::settings::domain::Settings;
 use crate::features::settings::ports::SettingsStore;
-use crate::shared::engine::{Engine, EngineConnection, QueryOptions, QueryResult, TableMeta};
+use crate::shared::engine::{
+    ConnectionParams, Engine, EngineConnection, QueryOptions, QueryResult,
+};
 use crate::shared::error::AppError;
 
-use super::domain::mask::mask_rows;
+use super::domain::find::{self, FindArgs};
+use super::domain::mask::{mask_doc, mask_nested_rows, mask_rows};
 use super::domain::{
-    check, effective_level, offered_tools, ActivityEntry, AnswerKind, Call, Level, Outcome,
-    PendingChange, Refusal, SentRows, Tool, LOG_SAMPLE_ROWS,
+    check, effective_level, offered_tools, read_tool, ActivityEntry, AnswerKind, Call, Level,
+    Outcome, PendingChange, Refusal, SentRows, Tool, LOG_SAMPLE_ROWS, NOT_YET,
 };
 use super::ports::{ActivityLog, LevelStore, PendingStore};
+use reads::{Limits, Stopped};
 
 pub mod approval;
+mod catalog;
+mod reads;
 
 /// Tables one `search` returns with their full column lists.
 pub const SEARCH_TABLE_CAP: usize = 50;
@@ -160,6 +166,7 @@ impl Gateway {
                         "engine": conn.engine,
                         "environment": conn.env,
                         "level": level.label(),
+                        "read_with": read_tool(conn.engine).map(Tool::name),
                     })
                 })
             })
@@ -169,7 +176,13 @@ impl Gateway {
             .filter_map(|c| c["name"].as_str().map(str::to_string))
             .collect();
         self.finish(entry, started, Outcome::Ok);
-        Ok(json!({ "connections": shared }))
+        Ok(json!({
+            "connections": shared,
+            "engines_not_supported_yet": NOT_YET
+                .iter()
+                .map(|e| e.display_name())
+                .collect::<Vec<_>>(),
+        }))
     }
 
     // ---- search -------------------------------------------------------------
@@ -206,11 +219,25 @@ impl Gateway {
             return self.refuse(entry, started, &refusal);
         }
 
-        let work = async {
-            let conn = self.connection(&target.saved.id).await?;
-            search_schema(&*conn, schema, query).await
+        // A table name is structure; a Redis key is data ("session:9f2c…").
+        if target.saved.engine == Engine::Redis && target.stored < Level::Read {
+            let why = format!(
+                "Redis has no schema, and its key names can hold data, so search needs \"{}\" on \
+                 this connection. It allows \"{}\".",
+                Level::Read.label(),
+                target.stored.label()
+            );
+            return self.refuse(entry, started, &Refusal::Other(why));
+        }
+        let db = match redis_db(&target.saved, schema) {
+            Ok(db) => db,
+            Err(refusal) => return self.refuse(entry, started, &refusal),
         };
-        match work.await {
+
+        match self
+            .search_engine(&target.saved, schema, query, db, &settings)
+            .await
+        {
             Ok((body, names)) => {
                 entry.names = names;
                 self.finish(entry, started, Outcome::Ok);
@@ -260,6 +287,13 @@ impl Gateway {
         };
         let schema_owned = schema.map(str::to_string);
 
+        if explain && matches!(target.saved.engine, Engine::Cassandra | Engine::Dynamodb) {
+            let why = format!(
+                "{} gives no query plan. Call run_query without explain.",
+                target.saved.engine.display_name()
+            );
+            return self.refuse(entry, started, &Refusal::Other(why));
+        }
         if explain {
             return match explain::application::raw(&self.manager, &handle, sql, schema_owned, false)
                 .await
@@ -273,6 +307,21 @@ impl Gateway {
                 }
                 Err(err) => self.fail(entry, started, err.to_string()),
             };
+        }
+
+        // Cassandra and DynamoDB have their own statement runners.
+        if matches!(target.saved.engine, Engine::Cassandra | Engine::Dynamodb) {
+            return self
+                .run_statement(
+                    entry,
+                    started,
+                    &target.saved,
+                    &handle,
+                    sql,
+                    schema,
+                    &settings,
+                )
+                .await;
         }
 
         // 8. The heavy-query guard: read the plan before running anything.
@@ -347,6 +396,207 @@ impl Gateway {
             body["masking_note"] = json!(
                 "Values in masked_columns were replaced before sending and are not the real values."
             );
+        }
+        Ok(body)
+    }
+
+    /// `run_query` on an engine whose statements are not SQL's.
+    #[allow(clippy::too_many_arguments)]
+    async fn run_statement(
+        &self,
+        mut entry: ActivityEntry,
+        started: Instant,
+        saved: &SavedConnection,
+        handle: &ConnectionHandleId,
+        statement: &str,
+        schema: Option<&str>,
+        settings: &Settings,
+    ) -> Reply {
+        let limits = limits(settings);
+        let work = async {
+            if saved.engine == Engine::Cassandra {
+                let conn = self.manager.get_wide_column(handle).await?;
+                let keyspace = schema.map(str::trim).filter(|s| !s.is_empty());
+                let keyspace = keyspace.or(match &saved.params {
+                    ConnectionParams::Cassandra { keyspace, .. } => keyspace.as_deref(),
+                    _ => None,
+                });
+                reads::cassandra(&conn, statement, keyspace, limits).await
+            } else {
+                let conn = self.manager.get_document(handle).await?;
+                reads::dynamo(&conn, statement, limits).await
+            }
+        };
+        let read = match self.timed(&saved.id, settings, work).await {
+            Ok(read) => read,
+            Err(stopped) => return self.stop(entry, started, stopped),
+        };
+
+        let columns: Vec<String> = read.columns.iter().map(|(name, _)| name.clone()).collect();
+        let mut rows = read.rows;
+        let masked = if settings.agent.mcp_mask {
+            mask_nested_rows(&columns, &mut rows, &settings.mask)
+        } else {
+            Vec::new()
+        };
+        entry.sent = Some(SentRows {
+            columns,
+            row_count: rows.len(),
+            truncated: read.truncated,
+            masked_columns: masked.clone(),
+            sample: rows.iter().take(LOG_SAMPLE_ROWS).cloned().collect(),
+        });
+        self.finish(entry, started, Outcome::Ok);
+
+        let mut body = json!({
+            "columns": read
+                .columns
+                .iter()
+                .map(|(name, ty)| json!({ "name": name, "type": (!ty.is_empty()).then_some(ty) }))
+                .collect::<Vec<_>>(),
+            "row_count": rows.len(),
+            "rows": rows,
+            "truncated": read.truncated,
+            "masked_columns": masked,
+        });
+        if let Some(note) = read.note {
+            body["note"] = json!(note);
+        } else if read.truncated {
+            body["note"] = json!(format!(
+                "Only the first {} rows were sent. More rows match; narrow the query to see the \
+                 rest.",
+                limits.cap
+            ));
+        }
+        if !masked.is_empty() {
+            body["masking_note"] = json!(MASKING_NOTE);
+        }
+        Ok(body)
+    }
+
+    // ---- find_documents ------------------------------------------------------
+
+    /// Documents from a MongoDB collection, an Elasticsearch index or a
+    /// Typesense collection.
+    pub async fn find_documents(&self, agent: &str, connection: &str, args: &FindArgs) -> Reply {
+        let started = Instant::now();
+        let mut entry = self.entry(agent, Tool::FindDocuments, None);
+        entry.request = Some(find_text(args));
+        entry.schema = args.schema.clone();
+
+        let settings = self.settings();
+        let target = match self.allowed(Tool::FindDocuments, connection, &settings, &mut entry) {
+            Ok(target) => target,
+            Err(refusal) => return self.refuse(entry, started, &refusal),
+        };
+        let saved = &target.saved;
+        if let Err(why) = find::check(saved.engine, args) {
+            return self.refuse(entry, started, &Refusal::Other(why));
+        }
+
+        let limits = limits(&settings);
+        let work = async {
+            let handle = self.handle(&saved.id).await?;
+            match saved.engine {
+                Engine::Mongodb => {
+                    let conn = self.manager.get_mongo(&handle).await?;
+                    let db = match &saved.params {
+                        ConnectionParams::Mongodb { database, .. } => database.as_deref(),
+                        _ => None,
+                    };
+                    reads::mongo(&conn, args, db, limits).await
+                }
+                Engine::Elasticsearch => {
+                    let conn = self.manager.get_index_store(&handle).await?;
+                    reads::elastic(&conn, args, limits).await
+                }
+                _ => {
+                    let conn = self.manager.get_search(&handle).await?;
+                    reads::typesense(&conn, args, limits).await
+                }
+            }
+        };
+        let found = match self.timed(&saved.id, &settings, work).await {
+            Ok(found) => found,
+            Err(stopped) => return self.stop(entry, started, stopped),
+        };
+
+        let mut docs = found.docs;
+        let mut masked = Vec::new();
+        if settings.agent.mcp_mask {
+            for doc in &mut docs {
+                mask_doc(doc, &settings.mask, &mut masked);
+            }
+        }
+        entry.sent = Some(sent_docs(&docs, found.truncated, &masked));
+        self.finish(entry, started, Outcome::Ok);
+
+        let mut body = json!({
+            "count": docs.len(),
+            "total_matching": found.total,
+            "documents": docs,
+            "truncated": found.truncated,
+            "masked_fields": masked,
+        });
+        if found.truncated {
+            body["note"] = json!(
+                "More documents match than were sent. Narrow the filter, or ask for fewer fields."
+            );
+        }
+        if !masked.is_empty() {
+            body["masking_note"] = json!(MASKING_NOTE);
+        }
+        Ok(body)
+    }
+
+    // ---- read_key --------------------------------------------------------------
+
+    /// One Redis key: its type, time to live and value.
+    pub async fn read_key(
+        &self,
+        agent: &str,
+        connection: &str,
+        schema: Option<&str>,
+        key: &str,
+    ) -> Reply {
+        let started = Instant::now();
+        let mut entry = self.entry(agent, Tool::ReadKey, None);
+        entry.request = Some(key.to_string());
+        entry.schema = schema.map(str::to_string);
+
+        let settings = self.settings();
+        let target = match self.allowed(Tool::ReadKey, connection, &settings, &mut entry) {
+            Ok(target) => target,
+            Err(refusal) => return self.refuse(entry, started, &refusal),
+        };
+        let db = match redis_db(&target.saved, schema) {
+            Ok(db) => db,
+            Err(refusal) => return self.refuse(entry, started, &refusal),
+        };
+        let work = async {
+            let handle = self.handle(&target.saved.id).await?;
+            let conn = self.manager.get_kv(&handle).await?;
+            reads::redis_key(&conn, db, key, &settings).await
+        };
+        let read = match self.timed(&target.saved.id, &settings, work).await {
+            Ok(read) => read,
+            Err(stopped) => return self.stop(entry, started, stopped),
+        };
+        let sample = match &read.body["value"] {
+            Value::Array(items) => items.iter().take(LOG_SAMPLE_ROWS).cloned().collect(),
+            value => vec![value.clone()],
+        };
+        entry.sent = Some(SentRows {
+            columns: vec!["value".into()],
+            row_count: read.count,
+            truncated: read.truncated,
+            masked_columns: read.masked.clone(),
+            sample: sample.into_iter().map(|v| vec![v]).collect(),
+        });
+        self.finish(entry, started, Outcome::Ok);
+        let mut body = read.body;
+        if !read.masked.is_empty() {
+            body["masking_note"] = json!(MASKING_NOTE);
         }
         Ok(body)
     }
@@ -480,6 +730,87 @@ impl Gateway {
 
     // ---- internals ----------------------------------------------------------
 
+    /// Resolve a connection and run the checks for a tool that carries no
+    /// statement.
+    fn allowed(
+        &self,
+        tool: Tool,
+        connection: &str,
+        settings: &Settings,
+        entry: &mut ActivityEntry,
+    ) -> Result<Target, Refusal> {
+        let target = self.resolve(connection, settings, entry)?;
+        check(
+            &Call {
+                tool,
+                stored: target.stored,
+                env: target.saved.env,
+                engine: target.saved.engine,
+                read_only: target.saved.read_only,
+                sql: None,
+            },
+            &settings.agent,
+        )?;
+        Ok(target)
+    }
+
+    /// Run a read against the clock. Where the engine takes a timeout of its
+    /// own that is the real stop; this one, a little later, covers the rest.
+    async fn timed<T>(
+        &self,
+        saved_id: &str,
+        settings: &Settings,
+        work: impl std::future::Future<Output = Result<T, Stopped>>,
+    ) -> Result<T, Stopped> {
+        let limit = limits(settings).timeout + Duration::from_secs(2);
+        match tokio::time::timeout(limit, work).await {
+            Ok(done) => done,
+            Err(_) => {
+                self.forget(saved_id).await;
+                Err(Stopped::Failed(AppError::Database(format!(
+                    "The query took longer than {} seconds and was stopped.",
+                    settings.agent.mcp_timeout
+                ))))
+            }
+        }
+    }
+
+    fn stop(&self, entry: ActivityEntry, started: Instant, stopped: Stopped) -> Reply {
+        match stopped {
+            Stopped::Refused(refusal) => self.refuse(entry, started, &refusal),
+            Stopped::Failed(err) => self.fail(entry, started, err.to_string()),
+        }
+    }
+
+    /// `search` on whatever engine the connection is.
+    async fn search_engine(
+        &self,
+        saved: &SavedConnection,
+        schema: Option<&str>,
+        query: Option<&str>,
+        db: u8,
+        settings: &Settings,
+    ) -> Result<(Value, Vec<String>), AppError> {
+        let handle = self.handle(&saved.id).await?;
+        let m = &self.manager;
+        let catalog: Box<dyn catalog::Catalog> = match saved.engine {
+            Engine::Redis => {
+                let conn = m.get_kv(&handle).await?;
+                return reads::redis_keys(&conn, db, query, settings).await;
+            }
+            Engine::Cassandra => Box::new(catalog::Wide(m.get_wide_column(&handle).await?)),
+            Engine::Dynamodb => Box::new(catalog::Dynamo(m.get_document(&handle).await?)),
+            Engine::Mongodb => Box::new(catalog::Mongo {
+                conn: m.get_mongo(&handle).await?,
+                mask: settings.mask.clone(),
+            }),
+            Engine::Elasticsearch => Box::new(catalog::Index(m.get_index_store(&handle).await?)),
+            Engine::Typesense => Box::new(catalog::Search(m.get_search(&handle).await?)),
+            _ => Box::new(catalog::Sql(m.get_sql(&handle).await?)),
+        };
+        catalog::search(&*catalog, schema, query).await
+    }
+
     fn registry_snapshot(
         &self,
     ) -> Result<(Vec<SavedConnection>, HashMap<String, Level>), AppError> {
@@ -530,7 +861,10 @@ impl Gateway {
     async fn handle(&self, saved_id: &str) -> Result<ConnectionHandleId, AppError> {
         let mut open = self.open.lock().await;
         if let Some(handle) = open.get(saved_id) {
-            if self.manager.get_sql(handle).await.is_ok() {
+            // Every handle opened below is read-only, and the manager forgets
+            // that with the handle, so this asks "is it still open?" of any
+            // engine.
+            if self.manager.is_read_only(handle).await {
                 return Ok(handle.clone());
             }
         }
@@ -549,11 +883,6 @@ impl Gateway {
         .await?;
         open.insert(saved_id.to_string(), opened.handle_id.clone());
         Ok(opened.handle_id)
-    }
-
-    async fn connection(&self, saved_id: &str) -> Result<Arc<dyn EngineConnection>, AppError> {
-        let handle = self.handle(saved_id).await?;
-        self.manager.get_sql(&handle).await
     }
 
     /// Drop (and close) the cached connection for a saved id.
@@ -655,6 +984,84 @@ impl Gateway {
         entry.reason = Some(message.clone());
         self.finish(entry, started, Outcome::Failed);
         Err(message)
+    }
+}
+
+const MASKING_NOTE: &str =
+    "The masked values were replaced before sending and are not the real values.";
+
+fn limits(settings: &Settings) -> Limits {
+    Limits {
+        cap: settings.agent.mcp_row_cap as usize,
+        timeout: Duration::from_secs(u64::from(settings.agent.mcp_timeout)),
+        guard: settings.agent.mcp_guard,
+    }
+}
+
+/// The Redis database a call means: the number in `schema`, else the
+/// connection's own. Any other engine gets 0, which it ignores.
+fn redis_db(saved: &SavedConnection, schema: Option<&str>) -> Result<u8, Refusal> {
+    let ConnectionParams::Redis { db_index, .. } = &saved.params else {
+        return Ok(0);
+    };
+    let Some(named) = schema.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(*db_index);
+    };
+    named
+        .trim_start_matches("db")
+        .parse()
+        .map_err(|_| Refusal::Other("On Redis, schema is a database number such as 0.".into()))
+}
+
+/// A `find_documents` call as the activity log shows it.
+fn find_text(args: &FindArgs) -> String {
+    let mut out = serde_json::Map::new();
+    out.insert("collection".into(), json!(args.collection));
+    for (name, value) in [
+        ("filter", args.filter.clone()),
+        ("text", args.text.as_ref().map(|t| json!(t))),
+        ("sort", args.sort.clone()),
+        (
+            "fields",
+            (!args.fields.is_empty()).then(|| json!(args.fields)),
+        ),
+        ("limit", args.limit.map(|n| json!(n))),
+    ] {
+        if let Some(value) = value {
+            out.insert(name.into(), value);
+        }
+    }
+    Value::Object(out).to_string()
+}
+
+/// Documents as the log keeps them: the first few, one column per top-level
+/// field.
+fn sent_docs(docs: &[Value], truncated: bool, masked: &[String]) -> SentRows {
+    let sample = &docs[..docs.len().min(LOG_SAMPLE_ROWS)];
+    let mut columns: Vec<String> = Vec::new();
+    for key in sample
+        .iter()
+        .filter_map(Value::as_object)
+        .flat_map(|doc| doc.keys())
+    {
+        if !columns.contains(key) {
+            columns.push(key.clone());
+        }
+    }
+    SentRows {
+        row_count: docs.len(),
+        truncated,
+        masked_columns: masked.to_vec(),
+        sample: sample
+            .iter()
+            .map(|doc| {
+                columns
+                    .iter()
+                    .map(|c| doc.get(c).cloned().unwrap_or(Value::Null))
+                    .collect()
+            })
+            .collect(),
+        columns,
     }
 }
 
@@ -762,150 +1169,6 @@ async fn table_sizes(conn: &dyn EngineConnection, schema: Option<&str>) -> HashM
         }
     }
     sizes
-}
-
-/// What `search` sends for one table: names, types and keys. Deliberately
-/// built field by field from [`TableMeta`] rather than serialized from it, so
-/// a default value, a comment or the DDL can never ride along.
-fn table_body(schema: &str, name: &str, meta: &TableMeta, matched: &[String]) -> Value {
-    json!({
-        "schema": schema,
-        "name": name,
-        "columns": meta
-            .columns
-            .iter()
-            .map(|c| json!({
-                "name": c.name,
-                "type": c.data_type,
-                "nullable": c.nullable,
-                "primary_key": c.pk,
-            }))
-            .collect::<Vec<_>>(),
-        "indexes": meta
-            .indexes
-            .iter()
-            .map(|i| json!({
-                "name": i.name,
-                "columns": i.columns,
-                "unique": i.unique,
-                "primary": i.primary,
-            }))
-            .collect::<Vec<_>>(),
-        "foreign_keys": meta
-            .foreign_keys
-            .iter()
-            .map(|f| json!({
-                "columns": f.columns,
-                "references": f.ref_table,
-                "referenced_columns": f.ref_columns,
-            }))
-            .collect::<Vec<_>>(),
-        "matched_columns": matched,
-    })
-}
-
-/// The work behind `search`. Returns the reply body and the table names it
-/// holds (for the activity log).
-async fn search_schema(
-    conn: &dyn EngineConnection,
-    schema: Option<&str>,
-    query: Option<&str>,
-) -> Result<(Value, Vec<String>), AppError> {
-    let schemas: Vec<String> = match schema {
-        Some(name) => vec![name.to_string()],
-        None => conn
-            .list_schemas()
-            .await?
-            .into_iter()
-            .map(|s| s.name)
-            .collect(),
-    };
-    let mut tables: Vec<(String, String)> = Vec::new();
-    for name in &schemas {
-        for table in conn.list_tables(name).await? {
-            tables.push((name.clone(), table.name));
-        }
-    }
-
-    // No query: the names, and nothing else.
-    let Some(query) = query else {
-        let truncated = tables.len() > SEARCH_NAME_CAP;
-        tables.truncate(SEARCH_NAME_CAP);
-        let names: Vec<String> = tables.iter().map(|(_, t)| t.clone()).collect();
-        let body = json!({
-            "tables": tables
-                .iter()
-                .map(|(s, t)| json!({ "schema": s, "name": t }))
-                .collect::<Vec<_>>(),
-            "truncated": truncated,
-            "note": "Names only. Pass a query to get the columns of the tables that match.",
-        });
-        return Ok((body, names));
-    };
-
-    let needle = query.to_lowercase();
-    let mut found: Vec<Value> = Vec::new();
-    let mut names: Vec<String> = Vec::new();
-    let mut truncated = false;
-    let mut columns_read = 0usize;
-    let mut column_scan_stopped = false;
-
-    // Tables matching by name first: they are what was most likely meant.
-    let (by_name, rest): (Vec<_>, Vec<_>) = tables
-        .into_iter()
-        .partition(|(_, table)| table.to_lowercase().contains(&needle));
-
-    for (schema_name, table) in by_name {
-        if found.len() >= SEARCH_TABLE_CAP {
-            truncated = true;
-            break;
-        }
-        let meta = conn.table_meta(&schema_name, &table).await?;
-        let matched = matching_columns(&meta, &needle);
-        found.push(table_body(&schema_name, &table, &meta, &matched));
-        names.push(table);
-    }
-    for (schema_name, table) in rest {
-        if found.len() >= SEARCH_TABLE_CAP {
-            truncated = true;
-            break;
-        }
-        if columns_read >= SEARCH_COLUMN_SCAN_CAP {
-            column_scan_stopped = true;
-            break;
-        }
-        columns_read += 1;
-        // One unreadable table (dropped mid-search, no privilege) is skipped.
-        let Ok(meta) = conn.table_meta(&schema_name, &table).await else {
-            continue;
-        };
-        let matched = matching_columns(&meta, &needle);
-        if !matched.is_empty() {
-            found.push(table_body(&schema_name, &table, &meta, &matched));
-            names.push(table);
-        }
-    }
-
-    let mut body = json!({ "tables": found, "truncated": truncated });
-    if truncated {
-        body["note"] = json!(format!(
-            "Only the first {SEARCH_TABLE_CAP} matching tables are listed. Use a narrower query."
-        ));
-    } else if column_scan_stopped {
-        body["note"] = json!(format!(
-            "Every table name was searched, but column names were read for only the first \
-             {SEARCH_COLUMN_SCAN_CAP} other tables. Pass a schema or a table name to narrow it."
-        ));
-    }
-    Ok((body, names))
-}
-
-fn matching_columns(meta: &TableMeta, needle: &str) -> Vec<String> {
-    meta.columns
-        .iter()
-        .filter(|c| c.name.to_lowercase().contains(needle))
-        .map(|c| c.name.clone())
-        .collect()
 }
 
 #[cfg(test)]

@@ -104,6 +104,10 @@ pub struct FindRequest {
     pub limit: Option<u32>,
     #[serde(default)]
     pub skip: u32,
+    /// Stop the read on the server after this long (`maxTimeMS`). `None` leaves
+    /// it to the server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_time_ms: Option<u64>,
 }
 
 fn empty_object() -> Value {
@@ -118,6 +122,7 @@ impl Default for FindRequest {
             sort: None,
             limit: Some(50),
             skip: 0,
+            max_time_ms: None,
         }
     }
 }

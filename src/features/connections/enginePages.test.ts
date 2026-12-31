@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { ENGINE_FAMILY, familiesOn, pageOf, pagesOf } from "./enginePages";
+import type { BadgeEngine } from "../../shared/types";
+import { ENGINE_META } from "../../shared/ui/engineMeta";
+import { ENGINE_FAMILY, familiesOn, pageOf, pagesOf, searchEngines } from "./enginePages";
 
 describe("engine picker pages", () => {
   it("splits 23 engines into pages of 10, 10 and 3, keeping their order", () => {
@@ -29,5 +31,42 @@ describe("engine picker pages", () => {
   it("is one page with ten or fewer engines", () => {
     expect(pagesOf(["a", "b"])).toHaveLength(1);
     expect(pagesOf([])).toEqual([]);
+  });
+});
+
+describe("engine search", () => {
+  const all = Object.keys(ENGINE_FAMILY) as BadgeEngine[];
+  const family = { keyValue: "Key-value", searchGraph: "Search & graph" } as Record<string, string>;
+  const find = (q: string) =>
+    searchEngines(all, q, (e) => [
+      ENGINE_META[e].label,
+      family[ENGINE_FAMILY[e]] ?? ENGINE_FAMILY[e],
+    ]);
+
+  it("matches every engine, in order, when the query is blank", () => {
+    expect(find("")).toEqual(all);
+    expect(find("   ")).toEqual(all);
+  });
+
+  it("matches names in any case, and part of a name", () => {
+    expect(find("MONGO")).toEqual(["mongodb"]);
+    expect(find(" sql server ")).toEqual(["mssql"]);
+    expect(find("sql")).toEqual(["postgres", "mysql", "mssql", "sqlite"]);
+  });
+
+  it("matches the kind of store, with or without its hyphen", () => {
+    expect(find("key value")).toEqual(["redis", "dynamodb", "consul"]);
+    expect(find("key-value")).toEqual(find("key value"));
+  });
+
+  it("matches aliases", () => {
+    expect(find("pg")).toEqual(["postgres"]);
+    expect(find("aws")).toEqual(["dynamodb", "s3"]);
+    expect(find("cloudflare")).toEqual(["r2"]);
+    expect(find("tsv")).toEqual(["csv"]);
+  });
+
+  it("matches nothing for an unknown name", () => {
+    expect(find("oracle")).toEqual([]);
   });
 });

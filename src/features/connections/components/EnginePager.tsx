@@ -10,6 +10,10 @@
 // It always shows the chosen engine's page: on open, and whenever the engine
 // changes from outside (editing a connection, Import URL). Moving between pages
 // never changes the choice.
+//
+// The search button swaps the family label for a text field that filters the
+// tiles as you type. Filtering never changes the choice either: a click or
+// Enter (the first match) does, and closes the search.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
@@ -18,7 +22,7 @@ import { engineLabel } from "../../../shared/ui/engineMeta";
 import { EngineMark } from "../../../shared/ui/EngineMark";
 import { Icon } from "../../../shared/ui/Icon";
 import type { BadgeEngine } from "../../../shared/types";
-import { ENGINE_FAMILY, familiesOn, pageOf, pagesOf } from "../enginePages";
+import { ENGINE_FAMILY, familiesOn, pageOf, pagesOf, searchEngines } from "../enginePages";
 import "./EnginePager.css";
 
 /** The app's own Reduce Motion setting, or the system's. */
@@ -41,10 +45,31 @@ export function EnginePager({
   const label = useMemo(() => new Map(engines.map((e) => [e.engine, e.label])), [engines]);
   const nameOf = (e: BadgeEngine) =>
     e === "csv" ? "CSV · " + t("dfile.openDataFile") : engineLabel(e);
-  // The form's own order, split into pages.
-  const pages = useMemo(() => pagesOf(engines.map((e) => e.engine)), [engines]);
+  /** What the search field holds; null while the search is closed. */
+  const [query, setQuery] = useState<string | null>(null);
+  const searching = query !== null;
+  const searchInput = useRef<HTMLInputElement | null>(null);
+  const searchBtn = useRef<HTMLButtonElement | null>(null);
+  // The form's own order, filtered by the search, split into pages.
+  const pages = useMemo(
+    () =>
+      pagesOf(
+        searchEngines(
+          engines.map((e) => e.engine),
+          query ?? "",
+          (e) => [
+            label.get(e) ?? e,
+            e === "csv" ? t("dfile.openDataFile") : engineLabel(e),
+            t(`conn.engine.family.${ENGINE_FAMILY[e]}`),
+          ],
+        ),
+      ),
+    [engines, label, query, t],
+  );
   const home = pageOf(pages, engine);
-  const [page, setPage] = useState(home);
+  const [scrolledTo, setPage] = useState(home);
+  // A search can leave fewer pages than the one last scrolled to.
+  const page = Math.max(0, Math.min(scrolledTo, pages.length - 1));
   const many = pages.length > 1;
 
   /** -1 in a right-to-left layout, where scrollLeft runs from 0 downwards. */
@@ -67,18 +92,23 @@ export function EnginePager({
   // Open on the chosen engine's page, and follow the engine when it changes
   // from outside. A click on a tile changes the engine to one already on
   // screen, so this is then a no-op. The scroll event that follows sets `page`.
+  // Search results start at their first page, wherever the chosen engine is.
   useLayoutEffect(() => {
-    go(pageOf(pages, engine), true);
+    go(query?.trim() ? 0 : pageOf(pages, engine), true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engine, pages]);
 
   // The track is as tall as the page showing, so a last page with one row of
-  // tiles doesn't hold the form down with an empty second row.
+  // tiles doesn't hold the form down with an empty second row. During a search
+  // it only grows: the dialog is centered, so shrinking with the results would
+  // move the search field while it is being typed in.
   useLayoutEffect(() => {
     const el = track.current;
     const shown = el?.children[page] as HTMLElement | undefined;
-    if (el && shown) el.style.height = shown.offsetHeight + "px";
-  }, [page, pages]);
+    if (!el || !shown) return;
+    const held = searching ? parseFloat(el.style.height) || 0 : 0;
+    el.style.height = Math.max(held, shown.offsetHeight) + "px";
+  }, [page, pages, searching]);
 
   const onScroll = () => {
     const el = track.current;
@@ -118,19 +148,102 @@ export function EnginePager({
     first?.focus({ preventScroll: true });
   };
 
+  // Opening the search focuses its field. Closing it removes the field, so
+  // focus goes to the tile just picked, or back to the search button.
+  const picked = useRef<BadgeEngine | null>(null);
+  const wasSearching = useRef(false);
+  useLayoutEffect(() => {
+    if (searching === wasSearching.current) return;
+    wasSearching.current = searching;
+    if (searching) {
+      searchInput.current?.focus();
+      return;
+    }
+    const tile = picked.current
+      ? track.current?.querySelector<HTMLElement>(`[data-engine="${picked.current}"]`)
+      : null;
+    picked.current = null;
+    (tile ?? searchBtn.current)?.focus({ preventScroll: true });
+  }, [searching]);
+
+  const pick = (e: BadgeEngine) => {
+    if (searching) {
+      picked.current = e;
+      setQuery(null);
+    }
+    onPick(e);
+  };
+
+  const onSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // Enter and Esc belong to the input method while it is composing.
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const first = pages[0]?.[0];
+      if (first && query?.trim()) pick(first);
+    }
+  };
+
+  // Esc anywhere in the picker closes the search first. The Modal listens on
+  // window, so stopping the event here keeps the dialog open.
+  const onEscape = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!searching || e.key !== "Escape" || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setQuery(null);
+  };
+
   const families = familiesOn(pages[page] ?? [], ENGINE_FAMILY)
     .map((f) => t(`conn.engine.family.${f}`))
     .join(" · ");
 
   return (
     <>
-      <div className="eng-pg-head">
+      <div className="eng-pg-head" onKeyDown={onEscape}>
         <span className="form-section-label">{t("conn.engine")}</span>
-        {many ? (
+        {searching ? (
+          <div className="eng-pg-search">
+            <Icon name="search" size={14} />
+            <input
+              ref={searchInput}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={onSearchKeyDown}
+              placeholder={t("conn.engine.searchPlaceholder")}
+              aria-label={t("conn.engine.search")}
+              spellCheck={false}
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+            />
+            <button
+              type="button"
+              onClick={() => setQuery(null)}
+              aria-label={t("conn.engine.searchClose")}
+              title={t("conn.engine.searchClose")}
+            >
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        ) : (
           <>
             <span className="eng-pg-fams" title={families}>
-              {families}
+              {many ? families : null}
             </span>
+            <button
+              type="button"
+              ref={searchBtn}
+              className="eng-pg-arrow"
+              onClick={() => setQuery("")}
+              aria-label={t("conn.engine.search")}
+              title={t("conn.engine.search")}
+            >
+              <Icon name="search" size={16} />
+            </button>
+          </>
+        )}
+        {many ? (
+          <>
             <button
               type="button"
               className="eng-pg-arrow"
@@ -163,7 +276,10 @@ export function EnginePager({
         className="eng-pg-track"
         ref={track}
         onScroll={onScroll}
-        onKeyDown={onKeyDown}
+        onKeyDown={(e) => {
+          onEscape(e);
+          onKeyDown(e);
+        }}
         role="group"
         aria-label={
           many
@@ -171,12 +287,18 @@ export function EnginePager({
             : t("conn.engineAria")
         }
       >
+        {pages.length === 0 ? (
+          <div className="eng-pg-page eng-pg-none" role="status">
+            {t("conn.engine.searchNone", { query: query?.trim() ?? "" })}
+          </div>
+        ) : null}
         {pages.map((keys, i) => (
           <div key={i} className="engine-picker eng-pg-page" aria-hidden={i !== page}>
             {keys.map((e) => (
               <button
                 key={e}
                 type="button"
+                data-engine={e}
                 aria-pressed={e === "csv" ? undefined : engine === e}
                 aria-haspopup={e === "csv" ? "dialog" : undefined}
                 className={"engine-choice" + (engine === e ? " active" : "")}
@@ -185,7 +307,7 @@ export function EnginePager({
                 // A tile has room for one short word; the full name is here.
                 title={nameOf(e)}
                 aria-label={nameOf(e)}
-                onClick={() => onPick(e)}
+                onClick={() => pick(e)}
               >
                 {/* The largest the mark is used anywhere — this is where the
                     engine is being CHOSEN, so it is the one place the logo has

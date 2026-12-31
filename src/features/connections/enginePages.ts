@@ -59,3 +59,34 @@ export function familiesOn<E extends string>(
 ): EngineFamily[] {
   return ENGINE_FAMILIES.filter((f) => page.some((e) => family[e] === f));
 }
+
+/** Other names people type for an engine, beyond its label and family. */
+const ENGINE_ALIASES: Partial<Record<BadgeEngine, string>> = {
+  postgres: "pg psql",
+  mssql: "mssql microsoft",
+  dynamodb: "aws",
+  s3: "aws",
+  r2: "cloudflare",
+  elasticsearch: "elastic search",
+  csv: "tsv",
+};
+
+/** Lower case, with hyphens and underscores as spaces ("Key-value"). */
+const plain = (s: string) => s.toLowerCase().replace(/[-_\s]+/g, " ");
+
+/**
+ * The engines matching `query`, in their given order: every word of it must
+ * appear in the engine's names (`namesOf`: whatever the picker shows for it)
+ * or its aliases. An empty query matches every engine.
+ */
+export function searchEngines(
+  engines: readonly BadgeEngine[],
+  query: string,
+  namesOf: (engine: BadgeEngine) => readonly string[],
+): BadgeEngine[] {
+  const words = plain(query).split(" ").filter(Boolean);
+  return engines.filter((e) => {
+    const text = plain([...namesOf(e), ENGINE_ALIASES[e] ?? ""].join(" "));
+    return words.every((w) => text.includes(w));
+  });
+}

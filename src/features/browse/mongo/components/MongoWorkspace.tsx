@@ -57,6 +57,7 @@ import { useMongoTabsStore, mongoTabTitle, type MongoWorkspaceTab as Tab } from 
 // (e.g. the Find tree's flex container collapses). Importing them here makes the
 // Mongo workspace self-contained, like the Dynamo slice, in dev and prod alike.
 import { AiAskTool } from "../../../assistant/components/AiAskTool";
+import { AgentStatusChip } from "../../../agent_access/components/AgentStatusChip";
 import { AiStatusChip } from "../../../assistant/components/AiStatusChip";
 import { MaskStatusChip } from "../../../masking/components/MaskSwitches";
 import { AiWorkspaceHost } from "../../../assistant/components/AiWorkspaceHost";
@@ -676,6 +677,8 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
         {/* Undoable changes on this connection, or "history paused" — opens
             the Change history tab, as in the SQL status bar. */}
         <HistoryStatusChip connectionId={workspace.saved.id} />
+        {/* Whether AI agents may read this connection; opens what they did. */}
+        <AgentStatusChip connection={workspace.saved} />
         {/* Data masking: the switch, in every workspace (as in SQL). */}
         <MaskStatusChip />
         <button
@@ -846,6 +849,7 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
                 },
               ],
               history: true,
+              agents: true,
               workspaceName: workspace.name,
               onCloseWorkspace: () => closeWorkspace(workspace.id),
             },

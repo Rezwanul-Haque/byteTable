@@ -30,6 +30,11 @@ interface AgentAccessState {
   loadActivity: () => Promise<void>;
   /** Forget one connection's activity, or all of it for `null`. */
   clearActivity: (connectionId: string | null) => Promise<void>;
+  /** What the app-wide activity dialog shows, if it is open: one connection's
+   *  calls, or every call for a `null` id. */
+  viewing: { connectionId: string | null } | null;
+  openActivity: (connectionId: string | null) => void;
+  closeActivity: () => void;
   /** Changes agents proposed that wait for an answer, oldest first. */
   pending: PendingChange[];
   /** Requests whose dialog the user closed without answering. They stay
@@ -74,6 +79,9 @@ export const useAgentAccessStore = create<AgentAccessState>((set, get) => ({
     set({ entries: null });
     await get().loadActivity();
   },
+  viewing: null,
+  openActivity: (connectionId) => set({ viewing: { connectionId } }),
+  closeActivity: () => set({ viewing: null }),
   pending: [],
   setAside: [],
   loadPending: async () => {

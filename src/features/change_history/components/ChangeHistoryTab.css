@@ -88,6 +88,8 @@
   flex: none;
 }
 .ul-paused .msym {
+  /* Not the text: it must not share the row's free space. */
+  flex: none;
   color: var(--warn);
 }
 

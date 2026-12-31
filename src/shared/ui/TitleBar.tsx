@@ -11,6 +11,7 @@
 // Three regions: .tb-left (brand wordmark + app menu, or the mac lights),
 // .tb-center (live workspace context), .tb-right (Windows/Linux controls).
 
+import { supported as agentsSupported } from "../../features/agent_access/levels";
 import { MaskTitlePill } from "../../features/masking/components/MaskSwitches";
 import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -135,6 +136,7 @@ export function TitleBar({ ctx }: { ctx: TitleBarCtx }) {
     // Every workspace has a palette now (the data-file viewer excepted).
     hasPalette: ws !== null && !isFile,
     hasHistory: ws !== null && recordsChanges(ws),
+    hasAgents: ws !== null && !isFile && agentsSupported(ws.saved.engine),
     hasProcesses: isSqlShell || ws?.kind === "kv" || ws?.kind === "mongo",
     hasPrivileges: isSqlShell && !!ws && ws.saved.engine in PRIV_SOURCES,
     hasTerminal: ws !== null && !isFile,

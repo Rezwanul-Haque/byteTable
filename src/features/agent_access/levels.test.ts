@@ -234,8 +234,14 @@ describe("entriesFor / matches", () => {
     entry({ id: "c", tool: "list_connections", names: ["Shop"] }),
   ];
 
-  it("keeps a connection's own entries and the connection-less ones", () => {
-    expect(entriesFor(list, "c1").map((e) => e.id)).toEqual(["a", "c"]);
+  it("keeps a connection's own calls only", () => {
+    expect(entriesFor(list, "c1").map((e) => e.id)).toEqual(["a"]);
+    // Never used: the connection list an agent asked for is not its activity.
+    expect(entriesFor(list, "c3")).toEqual([]);
+  });
+
+  it("keeps every call for the full list", () => {
+    expect(entriesFor(list, null).map((e) => e.id)).toEqual(["a", "b", "c"]);
   });
 
   it("searches the tool, agent, request, reason and names", () => {

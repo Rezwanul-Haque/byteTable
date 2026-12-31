@@ -45,6 +45,7 @@ import { RedisStatusBar } from "./RedisStatusBar";
 import { RedisTabBar } from "./RedisTabBar";
 import { RedisTabContent } from "./RedisTabContent";
 import { AiAskTool } from "../../../assistant/components/AiAskTool";
+import { AgentStatusChip } from "../../../agent_access/components/AgentStatusChip";
 import { AiStatusChip } from "../../../assistant/components/AiStatusChip";
 import { MaskStatusChip } from "../../../masking/components/MaskSwitches";
 import { AiWorkspaceHost } from "../../../assistant/components/AiWorkspaceHost";
@@ -506,6 +507,8 @@ export function RedisWorkspace({ workspace }: { workspace: Workspace }) {
             />
             {/* Undoable changes on this connection, or "history paused". */}
             <HistoryStatusChip connectionId={workspace.saved.id} />
+            {/* Whether AI agents may read this connection; opens what they did. */}
+            <AgentStatusChip connection={workspace.saved} />
             {/* Data masking: the switch, in every workspace (as in SQL). */}
             <MaskStatusChip />
           </>

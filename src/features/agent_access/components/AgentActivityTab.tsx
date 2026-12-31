@@ -6,14 +6,16 @@
 // The layout is the change history's (`.ul-*`): a list on the left, the
 // selected entry's detail on the right.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { fmtNumber } from "../../../shared/i18n";
 import { useT } from "../../../shared/i18n/useT";
+import type { Engine, Env } from "../../../shared/types";
 import { Icon } from "../../../shared/ui/Icon";
 import { IconBtn } from "../../../shared/ui/IconBtn";
 import { useToast } from "../../../shared/ui/toastContext";
 import { dayOf, timeOf } from "../../change_history/model";
+import { useConnectionsStore } from "../../connections/state";
 import { useSettingsStore } from "../../settings/state";
 import type { Workspace } from "../../workspaces/types";
 import type { ActivityEntry } from "../api";
@@ -33,15 +35,31 @@ const BADGE = {
   denied: "agents.badge.denied",
 } as const;
 
+/** The activity as a workspace tab. */
 export function AgentActivityTab({ workspace }: { workspace: Workspace }) {
+  const openSettings = useSettingsStore((s) => s.openSettings);
+  return (
+    <AgentActivity connection={workspace.saved} onOpenSettings={() => openSettings("agents")} />
+  );
+}
+
+/** One connection's activity, or every call for `null`, wherever it is shown. */
+export function AgentActivity({
+  connection,
+  onOpenSettings,
+  trailing,
+}: {
+  connection: { id: string; name: string; env: Env; engine: Engine; readOnly?: boolean } | null;
+  onOpenSettings: () => void;
+  /** After the header's own controls: the dialog's close button. */
+  trailing?: ReactNode;
+}) {
   const t = useT();
   const toast = useToast();
-  const connection = workspace.saved;
   const mcpOn = useSettingsStore((s) => s.settings.mcpOn);
   const mcpWrites = useSettingsStore((s) => s.settings.mcpWrites);
-  const openSettings = useSettingsStore((s) => s.openSettings);
   const all = useAgentAccessStore((s) => s.entries);
-  const stored = useAgentAccessStore((s) => s.levels[connection.id]);
+  const stored = useAgentAccessStore((s) => (connection ? s.levels[connection.id] : undefined));
   const loadActivity = useAgentAccessStore((s) => s.loadActivity);
   const loadLevels = useAgentAccessStore((s) => s.loadLevels);
   const clearActivity = useAgentAccessStore((s) => s.clearActivity);
@@ -56,7 +74,10 @@ export function AgentActivityTab({ workspace }: { workspace: Workspace }) {
     return () => window.clearInterval(timer);
   }, [loadActivity, loadLevels]);
 
-  const mine = useMemo(() => entriesFor(all ?? [], connection.id), [all, connection.id]);
+  const saved = useConnectionsStore((s) => s.savedConnections);
+  const connectionId = connection?.id ?? null;
+
+  const mine = useMemo(() => entriesFor(all ?? [], connectionId), [all, connectionId]);
   const shown = useMemo(() => mine.filter((e) => matches(e, q)), [mine, q]);
   const groups = useMemo(() => {
     const out: { day: string; items: ActivityEntry[] }[] = [];
@@ -70,13 +91,20 @@ export function AgentActivityTab({ workspace }: { workspace: Workspace }) {
   }, [shown]);
   const current = shown.find((e) => e.id === sel) ?? shown[0] ?? null;
 
-  const level = effectiveLevel(
-    stored,
-    connection.env,
-    connection.engine,
-    { mcpOn, mcpWrites },
-    connection.readOnly,
-  );
+  const level = connection
+    ? effectiveLevel(
+        stored,
+        connection.env,
+        connection.engine,
+        { mcpOn, mcpWrites },
+        connection.readOnly,
+      )
+    : null;
+  /** Which connection a call was for. Said only in the full list. */
+  const whereOf = (e: ActivityEntry): string | null => {
+    if (connection || e.connectionId === undefined) return null;
+    return saved.find((c) => c.id === e.connectionId)?.name ?? t("agents.all.deleted");
+  };
   const titleText = (e: ActivityEntry) => {
     const title = titleOf(e);
     return t(title.key, title.vars);
@@ -92,7 +120,13 @@ export function AgentActivityTab({ workspace }: { workspace: Workspace }) {
             <AgentAlphaTag />
           </b>
           <span>
-            {t("agents.head.sub")} <span className="mono">{connection.name}</span>
+            {connection ? (
+              <>
+                {t("agents.head.sub")} <span className="mono">{connection.name}</span>
+              </>
+            ) : (
+              t("agents.all.sub")
+            )}
           </span>
         </div>
         <div style={{ flex: 1 }} />
@@ -105,21 +139,26 @@ export function AgentActivityTab({ workspace }: { workspace: Workspace }) {
             aria-label={t("agents.searchLabel")}
           />
         </label>
-        <span className="agt-may">{t("agents.may")}</span>
-        <AgentLevelSelect connection={connection} />
+        {connection ? (
+          <>
+            <span className="agt-may">{t("agents.may")}</span>
+            <AgentLevelSelect connection={connection} />
+          </>
+        ) : null}
         <IconBtn
           icon="settings"
           size={16}
           title={t("agents.settingsHint")}
-          onClick={() => openSettings("agents")}
+          onClick={onOpenSettings}
         />
+        {trailing}
       </div>
 
       {!mcpOn ? (
         <div className="ul-paused" role="status">
           <Icon name="smart_toy" size={16} />
           <span>{t("agents.banner.off")}</span>
-          <button type="button" onClick={() => openSettings("agents")}>
+          <button type="button" onClick={onOpenSettings}>
             {t("agents.banner.setUp")}
           </button>
         </div>
@@ -133,7 +172,7 @@ export function AgentActivityTab({ workspace }: { workspace: Workspace }) {
       {all && mine.length === 0 ? (
         <div className="ul-empty">
           <Icon name="smart_toy" size={30} />
-          <div>{t("agents.empty.title")}</div>
+          <div>{t(connection ? "agents.empty.title" : "agents.all.empty")}</div>
           <p>{t("agents.empty.body")}</p>
         </div>
       ) : (
@@ -160,6 +199,7 @@ export function AgentActivityTab({ workspace }: { workspace: Workspace }) {
                         <span className="ul-item-sub">
                           <span className="agt-tool">{e.tool}</span>
                           <span>{e.agent}</span>
+                          {whereOf(e) ? <span>{whereOf(e)}</span> : null}
                           {e.outcome !== "ok" ? (
                             <span className={"ul-badge agt-" + e.outcome}>
                               {t(BADGE[e.outcome])}
@@ -185,7 +225,12 @@ export function AgentActivityTab({ workspace }: { workspace: Workspace }) {
             ) : null}
           </div>
           {current ? (
-            <AgentDetail key={current.id} entry={current} title={titleText(current)} />
+            <AgentDetail
+              key={current.id}
+              entry={current}
+              title={titleText(current)}
+              where={whereOf(current)}
+            />
           ) : (
             <div className="ul-detail" />
           )}
@@ -206,7 +251,7 @@ export function AgentActivityTab({ workspace }: { workspace: Workspace }) {
                 type="button"
                 className="danger"
                 onClick={() => {
-                  void clearActivity(connection.id).then(() => {
+                  void clearActivity(connectionId).then(() => {
                     setArmClear(false);
                     toast(t("agents.clear.done"), "ok");
                   });
@@ -226,7 +271,16 @@ export function AgentActivityTab({ workspace }: { workspace: Workspace }) {
   );
 }
 
-function AgentDetail({ entry, title }: { entry: ActivityEntry; title: string }) {
+function AgentDetail({
+  entry,
+  title,
+  where,
+}: {
+  entry: ActivityEntry;
+  title: string;
+  /** The connection's name, when the list mixes several. */
+  where: string | null;
+}) {
   const t = useT();
   const sent = entry.sent;
   const masked = new Set(sent?.maskedColumns ?? []);
@@ -240,6 +294,7 @@ function AgentDetail({ entry, title }: { entry: ActivityEntry; title: string }) 
           </span>
           <span>{entry.agent}</span>
           <span className="agt-tool">{entry.tool}</span>
+          {where ? <span>{where}</span> : null}
           {entry.schema ? <span>{entry.schema}</span> : null}
           <span>{t("agents.detail.ms", { n: fmtNumber(entry.elapsedMs) })}</span>
         </div>

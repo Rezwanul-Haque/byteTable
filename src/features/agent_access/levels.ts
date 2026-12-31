@@ -43,8 +43,22 @@ const SQL_ENGINES: ReadonlySet<Engine> = new Set<Engine>([
   "clickhouse",
 ]);
 
-/** Engines agents can reach: relational only, for now. */
-export const supported = (engine: Engine): boolean => SQL_ENGINES.has(engine);
+/** Engines agents can read but not change. */
+const READ_ONLY_ENGINES: ReadonlySet<Engine> = new Set<Engine>([
+  "cassandra",
+  "dynamodb",
+  "mongodb",
+  "elasticsearch",
+  "typesense",
+  "redis",
+]);
+
+/** Engines agents can propose changes on. Mirrors `can_change`. */
+export const canChange = (engine: Engine): boolean => SQL_ENGINES.has(engine);
+
+/** Engines agents can reach. Mirrors `supported`. */
+export const supported = (engine: Engine): boolean =>
+  canChange(engine) || READ_ONLY_ENGINES.has(engine);
 
 /** The level a connection actually behaves at. */
 export function effectiveLevel(
@@ -57,7 +71,10 @@ export function effectiveLevel(
 ): Level {
   const level = stored ?? "off";
   if (!switches.mcpOn || !supported(engine)) return "off";
-  if (level === "write" && (env === "production" || readOnly || !switches.mcpWrites)) {
+  if (
+    level === "write" &&
+    (!canChange(engine) || env === "production" || readOnly || !switches.mcpWrites)
+  ) {
     return "read";
   }
   return level;
@@ -66,9 +83,11 @@ export function effectiveLevel(
 /** Why "Read and write" cannot be chosen for a connection, or null if it can. */
 export function writeBlocked(
   env: Env,
+  engine: Engine,
   switches: AgentSwitches,
   readOnly = false,
 ): StringKey | null {
+  if (!canChange(engine)) return "agents.level.write.engine";
   if (env === "production") return "agents.level.write.notProd";
   if (readOnly) return "agents.level.write.readOnly";
   if (!switches.mcpWrites) return "agents.level.write.off";
@@ -80,6 +99,8 @@ export const TOOL_NEEDS: Record<ToolName, Level> = {
   list_connections: "schema",
   search: "schema",
   run_query: "read",
+  find_documents: "read",
+  read_key: "read",
   propose_change: "write",
 };
 
@@ -87,6 +108,8 @@ export const TOOL_DOES: Record<ToolName, StringKey> = {
   list_connections: "agents.tool.list_connections",
   search: "agents.tool.search",
   run_query: "agents.tool.run_query",
+  find_documents: "agents.tool.find_documents",
+  read_key: "agents.tool.read_key",
   propose_change: "agents.tool.propose_change",
 };
 
@@ -95,6 +118,8 @@ export const TOOLS: readonly ToolName[] = [
   "list_connections",
   "search",
   "run_query",
+  "find_documents",
+  "read_key",
   "propose_change",
 ];
 
@@ -104,6 +129,16 @@ export function tableIn(sql: string | undefined): string | null {
   if (!m) return null;
   const last = m[1]!.split(".").pop() ?? m[1]!;
   return last.replace(/["`[\]]/g, "") || null;
+}
+
+/** The collection a logged `find_documents` call named. */
+function collectionIn(request: string | undefined): string | null {
+  try {
+    const call = JSON.parse(request ?? "") as { collection?: unknown };
+    return typeof call.collection === "string" && call.collection ? call.collection : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A title is a translation key plus the values it interpolates. */
@@ -142,6 +177,23 @@ export function titleOf(entry: ActivityEntry): Title {
       return table
         ? { key: "agents.title.read", vars: { count: entry.sent?.rowCount ?? 0, table } }
         : { key: "agents.title.readBare", vars: { count: entry.sent?.rowCount ?? 0 } };
+    case "find_documents": {
+      const from = collectionIn(entry.request);
+      if (entry.outcome !== "ok") {
+        return from
+          ? { key: "agents.title.queryStopped", vars: { table: from } }
+          : { key: "agents.title.queryStoppedBare", vars: {} };
+      }
+      const count = entry.sent?.rowCount ?? 0;
+      return from
+        ? { key: "agents.title.found", vars: { count, from } }
+        : { key: "agents.title.readBare", vars: { count } };
+    }
+    case "read_key":
+      return {
+        key: entry.outcome === "ok" ? "agents.title.readKey" : "agents.title.keyStopped",
+        vars: { key: entry.request ?? "" },
+      };
     case "propose_change": {
       const count = entry.rows ?? 0;
       switch (entry.outcome) {

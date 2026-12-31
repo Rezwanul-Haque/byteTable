@@ -5768,16 +5768,17 @@ export const en = {
   "agents.level.read": "Read-only",
   "agents.level.write": "Read and write",
   "agents.level.off.hint": "Agents cannot see this connection.",
-  "agents.level.schema.hint": "Table and column names. No rows.",
-  "agents.level.read.hint": "One SELECT at a time. Rows are capped and masked.",
+  "agents.level.schema.hint": "Table, collection and field names. No rows.",
+  "agents.level.read.hint": "One read at a time. Results are capped and masked.",
   "agents.level.write.hint": "Every change waits for your approval.",
   "agents.level.write.notProd": "Never available on production.",
   "agents.level.write.off": "Turn on changes by agents first.",
+  "agents.level.write.engine": "Agents can only read this engine for now.",
   "agents.level.aria": "What agents may do on {name}",
   "agents.level.failed": "Could not change the level.",
   "agents.sqlOnly": "Agents can't use {engine} yet",
   "agents.sqlOnly.hint":
-    "For now agents can only use SQLite, MySQL, PostgreSQL, SQL Server and ClickHouse connections.",
+    "Agents cannot use Consul, MinIO, Amazon S3 and Cloudflare R2 connections for now. An agent that tries is told so.",
   "agents.chip.off": "agents off",
   "agents.chip.offHint": "AI agents cannot use ByteTable. Open Settings to turn agent access on.",
   "agents.chip": "agents · {level}",
@@ -5802,7 +5803,8 @@ export const en = {
     "The agent's app starts the server itself. Restart it after changing this.",
   "agents.set.connections": "Connections",
   "agents.set.noConnections": "No saved connections yet.",
-  "agents.set.prodNote": "A production connection can never go above Read-only.",
+  "agents.set.prodNote":
+    "A production connection can never go above Read-only. Neither can an engine that is not SQL.",
   "agents.set.limits": "Limits",
   "agents.set.mask": "Mask sensitive values for agents",
   "agents.set.maskHint":
@@ -5820,9 +5822,13 @@ export const en = {
     "Everything stays on this machine until an agent asks. What it receives is capped, masked and listed in Agent activity. Text stored in a table can contain instructions aimed at an agent, which is why an agent can never approve its own request.",
   "agents.tool.list_connections":
     "Names and engines of the connections you shared. Never a host, user or password.",
-  "agents.tool.search": "Find tables and columns by name. Structure only, no rows.",
+  "agents.tool.search":
+    "Find tables, collections and fields by name. Structure only, no rows. On Redis it lists keys, and needs Read-only.",
   "agents.tool.run_query":
-    "One SELECT, or its plan. Rows are capped and masked before they are sent.",
+    "One SELECT, or its plan. Also Cassandra and DynamoDB. Rows are capped and masked before they are sent.",
+  "agents.tool.find_documents":
+    "Documents from MongoDB, Elasticsearch or Typesense, capped and masked at any depth.",
+  "agents.tool.read_key": "One Redis key and its value, capped and masked.",
   "agents.tool.propose_change": "One INSERT, UPDATE or DELETE that waits for your approval.",
   "agents.head.sub": "What AI agents did on",
   "agents.search": "Table, tool or agent",
@@ -5912,6 +5918,10 @@ export const en = {
   "agents.title.listedTables": "{count, plural, one {Listed # table} other {Listed # tables}}",
   "agents.title.searchRefused": "Tried to read the schema",
   "agents.title.read": "{count, plural, one {Read # row} other {Read # rows}} from {table}",
+  "agents.title.found":
+    "{count, plural, one {Read # document} other {Read # documents}} from {from}",
+  "agents.title.readKey": "Read the key {key}",
+  "agents.title.keyStopped": "Key {key} was not read",
   "agents.title.readBare": "{count, plural, one {Read # row} other {Read # rows}}",
   "agents.title.plan": "Read the plan for a query on {table}",
   "agents.title.planBare": "Read a query plan",

@@ -16,7 +16,13 @@ import type { Engine, Env } from "../../shared/types";
 export type Level = "off" | "schema" | "read" | "write";
 
 /** The tools the MCP server can offer. */
-export type ToolName = "list_connections" | "search" | "run_query" | "propose_change";
+export type ToolName =
+  | "list_connections"
+  | "search"
+  | "run_query"
+  | "find_documents"
+  | "read_key"
+  | "propose_change";
 
 /** `approved` and `denied` are how a proposed change ends. */
 export type Outcome = "ok" | "refused" | "failed" | "approved" | "denied";

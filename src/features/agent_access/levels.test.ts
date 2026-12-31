@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ActivityEntry } from "./api";
 import {
+  canChange,
   cellText,
   clientSnippet,
   effectiveLevel,
@@ -39,8 +40,8 @@ describe("effectiveLevel", () => {
   });
 
   it("is off for an engine agents cannot use", () => {
-    expect(effectiveLevel("read", "dev", "redis", on)).toBe("off");
-    expect(effectiveLevel("read", "dev", "mongodb", on)).toBe("off");
+    expect(effectiveLevel("read", "dev", "consul", on)).toBe("off");
+    expect(effectiveLevel("read", "dev", "s3", on)).toBe("off");
   });
 
   it("keeps schema and read as stored", () => {
@@ -58,27 +59,38 @@ describe("effectiveLevel", () => {
 });
 
 describe("supported", () => {
-  it("covers the relational engines only", () => {
-    for (const e of ["sqlite", "mysql", "postgres", "mssql", "clickhouse"] as const) {
-      expect(supported(e)).toBe(true);
-    }
-    for (const e of ["redis", "dynamodb", "mongodb", "cassandra", "typesense"] as const) {
-      expect(supported(e)).toBe(false);
+  it("covers every engine agents can read", () => {
+    const sql = ["sqlite", "mysql", "postgres", "mssql", "clickhouse"] as const;
+    const readable = [
+      "cassandra",
+      "dynamodb",
+      "mongodb",
+      "elasticsearch",
+      "typesense",
+      "redis",
+    ] as const;
+    for (const e of [...sql, ...readable]) expect(supported(e)).toBe(true);
+    for (const e of ["consul", "minio", "s3", "r2"] as const) expect(supported(e)).toBe(false);
+    for (const e of sql) expect(canChange(e)).toBe(true);
+    for (const e of readable) {
+      expect(canChange(e)).toBe(false);
+      expect(effectiveLevel("write", "dev", e, writesOn)).toBe("read");
+      expect(writeBlocked("dev", e, writesOn)).toBe("agents.level.write.engine");
     }
   });
 });
 
 describe("writeBlocked", () => {
   it("gives the most permanent reason first", () => {
-    expect(writeBlocked("production", writesOn)).toBe("agents.level.write.notProd");
-    expect(writeBlocked("production", on, true)).toBe("agents.level.write.notProd");
-    expect(writeBlocked("dev", writesOn, true)).toBe("agents.level.write.readOnly");
-    expect(writeBlocked("dev", on)).toBe("agents.level.write.off");
+    expect(writeBlocked("production", "postgres", writesOn)).toBe("agents.level.write.notProd");
+    expect(writeBlocked("production", "postgres", on, true)).toBe("agents.level.write.notProd");
+    expect(writeBlocked("dev", "postgres", writesOn, true)).toBe("agents.level.write.readOnly");
+    expect(writeBlocked("dev", "postgres", on)).toBe("agents.level.write.off");
   });
 
   it("is null when the level can be chosen", () => {
-    expect(writeBlocked("dev", writesOn)).toBeNull();
-    expect(writeBlocked("staging", writesOn)).toBeNull();
+    expect(writeBlocked("dev", "postgres", writesOn)).toBeNull();
+    expect(writeBlocked("staging", "postgres", writesOn)).toBeNull();
   });
 });
 
@@ -110,6 +122,20 @@ describe("cellText / isNewValueColumn", () => {
 });
 
 describe("titleOf", () => {
+  it("names the collection or key a read was for", () => {
+    const sent = { columns: [], rowCount: 2, truncated: false, maskedColumns: [], sample: [] };
+    expect(
+      titleOf(entry({ tool: "find_documents", request: '{"collection":"orders"}', sent })),
+    ).toEqual({ key: "agents.title.found", vars: { count: 2, from: "orders" } });
+    expect(
+      titleOf(entry({ tool: "find_documents", request: "not json", outcome: "refused" })),
+    ).toEqual({ key: "agents.title.queryStoppedBare", vars: {} });
+    expect(titleOf(entry({ tool: "read_key", request: "cart:1", sent }))).toEqual({
+      key: "agents.title.readKey",
+      vars: { key: "cart:1" },
+    });
+  });
+
   it("describes a read with its row count and table", () => {
     const t = titleOf(
       entry({

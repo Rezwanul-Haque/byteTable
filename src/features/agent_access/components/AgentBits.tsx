@@ -68,7 +68,7 @@ export function AgentLevelSelect({
     { ...switches, mcpOn: true },
     connection.readOnly,
   );
-  const blocked = writeBlocked(connection.env, switches, connection.readOnly);
+  const blocked = writeBlocked(connection.env, connection.engine, switches, connection.readOnly);
   const store = (level: Level) => {
     void setLevel(connection.id, level).catch((err: unknown) => {
       toast(appErrorMessage(err, t("agents.level.failed")), "err");

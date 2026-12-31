@@ -317,6 +317,13 @@
   fill: rgba(26, 34, 58, 0.98);
 }
 
+/* The rail's drag preview crosses live text while moving, so its tint alone has
+   to hide what is underneath: near-solid, no blur, and one thin edge. */
+[data-material] .ws-drag-pill {
+  background: rgba(20, 28, 52, 0.95);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
 /* Side drawers go one step more opaque: they hold editable forms, which need
    more contrast than a menu glanced at for a second. */
 [data-material] .ri-drawer,

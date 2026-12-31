@@ -46,6 +46,8 @@
 }
 
 .rail-list {
+  /* Anchors the drag insertion line, so it scrolls with the tiles. */
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -139,6 +141,76 @@
   position: relative;
   flex: none;
   display: flex;
+}
+
+/* Drag to reorder: the grabbed tile dims (with its schema tiles, which travel
+   along) and a line marks the gap it would drop into. */
+.ws-tile-wrap.dragging {
+  opacity: 0.4;
+}
+.ws-tile-wrap.dragging .ws-tile {
+  cursor: grabbing;
+}
+.ws-tile-wrap.dragging .ws-tile-opts {
+  visibility: hidden;
+}
+
+/* The workspace under the pointer: a compact label, not a second tile. Sibling
+   of the connect screen's `.connect-drag-pill`. */
+.ws-drag-pill {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 8px;
+  background: var(--bg1);
+  border: 1px solid var(--accent);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  font-size: 12px;
+  /* Offset from the cursor so the pointer itself stays visible. */
+  transform: translate(12px, 8px);
+}
+
+.ws-drag-chip {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--ws-color) 20%, transparent);
+  color: var(--ws-color);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.ws-drag-name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ws-drag-count {
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+.ws-drop-line {
+  position: absolute;
+  inset-inline: 8px;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 5;
 }
 
 .ws-tile-opts {

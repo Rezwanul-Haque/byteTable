@@ -13,6 +13,7 @@ import { connectionClose } from "../connections/api";
 import { useIntrospectionStore } from "../introspection/state";
 import { useSettingsStore } from "../settings/state";
 import { newCondition } from "../browse/sql/filter";
+import { moveInRail } from "./railOrder";
 import { readKeptSchemas, readSchemaColor, readSchemaSession, readSession } from "./session";
 import type { CellValue } from "../../shared/api/engine";
 import type { DbObjectInfo, DbObjectKind, SortSpec } from "../../shared/api/engine";
@@ -209,6 +210,12 @@ interface WorkspacesFeatureState {
    * holds the ACTIVE workspace's, and that hook is its single writer.
    */
   setWorkspaceReadOnly: (id: string, readOnly: boolean) => void;
+  /**
+   * Move a workspace to position `to` among its rail siblings: a top-level one
+   * carries its sub-workspaces along, a sub-workspace stays under its parent.
+   * Focus is untouched. Store-only — the order lasts for the session.
+   */
+  moveWorkspace: (id: string, to: number) => void;
   /**
    * Merge a patch into a workspace's per-workspace UI state (`ui`) — the
    * action the WorkspaceUiState doc promises (M3: sidebar schema +
@@ -866,6 +873,12 @@ export const useWorkspacesStore = create<WorkspacesFeatureState>((set, get) => (
 
   setWorkspaceReadOnly: (id, readOnly) =>
     set((state) => ({ workspaces: patchWorkspace(state.workspaces, id, { readOnly }) })),
+
+  moveWorkspace: (id, to) =>
+    set((state) => {
+      const workspaces = moveInRail(state.workspaces, id, to);
+      return workspaces === state.workspaces ? state : { workspaces };
+    }),
 
   patchWorkspaceUi: (id, patch) =>
     set((state) => ({

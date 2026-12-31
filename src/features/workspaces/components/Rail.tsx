@@ -1,11 +1,17 @@
 // Workspace rail — ported from the prototype's rail.jsx WorkspaceRail (spec
 // §3.1): logo, hairline separator, one tile per open workspace, dashed "+"
 // add tile, spacer, donate button. Right-clicking a tile opens the edit
-// popover (rename / recolor / close). The donate button calls the `onDonate`
+// popover (rename / recolor / close); dragging one, or ⌥↑/⌥↓ on it, reorders
+// the rail. The donate button calls the `onDonate`
 // prop — App.tsx opens the DonateModal with it.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
+import type {
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+} from "react";
+import { createPortal } from "react-dom";
 
 import type { BadgeEngine } from "../../../shared/types";
 import { useT } from "../../../shared/i18n/useT";
@@ -14,6 +20,7 @@ import { dropWordSelection } from "../../../shared/ui/dropWordSelection";
 import { Icon } from "../../../shared/ui/Icon";
 import { InfoHint } from "../../../shared/ui/InfoHint";
 import { useToast } from "../../../shared/ui/toastContext";
+import { railDrop, railSiblings } from "../railOrder";
 import { SCOPE_NOUN_KEYS, scopeNoun, scopeNounTitle } from "../scopes";
 import { selectShowConnect, useWorkspacesStore, WORKSPACE_COLORS } from "../state";
 import { guardWorkspaceClose } from "../../notebooks/state";
@@ -53,6 +60,20 @@ function wsInitials(name: string): string {
   if (parts.length >= 2)
     return ((parts[0] ?? "").charAt(0) + (parts[1] ?? "").charAt(0)).toUpperCase();
   return name.slice(0, 2).toUpperCase();
+}
+
+/** Pointer travel before a press on a tile counts as a drag, not a click. */
+const DRAG_THRESHOLD_PX = 5;
+/** Dragging this close to the list's top or bottom edge scrolls it. */
+const DRAG_SCROLL_EDGE_PX = 24;
+
+interface TileDrag {
+  id: string;
+  /** Pointer position, for the tile that follows it. */
+  x: number;
+  y: number;
+  /** Insertion line offset inside the list; null when the drop is a no-op. */
+  lineY: number | null;
 }
 
 interface EditPop {
@@ -125,6 +146,7 @@ export function Rail({
   const closeWorkspace = useWorkspacesStore((state) => state.closeWorkspace);
   const keepWorkspace = useWorkspacesStore((state) => state.keepWorkspace);
   const setWorkspaceReadOnly = useWorkspacesStore((state) => state.setWorkspaceReadOnly);
+  const moveWorkspace = useWorkspacesStore((state) => state.moveWorkspace);
   const toast = useToast();
   const t = useT();
 
@@ -133,6 +155,10 @@ export function Rail({
   const showConnect = useWorkspacesStore(selectShowConnect);
 
   const [editPop, setEditPop] = useState<EditPop | null>(null);
+  const [drag, setDrag] = useState<TileDrag | null>(null);
+  // Set once a press becomes a drag, so the click that trails the release does
+  // not also switch workspace. Cleared by the next press.
+  const draggedRef = useRef(false);
   const [draftName, setDraftName] = useState("");
   const listRef = useRef<HTMLDivElement | null>(null);
   // The tile that opened the popover — focus returns to it on close so
@@ -202,9 +228,93 @@ export function Rail({
     if ((event.shiftKey && event.key === "F10") || event.key === "ContextMenu") {
       event.preventDefault();
       openEdit(event.currentTarget, ws);
+      return;
+    }
+    // Keyboard counterpart of dragging the tile.
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault();
+      const tile = event.currentTarget;
+      const from = railSiblings(workspaces, ws.id).indexOf(ws.id);
+      moveWorkspace(ws.id, from + (event.key === "ArrowUp" ? -1 : 1));
+      requestAnimationFrame(() => tile.scrollIntoView({ block: "nearest" }));
     }
   };
 
+  // Drag a tile to reorder. Pointer events rather than HTML5 drag-and-drop,
+  // which Tauri's window-level drop handling interferes with (see ConnectScreen).
+  const onTilePointerDown = (event: ReactPointerEvent<HTMLButtonElement>, ws: Workspace) => {
+    draggedRef.current = false;
+    // Ctrl-press is macOS's right-click; its menu can swallow the pointerup.
+    if (event.button !== 0 || event.ctrlKey) return;
+    const tile = event.currentTarget;
+    const origin = { x: event.clientX, y: event.clientY };
+    let started = false;
+    let to: number | null = null;
+
+    const move = (ev: PointerEvent) => {
+      // The release happened somewhere that never reported it.
+      if (ev.buttons === 0) return finish(false);
+      if (!started) {
+        if (Math.hypot(ev.clientX - origin.x, ev.clientY - origin.y) < DRAG_THRESHOLD_PX) return;
+        started = true;
+        draggedRef.current = true;
+        tile.setPointerCapture(ev.pointerId);
+      }
+      const list = listRef.current;
+      if (!list) return;
+      const box = list.getBoundingClientRect();
+      if (ev.clientY < box.top + DRAG_SCROLL_EDGE_PX) list.scrollTop -= 8;
+      else if (ev.clientY > box.bottom - DRAG_SCROLL_EDGE_PX) list.scrollTop += 8;
+
+      // Read from the store, not this render's closure: a workspace can open or
+      // close while the drag is in progress.
+      const current = useWorkspacesStore.getState().workspaces;
+      const siblings = railSiblings(current, ws.id);
+      const rects = new Map(
+        [...list.querySelectorAll<HTMLElement>("[data-ws-id]")].map((el) => [
+          el.dataset.wsId,
+          el.getBoundingClientRect(),
+        ]),
+      );
+      const spans = siblings.map((id) => {
+        // Children follow their parent, so the block ends at the last of them.
+        const last = current.filter((w) => w.id === id || w.parentId === id).at(-1);
+        return { top: rects.get(id)?.top ?? 0, bottom: rects.get(last?.id)?.bottom ?? 0 };
+      });
+      const from = siblings.indexOf(ws.id);
+      const drop = from < 0 ? null : railDrop(spans, from, ev.clientY);
+      to = drop?.to ?? null;
+      setDrag({
+        id: ws.id,
+        x: ev.clientX,
+        y: ev.clientY,
+        lineY: drop ? Math.max(1, drop.lineY - box.top + list.scrollTop) : null,
+      });
+    };
+    const finish = (commit: boolean) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", onKey);
+      setDrag(null);
+      if (commit && to !== null) moveWorkspace(ws.id, to);
+    };
+    const up = () => finish(true);
+    const cancel = () => finish(false);
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape" || !started) return;
+      ev.preventDefault(); // cancels the drag, not full screen
+      finish(false);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", onKey);
+  };
+
+  const dragWs = drag ? (workspaces.find((ws) => ws.id === drag.id) ?? null) : null;
+  // Schema tiles travelling along with a dragged connection.
+  const dragChildren = dragWs ? workspaces.filter((ws) => ws.parentId === dragWs.id).length : 0;
   const editingWs = editPop ? (workspaces.find((ws) => ws.id === editPop.id) ?? null) : null;
 
   return (
@@ -241,7 +351,15 @@ export function Rail({
             // a connector spine. `ws-child-last` is deliberately NOT emitted —
             // the spine's geometry (see Rail.css) makes it unnecessary, and the
             // prototype's copy of that class has no CSS behind it.
-            <div key={ws.id} className={"ws-tile-wrap" + (isChild ? " ws-child" : "")}>
+            <div
+              key={ws.id}
+              data-ws-id={ws.id}
+              className={
+                "ws-tile-wrap" +
+                (isChild ? " ws-child" : "") +
+                (drag && (drag.id === ws.id || drag.id === ws.parentId) ? " dragging" : "")
+              }
+            >
               {isChild ? (
                 <span className="ws-spine" style={{ background: spineColor }} aria-hidden="true" />
               ) : null}
@@ -255,7 +373,10 @@ export function Rail({
                   (menuOpen ? " menu-open" : "")
                 }
                 style={{ "--ws-color": ws.color } as CSSProperties}
+                onPointerDown={(event) => onTilePointerDown(event, ws)}
                 onClick={(event) => {
+                  // `detail` is 0 for a keyboard click, which no drag precedes.
+                  if (draggedRef.current && event.detail !== 0) return;
                   // ⌘/Ctrl-click keeps a temporary workspace; a plain click
                   // always just focuses, so the gesture can never be hit by
                   // accident.
@@ -273,6 +394,7 @@ export function Rail({
                 }}
                 onKeyDown={(event) => onTileKeyDown(event, ws)}
                 aria-label={ws.name}
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 aria-current={isActive ? "true" : undefined}
                 title={
                   isChild
@@ -337,6 +459,9 @@ export function Rail({
         >
           <Icon name="add" size={20} />
         </button>
+        {drag && drag.lineY !== null ? (
+          <div className="ws-drop-line" style={{ top: drag.lineY }} aria-hidden="true" />
+        ) : null}
       </div>
 
       <div className="rail-spacer" data-tauri-drag-region />
@@ -446,6 +571,24 @@ export function Rail({
       >
         v{version ?? "0.1.0"}
       </button>
+
+      {/* The workspace following the pointer mid-drag. Portaled: under the glass
+          materials the rail is its own stacking context, below other panes. */}
+      {drag && dragWs
+        ? createPortal(
+            <div className="ws-drag-pill" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
+              <span
+                className="ws-drag-chip"
+                style={{ "--ws-color": dragWs.color } as CSSProperties}
+              >
+                {dragWs.parentId ? <Icon name="schema" size={12} /> : wsInitials(dragWs.name)}
+              </span>
+              <span className="ws-drag-name">{dragWs.name}</span>
+              {dragChildren > 0 ? <span className="ws-drag-count">+{dragChildren}</span> : null}
+            </div>,
+            document.body,
+          )
+        : null}
 
       {editPop && editingWs ? (
         <div

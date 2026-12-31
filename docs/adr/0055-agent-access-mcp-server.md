@@ -292,8 +292,11 @@ These join the existing settings struct (`src-tauri/src/features/settings/domain
   - a Settings tab: the main switch, the writes switch, a "connect an agent" snippet per client
     with Copy, the per-connection level list, the limits, and a table of the tools;
   - a status-bar chip: "agents off", "agents · <level>", or an amber "N change(s) waiting";
-  - an Agent activity tab per connection: every call newest first, with a detail pane showing what
-    the agent sent and what it got back;
+  - agent activity per connection, as a tab in SQL workspaces and as a dialog everywhere else
+    (the other workspaces, and a button beside each connection in Settings): every call newest
+    first, with a detail pane showing what the agent sent and what it got back. A
+    connection shows its own calls only. A call that names none (`list_connections`) is in the
+    full list, opened from Settings, which covers every connection;
   - the approval dialog, mounted once for the whole app (`AgentApprovals`), so a request is seen
     whether or not its connection is open in a tab, and never twice;
   - a View menu item and two command palette entries (ADR-0054).

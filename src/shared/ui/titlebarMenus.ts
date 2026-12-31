@@ -62,6 +62,8 @@ export interface MenuCtx {
    *  history to open: every SQL workspace, and the document, key-value, search
    *  and Consul engines. */
   hasHistory: boolean;
+  /** AI agents can use the active workspace's engine, so it has activity. */
+  hasAgents: boolean;
   /** The active workspace exposes a server process list (SQL, Redis, Mongo). */
   hasProcesses: boolean;
   /** The active workspace's engine has a privilege catalog ByteTable reads
@@ -125,6 +127,7 @@ export function buildMenus(m: MenuCtx): Menu[] {
     hasNotebooks,
     hasPalette,
     hasHistory,
+    hasAgents,
     hasProcesses,
     hasPrivileges,
     hasTerminal,
@@ -331,7 +334,7 @@ export function buildMenus(m: MenuCtx): Menu[] {
         {
           id: "agents",
           label: t("menu.view.agents"),
-          enabled: isSql,
+          enabled: hasAgents,
           run: () => emitCmd("agents"),
         },
         {

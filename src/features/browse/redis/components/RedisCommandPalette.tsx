@@ -18,6 +18,7 @@ import { shellLabel, usePanelStore } from "../../../console/state";
 import { kvScan, type KeyEntry, type KeyType } from "../api";
 import { useRedisBrowseStore } from "../state";
 import { PaletteDialog, type PaletteCommand } from "../../../workspaces/components/PaletteDialog";
+import { agentCommands } from "../../../workspaces/nosqlPalette";
 
 /** How many keys to sample from the current db for the key-jump list. */
 const KEY_SAMPLE_MAX = 200;
@@ -189,6 +190,7 @@ export function RedisCommandPalette(props: RedisCommandPaletteProps) {
       clients,
       kickIdle,
       ...dbCmds,
+      ...agentCommands(),
       newConnection,
       close,
     ];

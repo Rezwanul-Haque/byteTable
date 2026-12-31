@@ -5805,6 +5805,12 @@ export const en = {
   "agents.set.noConnections": "No saved connections yet.",
   "agents.set.prodNote":
     "A production connection can never go above Read-only. Neither can an engine that is not SQL.",
+  "agents.all.sub": "What AI agents did on every connection",
+  "agents.all.empty": "No agent has used ByteTable",
+  "agents.all.hint": "Every call agents made, on every connection, including refused ones.",
+  "agents.all.open": "View all",
+  "agents.all.deleted": "deleted connection",
+  "agents.set.activityAria": "Agent activity on {name}",
   "agents.set.limits": "Limits",
   "agents.set.mask": "Mask sensitive values for agents",
   "agents.set.maskHint":

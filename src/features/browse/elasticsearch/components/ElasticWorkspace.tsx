@@ -24,6 +24,7 @@ import { SidebarResizer } from "../../../../shared/ui/SidebarResizer";
 import { useToast } from "../../../../shared/ui/toastContext";
 import { ResourceMeter } from "../../../app_metrics/components/ResourceMeter";
 import { AiAskTool } from "../../../assistant/components/AiAskTool";
+import { AgentStatusChip } from "../../../agent_access/components/AgentStatusChip";
 import { AiStatusChip } from "../../../assistant/components/AiStatusChip";
 import { AiWorkspaceHost } from "../../../assistant/components/AiWorkspaceHost";
 import { HistoryStatusChip } from "../../../change_history/components/HistoryStatusChip";
@@ -34,6 +35,7 @@ import { shellLabel, usePanelStore } from "../../../console/state";
 import { MaskStatusChip } from "../../../masking/components/MaskSwitches";
 import { useAutoRefresh } from "../../../settings/hooks/useAutoRefresh";
 import { PaletteDialog, type PaletteCommand } from "../../../workspaces/components/PaletteDialog";
+import { agentCommands } from "../../../workspaces/nosqlPalette";
 import { useHostedTabs } from "../../../workspaces/hooks/useHostedTabs";
 import { useWorkspacesStore } from "../../../workspaces/state";
 import type { Workspace } from "../../../workspaces/types";
@@ -318,6 +320,7 @@ export function ElasticWorkspace({ workspace }: { workspace: Workspace }) {
         hint: "Ctrl+`",
         run: showConsole,
       },
+      ...agentCommands(),
       {
         id: "history",
         icon: "history",
@@ -526,6 +529,8 @@ export function ElasticWorkspace({ workspace }: { workspace: Workspace }) {
         <span className="status-dim">Elasticsearch {workspace.info.serverVersion}</span>
         <AiStatusChip conn={{ id: workspace.saved.id, env, name: workspace.saved.name }} />
         <HistoryStatusChip connectionId={workspace.saved.id} />
+        {/* Whether AI agents may read this connection; opens what they did. */}
+        <AgentStatusChip connection={workspace.saved} />
         <MaskStatusChip />
         <ResourceMeter />
         <BuiltByCredit className="status-dim" />

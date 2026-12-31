@@ -102,7 +102,7 @@ export function StatusBar({ workspace }: { workspace: Workspace }) {
           connection. Saved connections only — a file opened ad hoc has no
           entry agents could name. */}
       {workspace.kind === "sql" && !isDataFileWorkspace(workspace) ? (
-        <AgentStatusChip connection={workspace.saved} />
+        <AgentStatusChip connection={workspace.saved} inTab />
       ) : null}
       {/* Data masking (M49): the switch, in every SQL workspace. */}
       {workspace.kind === "sql" ? <MaskStatusChip /> : null}

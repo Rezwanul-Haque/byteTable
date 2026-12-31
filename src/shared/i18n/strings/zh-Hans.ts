@@ -5489,6 +5489,12 @@ export const zhHans: StringTable = {
   "agents.set.connections": "连接",
   "agents.set.noConnections": "尚无已保存的连接。",
   "agents.set.prodNote": "生产环境连接永远不能高于“只读”。非 SQL 引擎也是如此。",
+  "agents.all.sub": "AI 智能体在所有连接上的操作记录",
+  "agents.all.empty": "尚无智能体使用过 ByteTable",
+  "agents.all.hint": "智能体在所有连接上的每次调用，包括被拒绝的调用。",
+  "agents.all.open": "查看全部",
+  "agents.all.deleted": "已删除的连接",
+  "agents.set.activityAria": "{name} 上的智能体活动",
   "agents.set.limits": "限制",
   "agents.set.mask": "为智能体脱敏敏感值",
   "agents.set.maskHint":

@@ -9,6 +9,7 @@ import { ReadOnlyProvider } from "./shared/ui/ReadOnlyProvider";
 import { useRepaintOnRestore } from "./shared/hooks/useRepaintOnRestore";
 import { usePreferencesStore } from "./features/preferences/state";
 import { useSettingsStore } from "./features/settings/state";
+import { AgentActivityModal } from "./features/agent_access/components/AgentActivityModal";
 import { AgentApprovals } from "./features/agent_access/components/AgentApprovals";
 import { SettingsModal } from "./features/settings/components/SettingsModal";
 import { subscribeSettings } from "./features/settings/sync";
@@ -351,6 +352,8 @@ export function App() {
       <ScheduleEventsBridge />
       {/* Changes outside AI agents proposed, waiting for an answer (ADR-0055). */}
       <AgentApprovals />
+      {/* One connection's agent activity, over whatever is on screen. */}
+      <AgentActivityModal />
       {/* File ▸ Open ▸ Open CSV / Open DB. Inside the provider because both
           flows toast; renders the sheet (CSV) or nothing (the native picker). */}
       <FileOpenBridge request={fileOpenRequest} onDone={() => setFileOpenRequest(null)} />

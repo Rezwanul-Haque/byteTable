@@ -8,6 +8,7 @@ import { t } from "../../shared/i18n";
 import { emitCmd } from "../../shared/ui/btCmd";
 import { toggleSidebar } from "../../shared/ui/sidebarCollapse";
 import { toggleMask, maskOn } from "../masking/state";
+import { useSettingsStore } from "../settings/state";
 import type { PaletteCommand } from "./components/PaletteDialog";
 import { useWorkspacesStore } from "./state";
 
@@ -19,8 +20,30 @@ export interface NoSqlPaletteOpts {
   extra?: PaletteCommand[];
   /** Whether the Change history records this engine (its two entries). */
   history?: boolean;
+  /** Whether agents can use this engine (its activity and its settings). */
+  agents?: boolean;
   workspaceName: string;
   onCloseWorkspace: () => void;
+}
+
+/** Agent access (ADR-0055): what agents did here, and what they may do. */
+export function agentCommands(): PaletteCommand[] {
+  return [
+    {
+      id: "agents",
+      icon: "smart_toy",
+      label: t("agents.palette.activity"),
+      hint: t("agents.palette.activityHint"),
+      run: () => emitCmd("agents"),
+    },
+    {
+      id: "agents-settings",
+      icon: "smart_toy",
+      label: t("agents.palette.settings"),
+      hint: t("agents.palette.settingsHint"),
+      run: () => useSettingsStore.getState().openSettings("agents"),
+    },
+  ];
 }
 
 /** The palette's list: `targets` (jump entries) first, then the commands. */
@@ -80,6 +103,7 @@ export function nosqlCommands(targets: PaletteCommand[], o: NoSqlPaletteOpts): P
           },
         ]
       : []),
+    ...(o.agents ? agentCommands() : []),
     {
       id: "mask",
       icon: masking ? "visibility" : "visibility_off",

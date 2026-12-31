@@ -247,10 +247,16 @@ export function clientSnippet(client: ClientId, path: string): string {
   }
 }
 
-/** Entries that concern one connection: its own, plus the connection-less
- *  `list_connections` calls (which concern every connection). */
-export function entriesFor(entries: readonly ActivityEntry[], connectionId: string) {
-  return entries.filter((e) => e.connectionId === undefined || e.connectionId === connectionId);
+/**
+ * The calls made on one connection, or every call for `null`.
+ *
+ * A call that names no connection (`list_connections`, or one refused before a
+ * connection was found) is in the full list only. Shown under each connection
+ * it would read as an agent having used that one, shared or not.
+ */
+export function entriesFor(entries: readonly ActivityEntry[], connectionId: string | null) {
+  if (connectionId === null) return [...entries];
+  return entries.filter((e) => e.connectionId === connectionId);
 }
 
 /** Case-insensitive search over what a user would look for in the list. */

@@ -4,7 +4,7 @@
 // Everything below the main switch is dimmed and inert while it is off, so
 // the pane reads as one decision first and the detail after.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { fmtNumber } from "../../../shared/i18n";
 import { useT } from "../../../shared/i18n/useT";
@@ -23,6 +23,7 @@ import {
   LEVEL_HINT,
   LEVEL_LABEL,
   LEVELS,
+  supported,
   TOOL_DOES,
   TOOL_NEEDS,
   TOOLS,
@@ -52,6 +53,10 @@ export function AgentSettingsPane() {
   const setSetting = useSettingsStore((s) => s.setSetting);
   const connections = useConnectionsStore((s) => s.savedConnections);
   const loadLevels = useAgentAccessStore((s) => s.loadLevels);
+  const openActivity = useAgentAccessStore((s) => s.openActivity);
+  const levels = useAgentAccessStore((s) => s.levels);
+  const entries = useAgentAccessStore((s) => s.entries);
+  const loadActivity = useAgentAccessStore((s) => s.loadActivity);
   const [client, setClient] = useState<ClientId>("claude-code");
   // Until the backend answers (or with none at all, in plain browser dev),
   // the snippet shows the bare command name.
@@ -59,10 +64,14 @@ export function AgentSettingsPane() {
 
   useEffect(() => {
     void loadLevels();
+    void loadActivity();
     agentServerPath()
       .then(setPath)
       .catch(() => undefined);
-  }, [loadLevels]);
+  }, [loadLevels, loadActivity]);
+
+  // A connection has activity to open when agents may use it, or once did.
+  const used = useMemo(() => new Set((entries ?? []).map((e) => e.connectionId)), [entries]);
 
   const on = settings.mcpOn;
   const snippet = clientSnippet(client, path);
@@ -82,6 +91,14 @@ export function AgentSettingsPane() {
           disabled={!on}
           onChange={(v) => setSetting("mcpWrites", v)}
         />
+      </SetRow>
+
+      {/* Outside the dimmed half: what agents did stays readable while agent
+          access is off, refused calls included. */}
+      <SetRow label={t("agents.tabTitle")} hint={t("agents.all.hint")}>
+        <button type="button" className="agt-activity-btn" onClick={() => openActivity(null)}>
+          <Icon name="history" size={14} /> {t("agents.all.open")}
+        </button>
       </SetRow>
 
       {/* `inert` takes the dimmed half out of the tab order and away from
@@ -115,6 +132,21 @@ export function AgentSettingsPane() {
                 <EnvTag env={c.env} />
                 <span className="agt-grow" />
                 <AgentLevelSelect connection={c} />
+                {/* The slot is there without its button too, so the dropdowns
+                    line up. */}
+                <span className="agt-activity-slot">
+                  {supported(c.engine) && ((levels[c.id] ?? "off") !== "off" || used.has(c.id)) ? (
+                    <button
+                      type="button"
+                      className="agt-activity-btn icon"
+                      title={t("agents.palette.activityHint")}
+                      aria-label={t("agents.set.activityAria", { name: c.name })}
+                      onClick={() => openActivity(c.id)}
+                    >
+                      <Icon name="history" size={15} />
+                    </button>
+                  ) : null}
+                </span>
               </li>
             ))}
           </ul>

@@ -74,6 +74,74 @@
   flex: none;
   width: 150px;
 }
+.agt-activity-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg2);
+  color: var(--text-dim);
+  font-family: var(--ui);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.agt-activity-btn.icon {
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+}
+.agt-activity-slot {
+  flex: none;
+  width: 28px;
+}
+.agt-activity-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.agt-activity-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* The view brings its own header, body and footer: it fills the panel, and
+   its two columns scroll rather than the panel. */
+.modal.agt-activity-modal {
+  width: 1040px;
+  height: 720px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+/* Opened from Settings, it takes Settings' place until it is closed. Under a
+   glass theme the panel blurs whatever is behind it, and that has to be the
+   app, not another dark panel. Not closed, so the pane keeps its scroll
+   position; and faded rather than `visibility: hidden`, which would drop the
+   focus this dialog hands back to the button. */
+body:has(.agt-activity-modal) .modal-scrim:has(> .set-modal) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Under glass the panel is one sheet. The view's own bars blur when they are a
+   tab, but a blur inside a blurred panel has nothing to sample and comes out
+   as flat grey. The list is a raised pane instead, like the Settings nav. */
+[data-material] .agt-activity-modal .ul-head,
+[data-material] .agt-activity-modal .ul-foot {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-material] .agt-activity-modal .ul-list {
+  background: rgba(255, 255, 255, 0.07);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-material="liquid"] .agt-activity-modal .ul-list {
+  background: rgba(255, 255, 255, 0.05);
+  border-right-color: rgba(255, 255, 255, 0.1);
+}
 .agt-unsupported {
   flex: none;
   font-size: 11.5px;

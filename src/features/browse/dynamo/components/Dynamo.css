@@ -9,7 +9,7 @@
     transform: rotate(360deg);
   }
 }
-.ddb-sidebar .sidebar-sync-spinning {
+.ddb-sidebar .sidebar-sync-spinning .msym {
   animation: ddb-spin 0.7s linear infinite;
   color: var(--accent);
 }

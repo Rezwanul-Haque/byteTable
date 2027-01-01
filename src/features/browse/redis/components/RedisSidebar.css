@@ -180,7 +180,7 @@
 }
 
 /* Refresh IconBtn while re-scanning. */
-.redis-sidebar .sidebar-sync-spinning {
+.redis-sidebar .sidebar-sync-spinning .msym {
   animation: spin 0.7s linear infinite;
   color: var(--accent);
 }

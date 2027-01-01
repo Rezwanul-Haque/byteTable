@@ -286,7 +286,7 @@
 /* React-port addition: the refresh IconBtn while re-introspecting — the
    prototype applies this inline (animation 'spin .7s linear infinite');
    @keyframes spin lives in ConnectScreen.css (same bundle). */
-.sidebar-sync-spinning {
+.sidebar-sync-spinning .msym {
   animation: spin 0.7s linear infinite;
   color: var(--accent);
 }

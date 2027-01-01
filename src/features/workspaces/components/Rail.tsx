@@ -569,7 +569,7 @@ export function Rail({
         onClick={onAbout}
         title={t("ws.rail.about", { app: "ByteTable" })}
       >
-        v{version ?? "0.2.0"}
+        v{version ?? "0.2.1"}
       </button>
 
       {/* The workspace following the pointer mid-drag. Portaled: under the glass

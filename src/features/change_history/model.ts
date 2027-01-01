@@ -61,6 +61,7 @@ const SOURCE_KEY = {
   transaction: "history.source.transaction",
   action: "history.source.action",
   agent: "history.source.agent",
+  copy: "history.source.copy",
 } as const;
 
 export const sourceLabel = (s: Summary["source"]) => t(SOURCE_KEY[s]);

@@ -36,6 +36,8 @@ export type BtCmdId =
   // Change history (M48).
   | "history"
   | "undo-data"
+  // Masked copy: open the Copy to local tab.
+  | "copy-local"
   // Agent access (ADR-0055): open the agent activity tab.
   | "agents"
   | "run"

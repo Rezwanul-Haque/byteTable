@@ -37,4 +37,5 @@ pub mod search;
 pub mod settings;
 pub mod snippets;
 pub mod structure;
+pub mod subset;
 pub mod value_search;

@@ -126,6 +126,7 @@ export function Sidebar({ workspace }: { workspace: Workspace }) {
   const t = useT();
   const toast = useToast();
   const closeWorkspace = useWorkspacesStore((state) => state.closeWorkspace);
+  const openSubsetTab = useWorkspacesStore((state) => state.openSubsetTab);
   const openHistoryTab = useWorkspacesStore((state) => state.openHistoryTab);
   const patchWorkspaceUi = useWorkspacesStore((state) => state.patchWorkspaceUi);
   const setWorkspaceSchemas = useWorkspacesStore((state) => state.setWorkspaceSchemas);
@@ -764,6 +765,18 @@ export function Sidebar({ workspace }: { workspace: Workspace }) {
               >
                 <Icon name="download" size={15} /> {t("ws.sb.exportSchemaSql")}
               </button>
+              {/* Only reads from here, so a read-only workspace has it too. */}
+              <button
+                type="button"
+                className="ctx-item"
+                role="menuitem"
+                onClick={() => {
+                  setSchemaMenu(false);
+                  openSubsetTab(schemaName, { whole: true });
+                }}
+              >
+                <Icon name="move_down" size={15} /> {t("subset.schemaMenu")}
+              </button>
               {/* A system schema is read-only from the sidebar: the engines
                   refuse to drop or rewrite their own catalog anyway, so the
                   write actions would only ever produce an error toast. */}
@@ -1059,18 +1072,32 @@ export function Sidebar({ workspace }: { workspace: Workspace }) {
             <Icon name="code" size={15} /> {t("ws.sb.exportSql")}
           </button>
           {workspace.kind === "sql" ? (
-            <button
-              type="button"
-              className="ctx-item"
-              role="menuitem"
-              onClick={() => {
-                const tb = ctxMenu.table;
-                closeCtxMenu(false);
-                openHistoryTab({ filter: { table: tb }, focus: "latest" });
-              }}
-            >
-              <Icon name="history" size={15} /> {t("history.tableMenu")}
-            </button>
+            <>
+              <button
+                type="button"
+                className="ctx-item"
+                role="menuitem"
+                onClick={() => {
+                  const tb = ctxMenu.table;
+                  closeCtxMenu(false);
+                  openHistoryTab({ filter: { table: tb }, focus: "latest" });
+                }}
+              >
+                <Icon name="history" size={15} /> {t("history.tableMenu")}
+              </button>
+              <button
+                type="button"
+                className="ctx-item"
+                role="menuitem"
+                onClick={() => {
+                  const tb = ctxMenu.table;
+                  closeCtxMenu(false);
+                  openSubsetTab(schemaName, { table: tb });
+                }}
+              >
+                <Icon name="move_down" size={15} /> {t("subset.tableMenu")}
+              </button>
+            </>
           ) : null}
           {/* Same read-only rule as the schema menu: a catalog table is
               browsable and exportable, never writable from here. */}

@@ -34,6 +34,7 @@ const TAB_ICONS: Record<Tab["kind"], string> = {
   board: "draw",
   notebook: "menu_book",
   history: "history",
+  subset: "move_down",
   agents: "smart_toy",
   lineage: "hub",
   processes: "monitor_heart",

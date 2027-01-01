@@ -62,6 +62,7 @@ export function TableTab({
   const setTableTabMode = useWorkspacesStore((state) => state.setTableTabMode);
   // Open the filter panel's generated query in a new SQL tab (Show query strip).
   const openSqlTabWith = useWorkspacesStore((state) => state.openSqlTabWith);
+  const openSubsetTab = useWorkspacesStore((state) => state.openSubsetTab);
   const openHistoryTab = useWorkspacesStore((state) => state.openHistoryTab);
   // Narrow selector: only this tab's meta, so other tabs' fetches don't
   // re-render the toolbar.
@@ -436,6 +437,18 @@ export function TableTab({
                     }}
                   >
                     <Icon name="history" size={15} /> {t("history.tableMenu")}
+                  </button>
+                  {/* Only reads from here, so a read-only workspace has it too. */}
+                  <button
+                    type="button"
+                    className="ctx-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      openSubsetTab(tab.schema, { table: tab.table });
+                    }}
+                  >
+                    <Icon name="move_down" size={15} /> {t("subset.tableMenu")}
                   </button>
                   {/* Export stays; everything that writes goes away in a
                       read-only workspace. */}

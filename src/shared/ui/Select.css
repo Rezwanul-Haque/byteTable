@@ -136,3 +136,8 @@
 .sel-opt.active {
   color: var(--accent);
 }
+
+.sel-opt[aria-disabled="true"] {
+  color: var(--text-faint);
+  cursor: default;
+}

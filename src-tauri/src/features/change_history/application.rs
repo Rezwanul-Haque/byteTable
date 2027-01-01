@@ -819,6 +819,92 @@ pub async fn record_truncate(
     Ok((affected, id))
 }
 
+/// One table a masked copy wrote to: its rows before and after, as the engine
+/// reads them back, and the key that tells them apart.
+pub struct CopiedTable {
+    pub table: String,
+    pub key: Vec<String>,
+    pub before: QueryResult,
+    pub after: QueryResult,
+    /// Holds values the history cannot put back exactly.
+    pub inexact: bool,
+}
+
+/// Record a masked copy as one entry. `tables` come in insert order, parents
+/// first. Returns the entry's id, or `None` when nothing changed.
+pub fn record_copy(
+    store: &HistoryStore,
+    connection_id: &str,
+    schema: &str,
+    tables: &[CopiedTable],
+    limits: Limits,
+) -> Result<Option<String>, AppError> {
+    let mut p = Pending::new();
+    p.verb = "COPY".into();
+    let names: Vec<String> = tables.iter().map(|t| t.table.clone()).collect();
+    let touched: usize = tables
+        .iter()
+        .map(|t| t.before.row_count + t.after.row_count)
+        .sum();
+    let cant = if tables
+        .iter()
+        .any(|t| t.before.truncated || t.after.truncated)
+        || touched > limits.max_rows
+    {
+        Some(Cant::Large)
+    } else if tables.iter().any(|t| t.inexact) {
+        Some(Cant::Unsupported)
+    } else {
+        None
+    };
+    p.add(
+        &format!("COPY INTO {}", names.join(", ")),
+        "COPY",
+        match cant {
+            Some(reason) => Captured::Cant {
+                reason,
+                rows: Some(tables.iter().map(|t| t.after.row_count as u64).sum()),
+                tables: Vec::new(),
+            },
+            None => {
+                // Undo runs the list in order: added rows go children first,
+                // then changed rows, then removed rows come back parents first.
+                let mut by_kind: [Vec<Change>; 3] = Default::default();
+                for t in tables {
+                    let changes = diff(
+                        schema,
+                        &t.table,
+                        &t.key,
+                        &rows_of(&t.before),
+                        &rows_of(&t.after),
+                    );
+                    for c in changes {
+                        by_kind[match c.kind {
+                            Kind::Insert => 0,
+                            Kind::Update => 1,
+                            Kind::Delete => 2,
+                        }]
+                        .push(c);
+                    }
+                }
+                by_kind[0].reverse();
+                Captured::Changes {
+                    changes: by_kind.into_iter().flatten().collect(),
+                    side_effects: false,
+                    table: String::new(),
+                }
+            }
+        },
+    );
+    p.tables = names;
+    let Some(entry) = p.finish(connection_id, schema, Source::Copy, &limits) else {
+        return Ok(None);
+    };
+    store.put(&entry)?;
+    store.prune(limits.keep_days, limits.keep_entries, now_ms())?;
+    Ok(Some(entry.id))
+}
+
 // ---- the check, undo and redo -----------------------------------------------
 
 /// What undo (or redo) would do, for the detail view.
@@ -873,9 +959,13 @@ fn statements_for(
     d: Dialect,
     facts: &Facts,
 ) -> Vec<String> {
-    verdicts
-        .iter()
-        .filter(|v| v.state == State::Ok)
+    let mut ok: Vec<&Verdict> = verdicts.iter().filter(|v| v.state == State::Ok).collect();
+    // A copy spans tables that point at each other, listed in the order that
+    // undoes it safely. Doing it again is safe in the opposite order.
+    if redo && entry.source == Source::Copy {
+        ok.reverse();
+    }
+    ok.into_iter()
         .flat_map(|v| {
             let orig = &entry.changes[v.i];
             let c = if redo { flip(orig) } else { orig.clone() };

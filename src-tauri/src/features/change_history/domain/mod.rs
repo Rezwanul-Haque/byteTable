@@ -29,6 +29,8 @@ pub enum Source {
     Action,
     /// A change an outside AI agent proposed and the user approved (ADR-0055).
     Agent,
+    /// A masked copy written into this database from another one.
+    Copy,
 }
 
 /// Why an entry is listed but cannot be undone (rule 4).

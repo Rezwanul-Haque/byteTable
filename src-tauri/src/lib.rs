@@ -682,6 +682,8 @@ pub fn run() {
             // Generate slice (M16): per-run cancellation flags for fake-data
             // generation, keyed by the renderer's run id.
             app.manage(features::generate::commands::GenerateState::default());
+            // Masked copy: per-run cancel flags, table facts, the hash key.
+            app.manage(features::subset::commands::SubsetState::default());
 
             // Value-search slice: per-run cancellation flags for the
             // across-all-tables value sweep, keyed by the renderer's run id.
@@ -1104,6 +1106,14 @@ pub fn run() {
             features::generate::commands::generate_preview,
             features::generate::commands::generate_run,
             features::generate::commands::generate_cancel,
+            features::subset::commands::subset_tables,
+            features::subset::commands::subset_plan,
+            features::subset::commands::subset_destinations,
+            features::subset::commands::subset_destination,
+            features::subset::commands::subset_servers,
+            features::subset::commands::subset_new_database,
+            features::subset::commands::subset_copy,
+            features::subset::commands::subset_cancel,
             features::value_search::commands::value_search_run,
             features::value_search::commands::value_search_cancel,
         ])

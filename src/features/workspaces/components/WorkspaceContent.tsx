@@ -18,6 +18,7 @@ import { PROC_SOURCES } from "../../processes/api";
 import { ProcessesTab } from "../../processes/components/ProcessesTab";
 import { PrivilegesTab } from "../../privileges/components/PrivilegesTab";
 import { SchemaDiff } from "../../schema_diff/components/SchemaDiff";
+import { SubsetTab } from "../../subset/components/SubsetTab";
 import { SchemaMap } from "../../schema_map/components/SchemaMap";
 import { selectPanel, shellLabel, usePanelStore } from "../../console/state";
 import { BTLogo } from "../../../shared/ui/BTLogo";
@@ -96,6 +97,8 @@ function TabBody({
       return <NotebookTab workspace={workspace} tab={tab} />;
     case "history":
       return <ChangeHistoryTab workspace={workspace} tab={tab} />;
+    case "subset":
+      return <SubsetTab workspace={workspace} tab={tab} />;
     case "agents":
       return <AgentActivityTab workspace={workspace} />;
     case "lineage":

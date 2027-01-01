@@ -353,6 +353,10 @@ export type Tab =
       focus?: "latest" | "undoable" | null;
       nonce?: number;
     }
+  // Copy to local: a small masked slice of this database, written into another.
+  // Singleton per workspace. `table` preselects the starting table, `whole` the whole database, and `nonce`
+  // makes a repeated request apply again; the choices live in the subset store.
+  | { id: string; kind: "subset"; schema: string; table?: string; whole?: boolean; nonce?: number }
   // Agent activity (ADR-0055): every call an outside AI agent made on this
   // connection through the MCP server. Singleton per workspace.
   | { id: string; kind: "agents" }

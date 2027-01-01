@@ -631,17 +631,29 @@ pub fn duplicate_connection<R: ConnectionRepository + ?Sized, S: SecretStore + ?
     // exactly one place. No transient secrets — they are copied below instead.
     let saved = save_connection(repository, secret_store, copy, &TransientSecrets::default())?;
 
-    if source.params.uses_password() {
-        if let Some(secret) = secret_store.get(&secrets_mod::db_account(id))? {
-            secret_store.set(&secrets_mod::db_account(&saved.id), &secret)?;
-        }
-    }
-    if source.params.ssh().is_some() {
-        if let Some(secret) = secret_store.get(&secrets_mod::ssh_account(id))? {
-            secret_store.set(&secrets_mod::ssh_account(&saved.id), &secret)?;
-        }
-    }
+    copy_secrets(secret_store, &source.params, id, &saved.id)?;
     Ok(saved)
+}
+
+/// Give connection `to` the keychain secrets of connection `from`, reading only
+/// the accounts `params` uses.
+pub fn copy_secrets<S: SecretStore + ?Sized>(
+    secret_store: &S,
+    params: &ConnectionParams,
+    from: &str,
+    to: &str,
+) -> Result<(), AppError> {
+    if params.uses_password() {
+        if let Some(secret) = secret_store.get(&secrets_mod::db_account(from))? {
+            secret_store.set(&secrets_mod::db_account(to), &secret)?;
+        }
+    }
+    if params.ssh().is_some() {
+        if let Some(secret) = secret_store.get(&secrets_mod::ssh_account(from))? {
+            secret_store.set(&secrets_mod::ssh_account(to), &secret)?;
+        }
+    }
+    Ok(())
 }
 
 /// The name for a duplicate: `"Copy of <base>"`, numbered when that is taken

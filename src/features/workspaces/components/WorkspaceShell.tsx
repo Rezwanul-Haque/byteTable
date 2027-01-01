@@ -22,7 +22,7 @@ import { useTabMetaStore } from "../tabMeta";
 import { emitCmd, useBtCmd } from "../../../shared/ui/btCmd";
 import { useDoubleShift } from "../../../shared/hooks/useDoubleShift";
 import type { Workspace } from "../types";
-import { homeSchema, unsavedTabIds } from "../types";
+import { homeSchema, selectedSchema, unsavedTabIds } from "../types";
 
 export function WorkspaceShell({ workspace }: { workspace: Workspace }) {
   const openSqlTab = useWorkspacesStore((state) => state.openSqlTab);
@@ -30,6 +30,7 @@ export function WorkspaceShell({ workspace }: { workspace: Workspace }) {
   const openMapTab = useWorkspacesStore((state) => state.openMapTab);
   const openBoardTab = useWorkspacesStore((state) => state.openBoardTab);
   const openHistoryTab = useWorkspacesStore((state) => state.openHistoryTab);
+  const openSubsetTab = useWorkspacesStore((state) => state.openSubsetTab);
   const openAgentsTab = useWorkspacesStore((state) => state.openAgentsTab);
   const openProcessesTab = useWorkspacesStore((state) => state.openProcessesTab);
   const openPrivilegesTab = useWorkspacesStore((state) => state.openPrivilegesTab);
@@ -57,6 +58,8 @@ export function WorkspaceShell({ workspace }: { workspace: Workspace }) {
   // Change history (M48).
   useBtCmd("history", () => openHistoryTab());
   useBtCmd("undo-data", () => openHistoryTab({ focus: "undoable" }));
+  // Copy to local, from the schema on screen.
+  useBtCmd("copy-local", () => openSubsetTab(selectedSchema(workspace) ?? home));
   // Agent access (ADR-0055).
   useBtCmd("agents", () => openAgentsTab());
   useBtCmd("privileges", () => {

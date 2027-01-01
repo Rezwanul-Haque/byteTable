@@ -17,6 +17,8 @@ import "./Select.css";
 export interface SelectOption<T extends string = string> {
   value: T;
   label: string;
+  /** Listed, but cannot be picked: the label says why. */
+  disabled?: boolean;
 }
 
 interface SelectProps<T extends string> {
@@ -341,8 +343,9 @@ export function Select<T extends string>({
                   type="button"
                   role="option"
                   aria-selected={o.value === value}
+                  aria-disabled={o.disabled || undefined}
                   className={"sel-opt" + (o.value === value ? " active" : "")}
-                  onClick={() => choose(o.value)}
+                  onClick={() => !o.disabled && choose(o.value)}
                   onKeyDown={(e) => onOptKeyDown(e, i)}
                 >
                   {o.label}

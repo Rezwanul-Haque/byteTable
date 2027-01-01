@@ -29,7 +29,7 @@ import { useAssistantStore } from "../../assistant/state";
 import { useSettingsStore } from "../../settings/state";
 import { useWorkspacesStore } from "../state";
 import type { Workspace } from "../types";
-import { homeSchema } from "../types";
+import { homeSchema, isDataFileWorkspace } from "../types";
 import { PaletteDialog, type PaletteCommand } from "./PaletteDialog";
 
 /**
@@ -72,6 +72,8 @@ export function CommandPalette({ workspace, onClose }: CommandPaletteProps) {
   const openSqlTabWith = useWorkspacesStore((state) => state.openSqlTabWith);
   const openMapTab = useWorkspacesStore((state) => state.openMapTab);
   const openProcessesTab = useWorkspacesStore((state) => state.openProcessesTab);
+  const isFile = isDataFileWorkspace(workspace);
+  const openSubsetTab = useWorkspacesStore((state) => state.openSubsetTab);
   const openHistoryTab = useWorkspacesStore((state) => state.openHistoryTab);
   const masking = useSettingsStore((state) => state.settings.maskOn);
   const openPrivilegesTab = useWorkspacesStore((state) => state.openPrivilegesTab);
@@ -192,6 +194,19 @@ export function CommandPalette({ workspace, onClose }: CommandPaletteProps) {
               label: t("history.palette.undoLast"),
               hint: "⌥⌘Z",
               run: () => openHistoryTab({ focus: "undoable" }),
+            },
+          ]
+        : [];
+    // Copy to local: SQL workspaces, and not a CSV file's scratch database.
+    const copyCmds: Command[] =
+      workspace.kind === "sql" && !isFile
+        ? [
+            {
+              id: "cmd-copy-local",
+              icon: "move_down",
+              label: t("subset.title"),
+              hint: t("subset.palette.hint"),
+              run: () => openSubsetTab(schemaName),
             },
           ]
         : [];
@@ -406,6 +421,7 @@ export function CommandPalette({ workspace, onClose }: CommandPaletteProps) {
       processes,
       maskCmd,
       ...historyCmds,
+      ...copyCmds,
       ...agentCmds,
       ...privCmds,
       ...valueSearchCmds,
@@ -421,6 +437,8 @@ export function CommandPalette({ workspace, onClose }: CommandPaletteProps) {
   }, [
     masking,
     openHistoryTab,
+    openSubsetTab,
+    isFile,
     tablesMap,
     handleId,
     schemaName,

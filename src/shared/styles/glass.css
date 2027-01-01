@@ -486,6 +486,7 @@
 [data-material] .filter-value,
 [data-material] .set-select,
 [data-material] .sel-trigger,
+[data-material] .sb-where,
 [data-material] .proj-select-btn,
 /* The connect screen's project-scope trigger: a select in all but name, and
    the last control on that screen still painting flat `--bg2` while the search
@@ -533,7 +534,8 @@
 [data-material] .proc-search input,
 [data-material] .ssm-search input,
 [data-material] .ts-docs-search input,
-[data-material] .ddb-sidebar-search input {
+[data-material] .ddb-sidebar-search input,
+[data-material] .sb-where input {
   background: none;
 }
 

@@ -43,6 +43,8 @@ function tabTitle(tab: Tab, currentSchema: string, t: Translate): string {
       return t("ws.tabTitle.diff");
     case "history":
       return t("history.tabTitle");
+    case "subset":
+      return t("subset.title");
     case "agents":
       return t("agents.tabTitle");
     case "lineage": {

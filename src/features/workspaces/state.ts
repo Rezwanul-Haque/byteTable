@@ -320,6 +320,9 @@ interface WorkspacesFeatureState {
     filter?: HistoryFilter | null;
     focus?: "latest" | "undoable" | null;
   }) => void;
+  /** Open (or focus) the workspace's Copy to local tab, starting from `table`
+   *  or set to copy the whole database, when asked. */
+  openSubsetTab: (schema: string, start?: { table?: string; whole?: boolean }) => void;
   /** Open (or focus) the workspace's Agent activity tab (ADR-0055). */
   openAgentsTab: () => void;
   /** Open (or focus) the lineage tab that started from `table`'s row `key`
@@ -1114,6 +1117,31 @@ export const useWorkspacesStore = create<WorkspacesFeatureState>((set, get) => (
           };
         }
         const tab: Tab = { id: newTabId("history"), kind: "history", ...patch };
+        return { tabs: [...tabs, tab], activeTabId: tab.id };
+      }),
+    })),
+
+  openSubsetTab: (schema, start) =>
+    set((state) => ({
+      workspaces: patchActiveUi(state, (ui) => {
+        const tabs = ui.tabs ?? [];
+        const patch = {
+          schema,
+          table: start?.table,
+          whole: start?.whole,
+          nonce: Date.now(),
+        };
+        const existing = tabs.find((t) => t.kind === "subset");
+        if (existing) {
+          return {
+            // Opened again with nothing asked for: show it as it was left.
+            tabs: start
+              ? tabs.map((t) => (t.id === existing.id ? { ...existing, ...patch } : t))
+              : tabs,
+            activeTabId: existing.id,
+          };
+        }
+        const tab: Tab = { id: newTabId("subset"), kind: "subset", ...patch };
         return { tabs: [...tabs, tab], activeTabId: tab.id };
       }),
     })),

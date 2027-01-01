@@ -72,3 +72,4 @@ New ADRs: copy [`template.md`](template.md), take the next number, and add a row
 | [0061](0061-cloudflare-r2-engine.md) | Cloudflare R2 engine: the MinIO adapter and workspace, narrowed by a store profile | Engines | 2026-12-30 |
 | [0062](0062-amazon-s3-engine.md) | Amazon S3 engine: one client per region, archives that say so, and Block public access over the policy | Engines | 2026-12-30 |
 | [0063](0063-elasticsearch-engine.md) | Elasticsearch engine: index-store port family over HTTP, the SQL data view's toolbar over documents, guarded edits | Engines | 2026-12-31 |
+| [0064](0064-masked-copy-to-local.md) | Masked copy to local: a consistent slice, replaced in memory, written in one transaction | Data movement | 2027-01-01 |

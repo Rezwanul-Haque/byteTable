@@ -56,6 +56,7 @@ const FEATURE_NAMES: [RegExp, string][] = [
   [/^explain_/, "Query plans"],
   [/^value_search_/, "Value search"],
   [/^schema_diff_|^schema_snapshot/, "Schema compare"],
+  [/^subset_/, "Copy to local"],
   [/^privilege_/, "User management"],
   [/^(alter|drop|create|delete|truncate)_|^run_object_ddl/, "Changing the schema"],
   [/^debug_|^process/, "Server processes"],

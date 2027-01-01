@@ -163,6 +163,12 @@ export function buildMenus(m: MenuCtx): Menu[] {
           enabled: isSql,
           run: () => emitCmd("brainstorm-board"),
         },
+        {
+          id: "copy-local",
+          label: t("menu.file.copyLocal"),
+          enabled: isSql,
+          run: () => emitCmd("copy-local"),
+        },
         // Query notebooks (M47): SQL, CQL and PartiQL workspaces.
         {
           id: "new-notebook",

@@ -396,7 +396,7 @@ export function MongoWorkspace({ workspace }: { workspace: Workspace }) {
     // Manual refresh is user-initiated: show the loading state as click feedback.
     // Only the automatic/background paths (auto-refresh timer, post-write,
     // import) load silently to avoid the per-tick flicker.
-    void loadCollections(db);
+    return loadCollections(db);
   };
 
   // Settings-driven auto-refresh: reload only the sidebar collection list (not

@@ -10,6 +10,7 @@ import { ENV_COLOR } from "../../../../shared/ui/envColors";
 import { EngineMark } from "../../../../shared/ui/EngineMark";
 import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
+import { SyncBtn } from "../../../../shared/ui/SyncBtn";
 import { LanguageChip } from "../../../../shared/ui/LanguageChip";
 import type { Workspace } from "../../../workspaces/types";
 import type { Overview } from "../api";
@@ -48,7 +49,8 @@ export function EsSidebar({
   onOpen: (name: string) => void;
   onOpenCluster: () => void;
   onNewIndex: () => void;
-  onRefresh: () => void;
+  /** May return the reload's promise: the sync icon turns until it settles. */
+  onRefresh: () => unknown;
   onOpenConsole: () => void;
   onClose: () => void;
 }) {
@@ -144,12 +146,7 @@ export function EsSidebar({
           active={clusterOpen}
           onClick={onOpenCluster}
         />
-        <IconBtn
-          icon="sync"
-          title={t("elastic.side.refresh")}
-          onClick={onRefresh}
-          className={refreshing ? "sidebar-sync-spinning" : undefined}
-        />
+        <SyncBtn title={t("elastic.side.refresh")} onSync={onRefresh} busy={refreshing} />
       </div>
 
       <div className="sidebar-search">

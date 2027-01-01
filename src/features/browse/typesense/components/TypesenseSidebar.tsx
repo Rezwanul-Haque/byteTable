@@ -14,6 +14,7 @@ import { EngineMark } from "../../../../shared/ui/EngineMark";
 import { dropWordSelection } from "../../../../shared/ui/dropWordSelection";
 import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
+import { SyncBtn } from "../../../../shared/ui/SyncBtn";
 import { LanguageChip } from "../../../../shared/ui/LanguageChip";
 import type { AliasInfo, CollectionDescriptor } from "../api";
 import { tsCount } from "../format";
@@ -58,7 +59,8 @@ interface TypesenseSidebarProps {
   /** The sketch-only brainstorm board for this connection. */
   onOpenBoard: () => void;
   onOpenConsole: () => void;
-  onRefresh: () => void;
+  /** May return the reload's promise: the sync icon turns until it settles. */
+  onRefresh: () => unknown;
   refreshing?: boolean;
   onCloseWorkspace: () => void;
 }
@@ -156,12 +158,7 @@ export function TypesenseSidebar({
         <IconBtn icon="draw" title={t("ws.sb.brainstormBoard")} onClick={onOpenBoard} />
         {/* `sync` last, matching every other engine's sidebar (Cassandra, Mongo,
             Dynamo, Redis all end their header row with it). */}
-        <IconBtn
-          icon="sync"
-          title={t("tsx.sidebar.refresh")}
-          onClick={onRefresh}
-          className={refreshing ? "sidebar-sync-spinning" : undefined}
-        />
+        <SyncBtn title={t("tsx.sidebar.refresh")} onSync={onRefresh} busy={refreshing} />
       </div>
 
       <div className="sidebar-search">

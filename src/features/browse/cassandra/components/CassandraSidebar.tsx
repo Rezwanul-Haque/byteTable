@@ -12,6 +12,7 @@ import { dropWordSelection } from "../../../../shared/ui/dropWordSelection";
 import { Icon } from "../../../../shared/ui/Icon";
 import { useReadOnly } from "../../../../shared/ui/readOnlyContext";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
+import { SyncBtn } from "../../../../shared/ui/SyncBtn";
 import { Btn } from "../../../../shared/ui/Btn";
 import { LanguageChip } from "../../../../shared/ui/LanguageChip";
 import { ScopeSplitAction, ScopeSplitHint } from "../../../workspaces/components/ScopeSplitAction";
@@ -62,7 +63,8 @@ interface CassandraSidebarProps {
   onEmptyKeyspace: () => void;
   /** Confirm + drop the whole keyspace. */
   onDropKeyspace: () => void;
-  onRefresh: () => void;
+  /** May return the reload's promise: the sync icon turns until it settles. */
+  onRefresh: () => unknown;
   /** Spin the refresh icon while an auto-refresh tick is in flight. */
   refreshing?: boolean;
   onCloseWorkspace: () => void;
@@ -245,12 +247,7 @@ export function CassandraSidebar({
         <IconBtn icon="schema" title={tr("cass.sidebar.schemaMap")} onClick={onOpenMap} />
         <IconBtn icon="draw" title={tr("ws.sb.brainstormBoard")} onClick={onOpenBoard} />
         <IconBtn icon="monitoring" title={tr("cass.sidebar.dashboard")} onClick={onOpenDashboard} />
-        <IconBtn
-          icon="sync"
-          title={tr("cass.sidebar.refreshTables")}
-          onClick={onRefresh}
-          className={refreshing ? "sidebar-sync-spinning" : undefined}
-        />
+        <SyncBtn title={tr("cass.sidebar.refreshTables")} onSync={onRefresh} busy={refreshing} />
       </div>
 
       <div className="sidebar-search">

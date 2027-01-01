@@ -9,6 +9,7 @@ import { ENV_COLOR } from "../../../../shared/ui/envColors";
 import { EngineMark } from "../../../../shared/ui/EngineMark";
 import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
+import { SyncBtn } from "../../../../shared/ui/SyncBtn";
 import { LanguageChip } from "../../../../shared/ui/LanguageChip";
 import type { Workspace } from "../../../workspaces/types";
 import type { Bucket } from "../api";
@@ -53,7 +54,8 @@ export function MinioSidebar({
   onOpenUsage: () => void;
   onOpenTransfers: () => void;
   onOpenConsole: () => void;
-  onRefresh: () => void;
+  /** May return the reload's promise: the sync icon turns until it settles. */
+  onRefresh: () => unknown;
   onClose: () => void;
 }) {
   const t = useT();
@@ -120,12 +122,7 @@ export function MinioSidebar({
           />
           {running ? <span aria-hidden="true">{running}</span> : null}
         </span>
-        <IconBtn
-          icon="sync"
-          title={t("minio.side.refresh")}
-          onClick={onRefresh}
-          className={refreshing ? "sidebar-sync-spinning" : undefined}
-        />
+        <SyncBtn title={t("minio.side.refresh")} onSync={onRefresh} busy={refreshing} />
       </div>
 
       <div className="sidebar-section-label">

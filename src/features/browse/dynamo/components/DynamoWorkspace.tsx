@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isAppErrorPayload } from "../../../../shared/api/error";
 import { useT } from "../../../../shared/i18n/useT";
+import { useToast } from "../../../../shared/ui/toastContext";
 import { connectionDetail } from "../../../connections/api";
 import { TerminalPanel } from "../../../console/components/TerminalPanel";
 import { shellLabel, usePanelStore } from "../../../console/state";
@@ -87,6 +88,7 @@ const nextId = () => "ddb-" + crypto.randomUUID();
 
 export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
   const tr = useT();
+  const toast = useToast();
   // ⌘K / double-Shift / View → Command Palette.
   const [paletteOpen, setPaletteOpen] = usePalette();
   const closeWorkspace = useWorkspacesStore((state) => state.closeWorkspace);
@@ -175,13 +177,15 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
     [openPanel, workspace.id, termLabel],
   );
 
-  const refreshTables = useCallback(async () => {
+  /** Read the table list. Returns how many there are, or why it failed. */
+  const refreshTables = useCallback(async (): Promise<number | string> => {
     setTablesLoading(true);
     setTablesError(null);
     try {
       if (isLocal) {
         const list = await dynamoListTables(handleId);
         setTables(list);
+        return list.length;
       } else {
         const names = await dynamoListTableNames(handleId);
         setTables(
@@ -197,9 +201,12 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
             status: "",
           })),
         );
+        return names.length;
       }
     } catch (e) {
-      setTablesError(isAppErrorPayload(e) ? e.message : tr("dyn.ws.listFail"));
+      const message = isAppErrorPayload(e) ? e.message : tr("dyn.ws.listFail");
+      setTablesError(message);
+      return message;
     } finally {
       setTablesLoading(false);
     }
@@ -208,6 +215,13 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
   useEffect(() => {
     void refreshTables();
   }, [refreshTables]);
+
+  // The sync button says what it found: the list itself often looks the same.
+  const syncTables = async () => {
+    const found = await refreshTables();
+    if (typeof found === "number") toast(tr("dyn.ws.refreshed", { count: found }), "ok");
+    else toast(found, "err");
+  };
 
   // Settings-driven auto-refresh of the sidebar table list. The returned flag
   // spins the sidebar's refresh icon once per tick.
@@ -390,7 +404,7 @@ export function DynamoWorkspace({ workspace }: { workspace: Workspace }) {
         onDropAllTables={() => setBulkAction("drop")}
         onTruncateTable={(t) => setTruncateTarget(t)}
         onDeleteTable={(t) => setDeleteTarget(t)}
-        onRefresh={() => void refreshTables()}
+        onRefresh={syncTables}
         refreshing={refreshSpinning}
         onCloseWorkspace={() => closeWorkspace(workspace.id)}
       />

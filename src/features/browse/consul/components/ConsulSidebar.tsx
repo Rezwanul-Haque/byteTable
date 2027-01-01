@@ -9,6 +9,7 @@ import { Btn } from "../../../../shared/ui/Btn";
 import { EngineMark } from "../../../../shared/ui/EngineMark";
 import { Icon } from "../../../../shared/ui/Icon";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
+import { SyncBtn } from "../../../../shared/ui/SyncBtn";
 import { LanguageChip } from "../../../../shared/ui/LanguageChip";
 import { consulKvKeys, type KvEntry } from "../api";
 import { kvCount } from "../kv";
@@ -78,7 +79,8 @@ export function ConsulSidebar({
   onOpenKind: (kind: NavKind) => void;
   onNewKey: () => void;
   onOpenConsole: () => void;
-  onRefresh: () => void;
+  /** May return the reload's promise: the sync icon turns until it settles. */
+  onRefresh: () => unknown;
   refreshing: boolean;
   onCloseWorkspace: () => void;
 }) {
@@ -197,12 +199,7 @@ export function ConsulSidebar({
           <Icon name="expand_more" size={14} style={{ color: "var(--text-faint)" }} />
         </button>
         {/* `sync` last, matching every other engine's sidebar. */}
-        <IconBtn
-          icon="sync"
-          title={t("consul.sidebar.refresh")}
-          onClick={onRefresh}
-          className={refreshing ? "sidebar-sync-spinning" : undefined}
-        />
+        <SyncBtn title={t("consul.sidebar.refresh")} onSync={onRefresh} busy={refreshing} />
         {dcOpen ? (
           <div className="schema-pop cs-dc-pop" role="menu">
             {datacenters.map((d) => (

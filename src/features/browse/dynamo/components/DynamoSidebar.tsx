@@ -12,6 +12,7 @@ import { dropWordSelection } from "../../../../shared/ui/dropWordSelection";
 import { Icon } from "../../../../shared/ui/Icon";
 import { useReadOnly } from "../../../../shared/ui/readOnlyContext";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
+import { SyncBtn } from "../../../../shared/ui/SyncBtn";
 import { LanguageChip } from "../../../../shared/ui/LanguageChip";
 import type { TableDescriptor } from "../api";
 
@@ -44,7 +45,8 @@ interface DynamoSidebarProps {
   onDropAllTables: () => void;
   onTruncateTable: (name: string) => void;
   onDeleteTable: (name: string) => void;
-  onRefresh: () => void;
+  /** May return the reload's promise: the sync icon turns until it settles. */
+  onRefresh: () => unknown;
   /** Spin the refresh icon while an auto-refresh tick is in flight. */
   refreshing?: boolean;
   onCloseWorkspace: () => void;
@@ -150,12 +152,7 @@ export function DynamoSidebar({
         {showDashboard ? (
           <IconBtn icon="monitoring" title={t("dyn.sb.dashboard")} onClick={onOpenDashboard} />
         ) : null}
-        <IconBtn
-          icon="sync"
-          title={t("dyn.sb.refresh")}
-          onClick={onRefresh}
-          className={refreshing ? "sidebar-sync-spinning" : undefined}
-        />
+        <SyncBtn title={t("dyn.sb.refresh")} onSync={onRefresh} busy={refreshing} />
       </div>
 
       <div className="ddb-sidebar-search">

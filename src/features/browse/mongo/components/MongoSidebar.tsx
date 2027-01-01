@@ -11,6 +11,7 @@ import { dropWordSelection } from "../../../../shared/ui/dropWordSelection";
 import { Icon } from "../../../../shared/ui/Icon";
 import { useReadOnly } from "../../../../shared/ui/readOnlyContext";
 import { IconBtn } from "../../../../shared/ui/IconBtn";
+import { SyncBtn } from "../../../../shared/ui/SyncBtn";
 import { Btn } from "../../../../shared/ui/Btn";
 import { useT } from "../../../../shared/i18n/useT";
 import type { Env } from "../../../../shared/types";
@@ -94,7 +95,8 @@ export function MongoSidebar({
   onTruncateColl: (coll: string) => void;
   /** Drop one collection outright. */
   onDropColl: (coll: string) => void;
-  onRefresh: () => void;
+  /** May return the reload's promise: the sync icon turns until it settles. */
+  onRefresh: () => unknown;
   /** Spin the refresh icon while an auto-refresh tick is in flight. */
   refreshing?: boolean;
   onCloseWorkspace: () => void;
@@ -238,12 +240,7 @@ export function MongoSidebar({
         <IconBtn icon="schema" title={t("mongo.tab.map")} onClick={onOpenMap} />
         <IconBtn icon="draw" title={t("ws.sb.brainstormBoard")} onClick={onOpenBoard} />
         <IconBtn icon="monitoring" title={t("mongo.dbDashboard")} onClick={onOpenDashboard} />
-        <IconBtn
-          icon="sync"
-          title={t("mongo.refreshColls")}
-          onClick={onRefresh}
-          className={refreshing ? "sidebar-sync-spinning" : undefined}
-        />
+        <SyncBtn title={t("mongo.refreshColls")} onSync={onRefresh} busy={refreshing} />
       </div>
 
       <div className="sidebar-search">

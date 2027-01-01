@@ -345,13 +345,14 @@ export function CassandraWorkspace({ workspace }: { workspace: Workspace }) {
     void loadTables(d);
   };
   const refresh = () => {
-    void Promise.all([
+    const done = Promise.all([
       cassListKeyspaces(handleId)
         .then(setKeyspaces)
         .catch(() => {}),
       ks ? loadTables(ks) : Promise.resolve(),
     ]);
     toast(t("cass.ws.schemaRefreshed"), "ok");
+    return done;
   };
 
   // Settings-driven auto-refresh of the sidebar table list (silent — no toast,

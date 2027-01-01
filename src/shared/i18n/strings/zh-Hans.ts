@@ -2125,6 +2125,7 @@ export const zhHans: StringTable = {
   "dyn.h.setArray": "集合必须是 JSON 数组",
   "dyn.h.parseItems": "应为 JSON 条目数组，或包含 “Items” 数组的对象。",
 
+  "dyn.ws.refreshed": "表已刷新 — {count, plural, other {# 个表}}",
   "dyn.ws.listFail": "无法列出表（需要桌面应用）",
   "dyn.ws.newQueryTitle": "新建查询（选一张表，构建 Scan/Query）",
   "dyn.ws.partiqlTitle": "PartiQL 编辑器（⌘` / Ctrl+`）",

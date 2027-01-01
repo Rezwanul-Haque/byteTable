@@ -355,9 +355,10 @@ export function TypesenseWorkspace({ workspace }: { workspace: Workspace }) {
     });
 
   const refresh = () => {
-    void loadAll().catch(() => {});
+    const done = loadAll().catch(() => {});
     setReloadKey((k) => k + 1);
     toast(t("tsx.ws.clusterRefreshed"), "ok");
+    return done;
   };
 
   // Settings-driven auto-refresh of the collection list (silent — no toast).

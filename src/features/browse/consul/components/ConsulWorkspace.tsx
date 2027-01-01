@@ -316,10 +316,10 @@ export function ConsulWorkspace({ workspace }: { workspace: Workspace }) {
     }, true);
 
   const refresh = () => {
-    void refreshKeys();
-    void loadCounts();
+    const done = Promise.all([refreshKeys(), loadCounts()]);
     setReloadKey((k) => k + 1);
     toast(t("consul.ws.refreshed", { dc: dcName }), "ok");
+    return done;
   };
   const refreshSpinning = useAutoRefresh(() => {
     // Not while an edit is open: the editor re-reads its own key, and the

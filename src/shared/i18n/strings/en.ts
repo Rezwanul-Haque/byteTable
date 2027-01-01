@@ -2225,6 +2225,7 @@ export const en = {
   "dyn.h.parseItems": 'Expected a JSON array of items, or an object with an "Items" array.',
 
   // workspace
+  "dyn.ws.refreshed": "Tables refreshed — {count, plural, one {# table} other {# tables}}",
   "dyn.ws.listFail": "Could not list tables (desktop app required)",
   "dyn.ws.newQueryTitle": "New query (pick a table, build a Scan/Query)",
   "dyn.ws.partiqlTitle": "PartiQL editor (⌘` / Ctrl+`)",

@@ -1,22 +1,20 @@
 // The engine picker's pages: ten engines to a page (two rows of five), in the
 // order the New connection form lists them, so the picker keeps the same
 // height however many engines ByteTable supports. Each engine's kind of store
-// (ENGINE_FAMILY, which the compiler asks for) names what a page holds.
+// (ENGINE_FAMILY, which the compiler asks for) is something to search by.
 
 import type { BadgeEngine } from "../../shared/types";
 
-/** Kinds of store, in the order a page's label lists them. */
-export const ENGINE_FAMILIES = [
-  "relational",
-  "analytical",
-  "keyValue",
-  "document",
-  "searchGraph",
-  "files",
-] as const;
-export type EngineFamily = (typeof ENGINE_FAMILIES)[number];
+/** Kinds of store. */
+export type EngineFamily =
+  | "relational"
+  | "analytical"
+  | "keyValue"
+  | "document"
+  | "searchGraph"
+  | "files";
 
-/** Each engine's kind of store, for the page label. */
+/** Each engine's kind of store, which the search matches too. */
 export const ENGINE_FAMILY: Record<BadgeEngine, EngineFamily> = {
   postgres: "relational",
   mysql: "relational",
@@ -50,14 +48,6 @@ export function pagesOf<E>(order: readonly E[], size: number = ENGINE_PAGE): E[]
 export function pageOf<E>(pages: readonly (readonly E[])[], engine: E): number {
   const i = pages.findIndex((p) => p.includes(engine));
   return i < 0 ? 0 : i;
-}
-
-/** The families with at least one engine on `page`, in family order. */
-export function familiesOn<E extends string>(
-  page: readonly E[],
-  family: Partial<Record<E, EngineFamily>>,
-): EngineFamily[] {
-  return ENGINE_FAMILIES.filter((f) => page.some((e) => family[e] === f));
 }
 
 /** Other names people type for an engine, beyond its label and family. */

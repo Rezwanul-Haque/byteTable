@@ -2,7 +2,7 @@
 // engines on further pages, so the form keeps its height however many engines
 // there are. Pages are a horizontal scroller with one snap point each, so the
 // arrows, the arrow keys, a swipe and a trackpad scroll all move it, and the
-// dots and family label follow the scroll position.
+// dots follow the scroll position.
 //
 // The picker is as tall as the page showing: two rows of tiles, or one on a
 // last page with five or fewer.
@@ -11,8 +11,7 @@
 // changes from outside (editing a connection, Import URL). Moving between pages
 // never changes the choice.
 //
-// The search button swaps the family label for a text field that filters the
-// tiles as you type. Filtering never changes the choice either: a click or
+// The search button opens a text field that filters the tiles as you type. Filtering never changes the choice either: a click or
 // Enter (the first match) does, and closes the search.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -22,7 +21,7 @@ import { engineLabel } from "../../../shared/ui/engineMeta";
 import { EngineMark } from "../../../shared/ui/EngineMark";
 import { Icon } from "../../../shared/ui/Icon";
 import type { BadgeEngine } from "../../../shared/types";
-import { ENGINE_FAMILY, familiesOn, pageOf, pagesOf, searchEngines } from "../enginePages";
+import { ENGINE_FAMILY, pageOf, pagesOf, searchEngines } from "../enginePages";
 import "./EnginePager.css";
 
 /** The app's own Reduce Motion setting, or the system's. */
@@ -193,10 +192,6 @@ export function EnginePager({
     setQuery(null);
   };
 
-  const families = familiesOn(pages[page] ?? [], ENGINE_FAMILY)
-    .map((f) => t(`conn.engine.family.${f}`))
-    .join(" · ");
-
   return (
     <>
       <div className="eng-pg-head" onKeyDown={onEscape}>
@@ -227,9 +222,7 @@ export function EnginePager({
           </div>
         ) : (
           <>
-            <span className="eng-pg-fams" title={families}>
-              {many ? families : null}
-            </span>
+            <span className="eng-pg-gap" />
             <button
               type="button"
               ref={searchBtn}

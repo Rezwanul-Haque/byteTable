@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BadgeEngine } from "../../shared/types";
 import { ENGINE_META } from "../../shared/ui/engineMeta";
-import { ENGINE_FAMILY, familiesOn, pageOf, pagesOf, searchEngines } from "./enginePages";
+import { ENGINE_FAMILY, pageOf, pagesOf, searchEngines } from "./enginePages";
 
 describe("engine picker pages", () => {
   it("splits 23 engines into pages of 10, 10 and 3, keeping their order", () => {
@@ -10,16 +10,6 @@ describe("engine picker pages", () => {
     const pages = pagesOf(many);
     expect(pages.map((p) => p.length)).toEqual([10, 10, 3]);
     expect(pages.flat()).toEqual(many);
-  });
-
-  it("labels a page by the kinds of store on it, in family order", () => {
-    expect(familiesOn(["consul"], ENGINE_FAMILY)).toEqual(["keyValue"]);
-    expect(familiesOn(["typesense", "redis", "sqlite"], ENGINE_FAMILY)).toEqual([
-      "relational",
-      "keyValue",
-      "searchGraph",
-    ]);
-    expect(familiesOn(["csv"], ENGINE_FAMILY)).toEqual(["files"]);
   });
 
   it("finds the page holding an engine", () => {

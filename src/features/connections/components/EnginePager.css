@@ -8,15 +8,8 @@
   gap: 6px;
   min-height: 22px;
 }
-.eng-pg-fams {
+.eng-pg-gap {
   flex: 1;
-  min-width: 0;
-  font-size: 10.5px;
-  color: var(--text-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: end;
 }
 /* The search field takes the family label's place, at the head's own height, so
    opening it moves nothing below. */

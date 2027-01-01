@@ -103,6 +103,9 @@ error. Then, because several lists are not type-checked, do all of these:
 - `src/demo/backend/<engine>.ts` (+ test): an in-memory fake of every command the workspace
   calls, returning fresh objects. Wire `types.ts` (`HANDLE`, `CONN_ID`), `connections.ts`
   (saved connection, `open`, reset) and `router.ts` (handlers, the `MUTATING` pattern).
+  The menu bar's "N engines" dropdown (`src/demo/shell/EnginesMenu.tsx`) counts and lists the
+  engine by itself, from `ENGINE_META`. Its **Try it** does not: add the sample to `ENGINE_OF`
+  there. Without a demo backend the entry leads to the download instead.
 - `test-fixtures/docker-compose.yml` on an **offset port**, `test-fixtures/seed/seed-<engine>.sh`
   (safe to re-run), the `db-up` target in `Makefile`, `test-fixtures/README.md`.
 - The public pages name every engine and say **how many there are**. They announce the engine to the

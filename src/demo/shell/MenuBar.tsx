@@ -8,6 +8,7 @@ import { openDownload } from "../downloadDialog";
 import { resetDemo } from "../reset";
 import { formatStars, initialStars, refreshStars } from "../stars";
 import { getFeaturesWindow, subscribeFeaturesWindow, toggleFeatures } from "../featuresWindow";
+import { EnginesMenu } from "./EnginesMenu";
 import { TrayMenu } from "./TrayMenu";
 import "./MenuBar.css";
 
@@ -58,6 +59,7 @@ function useClock(): string {
 }
 
 const TRAY = "tray";
+const ENGINES = "engines";
 
 /** Toggles the Features drawer, like the dock icon (works maximized too). */
 function FeaturesButton() {
@@ -191,6 +193,12 @@ export function MenuBar({ appActive, appRunning }: { appActive: boolean; appRunn
       ))}
       <FeaturesButton />
       <span className="demo-menubar-spacer" />
+      <EnginesMenu
+        open={openMenu === ENGINES}
+        onToggle={() => setOpenMenu(openMenu === ENGINES ? null : ENGINES)}
+        onHover={() => openMenu && setOpenMenu(ENGINES)}
+        onClose={() => setOpenMenu(null)}
+      />
       <GithubStars />
       <button type="button" className="demo-menubar-cta" onClick={() => openDownload()}>
         Download

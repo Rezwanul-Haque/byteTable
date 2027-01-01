@@ -76,6 +76,39 @@ async function showConnectScreen(): Promise<void> {
   store().startAdding();
 }
 
+/** The app with no dialog left open. One Escape closes one, and they stack. */
+async function clear(): Promise<void> {
+  await ready();
+  for (let i = 0; i < 4 && app.hasOverlay(); i++) {
+    app.dismissOverlays();
+    await new Promise((r) => setTimeout(r, 120));
+  }
+}
+
+/** One of the demo's databases, brought to the front (the engines menu). */
+async function openSample(key: ConnKey): Promise<void> {
+  await clear();
+  await open(key);
+}
+
+/** A sample CSV as its own workspace, through the app's Open data file sheet. */
+async function openSampleCsv(): Promise<void> {
+  await clear();
+  const opened = () => store().workspaces.find((w) => w.file);
+  const existing = opened();
+  if (existing) return store().setActive(existing.id);
+  await openNewConnection();
+  // The CSV tile sits on the picker's second page; its click opens the sheet.
+  await waitFor(() => app.has(".engine-picker"));
+  app.click('.eng-pg-arrow[aria-label="More engines"]:not([disabled])');
+  await waitFor(() => app.click('.engine-choice[data-engine="csv"]'));
+  await waitFor(() => app.click(".csvo-sample"));
+  await waitFor(() => app.click(".csvo-sheet .btn-filled:not([disabled])|Open viewer"));
+  const ws = await waitFor(opened);
+  await clear();
+  store().setActive(ws.id);
+}
+
 /** ByteShop's brainstorm board (shared by the board and its rail). */
 async function openBoard(): Promise<void> {
   await open("sqlite");
@@ -1460,4 +1493,15 @@ async function ringThen(recipe: Recipe): Promise<void> {
 
 // Helpers for the recipe modules (recipesTable.ts, recipesHistory.ts). They
 // only call these from inside recipes, so the import cycle is harmless.
-export { app, BILLING, open, runAndRingResults, SHOP, sleep, store, waitFor };
+export {
+  app,
+  BILLING,
+  open,
+  openSample,
+  openSampleCsv,
+  runAndRingResults,
+  SHOP,
+  sleep,
+  store,
+  waitFor,
+};

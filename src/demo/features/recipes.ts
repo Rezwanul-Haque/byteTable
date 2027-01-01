@@ -9,6 +9,7 @@ import type { Settings } from "../../features/settings/api";
 import { CONN_ID } from "../backend/types";
 import { appBridge, appFrame, type AppBridge } from "../bridge";
 import { setWindowState } from "../windowState";
+import { COPY_RECIPES } from "./recipesCopy";
 import { HISTORY_RECIPES } from "./recipesHistory";
 import { TABLE_RECIPES } from "./recipesTable";
 
@@ -60,7 +61,7 @@ async function ready(): Promise<void> {
 }
 
 /**
- * File → New Connection: the engine picker with all fifteen engines, and the TLS /
+ * File → New Connection: the engine picker with all sixteen engines, and the TLS /
  * SSH / paste-a-URL controls. Test and Save are desktop-only in the demo.
  * Shared by the four recipes above, so moving between them keeps the dialog.
  */
@@ -255,9 +256,46 @@ const REVENUE_SQL =
   "SELECT u.country, COUNT(*) AS orders, ROUND(SUM(o.total), 2) AS revenue\nFROM orders o\nJOIN users u ON u.id = o.user_id\nWHERE o.status <> 'cancelled'\nGROUP BY u.country\nORDER BY revenue DESC;";
 
 export const RECIPES: Record<string, Recipe> = {
+  // The engine picker, then its second page with the rest of the engines.
   newConnection: {
-    ring: ".engine-picker",
+    ring: ".eng-pg-track",
     run: openNewConnection,
+    after: async () => {
+      // A replay keeps the dialog, so it may still be on the last page.
+      if (app.click('.eng-pg-arrow[aria-label="Previous engines"]:not([disabled])')) {
+        await sleep(900);
+      }
+      const next = '.eng-pg-arrow[aria-label="More engines"]:not([disabled])';
+      if (!app.has(next)) return;
+      void app.spotlight(next);
+      await sleep(1000);
+      app.click(next);
+      // The pages slide: ring them once they have settled.
+      await sleep(700);
+      void app.spotlight(".eng-pg-track");
+    },
+  },
+  // The picker's search: by name, then by kind of store.
+  engineSearch: {
+    ring: ".eng-pg-head",
+    run: async () => {
+      await openNewConnection();
+      const button = '.eng-pg-arrow[aria-label="Search engines"]';
+      await waitFor(() => app.has(button));
+      app.click(button);
+      await waitFor(() => app.has(".eng-pg-search input"), 2000).catch(() => false);
+    },
+    after: async () => {
+      for (const query of ["mongo", "key-value"]) {
+        for (let i = 1; i <= query.length; i++) {
+          if (!app.type(".eng-pg-search input", query.slice(0, i))) return;
+          await sleep(90);
+        }
+        await sleep(250);
+        void app.spotlight(".eng-pg-track");
+        await sleep(1700);
+      }
+    },
   },
   newConnectionTls: {
     ring: '.modal .form-field:has([aria-label="TLS mode"])',
@@ -1279,9 +1317,30 @@ export const RECIPES: Record<string, Recipe> = {
     },
     undo: aiRestore,
   },
-  // Table-data and change-history items live in their own modules.
+  // Agent access: the switch, off until turned on, and its limits.
+  agentSettings: {
+    ring: ".set-modal .set-pane, .set-modal",
+    run: async () => {
+      await open("sqlite");
+      app.settings.getState().openSettings("agents");
+    },
+  },
+  // A DELETE with no WHERE, run: the app stops and asks.
+  riskyRun: {
+    ring: ".risky-list",
+    run: async () => {
+      await open("sqlite");
+      store().openSqlTabWith("DELETE FROM order_items;", null, "No WHERE");
+      await waitFor(() => app.has(".sql-editor-wrap"), 3000).catch(() => false);
+      await sleep(300);
+      app.command("run");
+      await waitFor(() => app.has(".risky-list"), 3000).catch(() => false);
+    },
+  },
+  // Table-data, change-history and copy items live in their own modules.
   ...TABLE_RECIPES,
   ...HISTORY_RECIPES,
+  ...COPY_RECIPES,
 };
 
 // ---------------------------------------------------------------------------

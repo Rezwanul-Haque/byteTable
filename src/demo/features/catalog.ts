@@ -5,7 +5,7 @@
 // Pure data: no browser or app imports, so the Vite config can load it.
 //
 // The items are the v1 landing page's "Big list of features", word for word
-// (161 in 12 sections: v1's 165 minus "MongoDB connection-string parsing",
+// (168 in 12 sections: v1's 172 minus "MongoDB connection-string parsing",
 // which "Paste a connection URL…" already covers; v1's open-a-file pair and
 // its quick-search / command-palette pair and its two Debug items each merged
 // into one); keep the two
@@ -42,7 +42,10 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         demo: "newConnectionTls",
       },
       { text: "Connect through SSH tunnels (password or private key)", demo: "newConnectionSsh" },
-      { text: "Fifteen engines supported, side by side", demo: "newConnection" },
+      {
+        text: "Sixteen engines supported, side by side — CSV files among them",
+        demo: "newConnection",
+      },
       {
         text: "Open a SQLite, CSV or TSV file straight from disk — a CSV or TSV opens as its own workspace, profiled, quality-checked and queryable with SQL",
         demo: "openFile",
@@ -61,6 +64,10 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { text: "Secrets in the OS keychain — never in a config file" },
       { text: "Project folders for connections, drag cards between them", demo: "connectFolders" },
       { text: "Filter your saved connections as you type", demo: "connectFilter" },
+      {
+        text: "Search the engines in New connection by name or type — `mongo`, `key-value`",
+        demo: "engineSearch",
+      },
       { text: "Mark a connection production — writes then ask first", demo: "newConnectionEnv" },
       {
         text: "Configurable connect timeout, so a bad host can't hang you",
@@ -79,6 +86,10 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     tint: "#60a5fa",
     items: [
       { text: "Multiple live connections as colored, renamable workspaces", demo: "workspaces" },
+      {
+        text: "Drag workspaces in the rail to put them in your own order",
+        demo: "workspaces",
+      },
       {
         text: "Open a schema, keyspace or database as its own sub-workspace — same connection, nested in the rail, with its own tabs",
         demo: "subWorkspace",
@@ -177,6 +188,10 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       {
         text: "Run the statement at the caret, the selection, or the whole buffer",
         demo: "runQuery",
+      },
+      {
+        text: "An `UPDATE` or `DELETE` with no `WHERE`, a `TRUNCATE` or a `DROP` asks first, and says exactly what it would change",
+        demo: "riskyRun",
       },
       {
         text: "Query parameters — `:name`, `${name}` or `?` — prompted for when you run, and safely quoted",
@@ -311,6 +326,10 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       {
         text: "Chat sessions per workspace, with history; API keys live in the OS keychain",
         demo: "aiSessions",
+      },
+      {
+        text: "Agent access (alpha): let Claude Code, Cursor and other AI agents read your databases through a local MCP server — off by default, chosen per connection, with sensitive values masked and every change waiting for your approval",
+        demo: "agentSettings",
       },
     ],
   },
@@ -457,6 +476,18 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     icon: "swap_vert",
     tint: "#94a3b8",
     items: [
+      {
+        text: "Copy a few rows from production into your own database — with every row they depend on, so all the links still work",
+        demo: "copyRows",
+      },
+      {
+        text: "Or copy a whole database: the newest rows of every table, or all of them — missing tables are created for you, even on another engine",
+        demo: "copyWhole",
+      },
+      {
+        text: "Emails, names, phone numbers and tokens are replaced before anything is written, and the same value always becomes the same made-up one",
+        demo: "copyMasked",
+      },
       { text: "Export tables to multiple formats — CSV, SQL, JSON" },
       { text: "Export a whole schema as one SQL file" },
       { text: "Import CSV or a `.sql` dump, with a per-table preview first" },

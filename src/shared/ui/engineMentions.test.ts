@@ -16,10 +16,12 @@ const WORDS =
     " ",
   );
 
-/** Every engine; `csv` is the data-file workspace and not one. */
+/** Every database engine. `csv`, the data-file workspace, is not one, but it
+ *  has a tile in the New connection picker, so the count includes it. */
 const ENGINES = Object.entries(ENGINE_META)
   .filter(([id]) => id !== "csv")
   .map(([, m]) => m.label);
+const COUNT = ENGINES.length + 1;
 
 /** The runs of engine names one after another ("A, B, C and D", "A · B · C")
  *  long enough to be meant as the whole list. */
@@ -48,7 +50,7 @@ describe.each([
   });
 
   it("counts them right", () => {
-    const right = [WORDS[ENGINES.length - 1], String(ENGINES.length)];
+    const right = [WORDS[COUNT - 1], String(COUNT)];
     const found = counts(page);
     if (saysHowMany) expect(found.length).toBeGreaterThan(0);
     expect(found.filter((n) => !right.includes(n))).toEqual([]);
@@ -70,5 +72,5 @@ it("gives every engine its pill on the landing page", () => {
   const pills = [
     ...landingPage.matchAll(/class="eng"><i style="background:(#\w+)"><\/i> ([^<]+)</g),
   ];
-  expect(pills.map((m) => m[2]!.trim()).sort()).toEqual([...ENGINES].sort());
+  expect(pills.map((m) => m[2]!.trim()).sort()).toEqual([...ENGINES, "CSV"].sort());
 });

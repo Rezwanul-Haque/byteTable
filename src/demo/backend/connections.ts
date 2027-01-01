@@ -10,6 +10,7 @@ import { mongoOpenResult, resetMongo } from "./mongo";
 import { openMysql, resetMysql } from "./mysql";
 import { redisOpenResult, resetRedis } from "./redis";
 import { closeScratch, openScratch, openSqlite, resetSqlite, sqliteVersion } from "./sqlite";
+import { resetSubset } from "./subset";
 import { CONN_ID, desktopOnly, fail, HANDLE, type HandlerTable } from "./types";
 
 const CREATED = Date.UTC(2026, 0, 12);
@@ -223,6 +224,7 @@ async function openMemory(wantReadOnly: boolean): Promise<OpenResult> {
 export function resetBackends(): void {
   resetSqlite();
   resetMysql();
+  resetSubset();
   resetRedis();
   resetMongo();
   resetConsul();

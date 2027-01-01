@@ -107,7 +107,8 @@ error. Then, because several lists are not type-checked, do all of these:
   (safe to re-run), the `db-up` target in `Makefile`, `test-fixtures/README.md`.
 - The public pages name every engine and say **how many there are**. They announce the engine to the
   world, so ask the user before changing them, and ask early: `src/shared/ui/engineMentions.test.ts`
-  fails until each one lists the new engine and counts it.
+  fails until each one lists the new engine and counts it. CSV files are in the count, as they
+  are in the New connection picker.
   - `landing/index.html` (v1): the description, keywords, Open Graph and Twitter tags, the JSON-LD
     description and feature list, the hero line, the coloured engine pill, the "N engines, one app"
     card, "N engines supported", and the engine's own lines in the big feature list.
